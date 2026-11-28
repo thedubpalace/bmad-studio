@@ -112,7 +112,7 @@ export function AgentList() {
       {visible.length ? (
         <ul className="item-list">{visible.map((a) => <AgentRow key={a.name} agent={a} />)}</ul>
       ) : (
-        <p className="muted">{th.agents.empty}</p>
+        <p className="muted">{state.data.agents.length ? th.agents.noMatch : th.agents.empty}</p>
       )}
     </section>
   );

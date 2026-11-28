@@ -39,6 +39,7 @@ const preview: ChangePreview = {
 };
 
 let location = "";
+let previewStale = false;
 function Probe() {
   const loc = useLocation();
   location = loc.pathname + loc.search;
@@ -54,12 +55,17 @@ describe("ClaudeMdProposals (/changes)", () => {
   beforeEach(() => {
     calls.length = 0;
     proposals = data;
+    previewStale = false;
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
     vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
       calls.push({ url, init });
       if (url === "/api/claude-md/proposals") return Promise.resolve(json(200, { ok: true, data: proposals }));
       if (url === "/api/changes") return Promise.resolve(json(200, { ok: true, data: [] }));
-      if (url === "/api/changes/preview") return Promise.resolve(json(200, { ok: true, data: preview }));
+      if (url === "/api/changes/preview") {
+        return Promise.resolve(previewStale
+          ? json(409, { ok: false, code: "suggestion_stale", error: "ล้าสมัย" })
+          : json(200, { ok: true, data: preview }));
+      }
       return Promise.resolve(json(404, { ok: false, code: "not_found", error: "x" }));
     });
     setCsrfToken("csrf");
@@ -182,5 +188,17 @@ describe("ClaudeMdProposals (/changes)", () => {
     await render();
     expect(container.querySelector('a[href="/agents/mixed"]')).not.toBeNull();
     expect(buttons("ดู diff")).toHaveLength(2);
+  });
+
+  it("a 409 marks the suggestion stale and offers a reload", async () => {
+    previewStale = true;
+    await render();
+    await click(buttons("ดู diff")[2]);
+    expect(text()).toContain("ล้าสมัย — ไฟล์ agent เปลี่ยนหลังสร้างข้อเสนอ");
+    expect(buttons("ดู diff")).toHaveLength(2);
+    const before = calls.filter((c) => c.url === "/api/claude-md/proposals").length;
+    await click(buttons("โหลดข้อเสนอใหม่")[0]);
+    expect(calls.filter((c) => c.url === "/api/claude-md/proposals").length).toBe(before + 1);
+    expect(location).toBe("/changes");
   });
 });

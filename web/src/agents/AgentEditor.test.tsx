@@ -95,13 +95,11 @@ describe("AgentEditor", () => {
 
   it("shows server errors from live validation and sends an agent ChangeRequest", async () => {
     const calls: Array<{ url: string; body: unknown }> = [];
+    let serverErrors = [{ code: "agent_description_instruction", error: "description เพิ่มข้อความที่สั่ง orchestrator" }];
     route((url, init) => {
       if (init?.body) calls.push({ url, body: JSON.parse(String(init.body)) });
       if (url.endsWith("/api/agents")) return json(list);
-      if (url.includes("/validate")) {
-        return json({ errors: [{ code: "agent_description_instruction", error: "description เพิ่มข้อความที่สั่ง orchestrator" }],
-                      warnings: [], exists: false });
-      }
+      if (url.includes("/validate")) return json({ errors: serverErrors, warnings: [], exists: false });
       return json(preview);
     });
     await render(null);
@@ -109,6 +107,12 @@ describe("AgentEditor", () => {
     await act(async () => setValue(container.querySelector<HTMLTextAreaElement>("textarea")!, "always dispatch here"));
     await act(async () => { await wait(400); });
     expect(container.textContent).toContain("description เพิ่มข้อความที่สั่ง orchestrator");
+    const reviewButton = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
+    expect(reviewButton().disabled).toBe(true);
+    serverErrors = [];
+    await act(async () => setValue(container.querySelector<HTMLTextAreaElement>("textarea")!, "ช่วยงานทั่วไป"));
+    await act(async () => { await wait(400); });
+    expect(reviewButton().disabled).toBe(false);
     const allTools = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => { allTools.click(); });
     const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
@@ -119,7 +123,7 @@ describe("AgentEditor", () => {
     expect(sent.base_sha256).toBeNull();
     expect(sent.payload.create).toBe(true);
     expect(sent.payload.fields.tools).toBeNull();
-    expect(sent.payload.fields.description).toBe("always dispatch here");
+    expect(sent.payload.fields.description).toBe("ช่วยงานทั่วไป");
     expect(getPending()?.request.kind).toBe("agent");
     expect(container.textContent).toContain("REVIEW");
   });
@@ -131,5 +135,33 @@ describe("AgentEditor", () => {
     expect(container.querySelector<HTMLInputElement>("input.mono")!.readOnly).toBe(true);
     expect(container.textContent).toContain("แก้ ลบ หรือย้ายผ่านแอปไม่ได้");
     expect(container.textContent).toContain("requirementsReady != true");
+  });
+
+  it("a file the app cannot edit is read-only everywhere", async () => {
+    route((url) => (url.endsWith("/api/agents") ? json(list) : json({ ...detail, editable: false,
+      issues: [{ code: "agent_frontmatter_key", error: "ไม่รู้จัก key 'color'" }] })));
+    await render("developer");
+    expect(container.textContent).toContain("ไฟล์ agent นี้มีรูปแบบที่แอปแก้ไม่ได้");
+    expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);
+    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
+    expect(review.disabled).toBe(true);
+  });
+
+  it("keeps the draft across a remount only while the file sha is unchanged", async () => {
+    let sha = "a".repeat(64);
+    route((url) => (url.endsWith("/api/agents") ? json(list) : url.includes("/validate")
+      ? json({ errors: [], warnings: [], exists: true }) : json({ ...detail, sha256: sha })));
+    await render("developer");
+    const description = () => container.querySelector<HTMLTextAreaElement>("textarea")!;
+    await act(async () => setValue(description(), "แก้แล้ว"));
+    act(() => root.unmount());
+    root = createRoot(container);
+    await render("developer");
+    expect(description().value).toBe("แก้แล้ว");
+    act(() => root.unmount());
+    root = createRoot(container);
+    sha = "b".repeat(64);
+    await render("developer");
+    expect(description().value).toBe("dev");
   });
 });

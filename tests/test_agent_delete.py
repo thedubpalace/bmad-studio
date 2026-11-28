@@ -192,7 +192,7 @@ def test_revert_that_adds_an_orchestrator_phrase_is_refused(studio: Studio) -> N
 
 def test_revert_that_changes_a_locked_guard_is_refused(studio: Studio) -> None:
     path = agent_path(studio, "developer")
-    data = edit(studio, "developer", description=current_fields(studio, "developer")["description"] + " x")
+    data = edit(studio, "developer", model="sonnet")
     assert studio.commit(data, typed="developer").status_code == 200
     entry = studio.changes()[-1]
     # คนแก้ guard นอกแอปหลังรายการนั้น → การคืนค่าจะเปลี่ยน guard กลับ = เปลี่ยน guard ผ่านแอป
@@ -234,3 +234,49 @@ def test_validator_sees_every_kind_and_op(studio: Studio) -> None:
     studio.commit(restored, typed="helper")
     assert seen == [("helper.md", False, True)] * 2 + [("helper.md", True, True)] * 2 + \
         [("helper.md", True, False)] * 2 + [("helper.md", False, True)] * 2
+
+
+def test_failed_remove_cleans_the_archive_copy(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bmad_studio.adapters import fs
+
+    data = delete_preview(studio, "skill-scout")
+    real = fs.remove_file
+
+    def broken(path):
+        if str(path).endswith("skill-scout.md") and ".backup" not in str(path):
+            raise PermissionError("locked")
+        return real(path)
+
+    monkeypatch.setattr(fs, "remove_file", broken)
+    response = studio.commit(data, typed="skill-scout")
+    assert response.status_code == 503 and response.json()["details"]["step"] == "write"
+    assert agent_path(studio, "skill-scout").exists()
+    assert not list((agent_path(studio, "x").parent / ".backup").glob("skill-scout-*.md"))
+
+
+def test_failed_changelog_cleans_the_archive_copy(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = delete_preview(studio, "skill-scout")
+    before = agent_path(studio, "skill-scout").read_bytes()
+
+    def broken(_record):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(studio.app.state.writes.state, "append_change", broken)
+    response = studio.commit(data, typed="skill-scout")
+    assert response.status_code == 503 and response.json()["details"]["step"] == "changelog"
+    assert agent_path(studio, "skill-scout").read_bytes() == before
+    assert not list((agent_path(studio, "x").parent / ".backup").glob("skill-scout-*.md"))
+
+
+def test_unreadable_projects_folder_blocks_delete(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    real = os.scandir
+
+    def scandir(path="."):
+        if str(path).replace("\\", "/").endswith(".veda/projects"):
+            raise PermissionError("denied")
+        return real(path)
+
+    monkeypatch.setattr(ag.os, "scandir", scandir)
+    assert "agent_references_unknown" in codes(delete_preview(studio, "skill-scout")["errors"])

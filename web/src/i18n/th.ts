@@ -492,6 +492,7 @@ export const th = {
     loading: "กำลังโหลดรายการ agent…",
     loadFailed: "โหลดรายการ agent ไม่ได้",
     empty: "ยังไม่มี agent ใน .claude/agents",
+    noMatch: "ไม่พบ agent ที่ตรงกับคำค้น",
     create: "สร้าง agent ใหม่",
     search: "ค้นหา agent",
     noDescription: "ไม่มีคำอธิบาย",

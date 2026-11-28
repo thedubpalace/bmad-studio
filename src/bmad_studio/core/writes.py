@@ -502,8 +502,10 @@ class WritePipeline:
             if guarded.rule in CHANGE_VALIDATED_RULES:
                 late, late_warnings = self._validate_change(guarded.rule, guarded.rel, original,
                                                             None if delete else proposed)
-                shown = {w.get("code") for w in meta.get("warnings") or []}
-                grown = sorted({str(w.get("code")) for w in late_warnings} - shown)
+                # เทียบทั้งเนื้อหา (code + guards/phrases/scope) ไม่ใช่แค่ code — คำเตือนรหัสเดียวกันแต่คนละ guard = ไม่ได้เห็น
+                shown = {json.dumps(w, sort_keys=True, ensure_ascii=True) for w in meta.get("warnings") or []}
+                grown = sorted({str(w.get("code")) for w in late_warnings
+                                if json.dumps(w, sort_keys=True, ensure_ascii=True) not in shown})
                 if not late and grown:
                     # คำเตือนที่ผู้ใช้ไม่ได้เห็นใน preview (เช่น guard ถูกผ่อนเพราะไฟล์/flow เปลี่ยน) — ไม่เขียน
                     raise StudioError("warnings_changed", "ผลการตรวจเปลี่ยนไปหลังตัวอย่าง — ไม่มีอะไรถูกเขียน "
@@ -583,6 +585,9 @@ class WritePipeline:
             if delete and extra.get("archive_to"):
                 try:
                     archived = self._archive(str(extra["archive_to"]), original)
+                except StudioError:
+                    outcome("failed", step="archive")  # ทุกความล้มเหลวมีบรรทัดผลใน audit (review blind-hunter)
+                    raise
                 except OSError:
                     outcome("failed", step="archive")
                     raise StudioError("write_failed", "ย้ายไฟล์ไปที่สำรองไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
@@ -603,6 +608,11 @@ class WritePipeline:
             try:
                 self.state.append_change(record)
             except OSError:
+                if archived is not None:
+                    try:
+                        fs.remove_file(archived.path)  # ไม่ทิ้งสำเนาที่ไม่มีรายการในประวัติ (review edge-case)
+                    except OSError:
+                        pass
                 if self._restore(guarded, original):
                     outcome("rolled_back", step="changelog")
                     raise StudioError("write_failed", "บันทึกประวัติไม่ได้ คืนไฟล์เดิมแล้ว", 503,

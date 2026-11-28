@@ -38,14 +38,15 @@ function fromDetail(detail: AgentDetail): Draft {
            body: detail.body ?? "" };
 }
 
-function BodyEditor({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+function BodyEditor({ id, value, onChange, readOnly }: { id: string; value: string; onChange: (v: string) => void;
+                                                          readOnly: boolean }) {
   const gutter = useRef<HTMLPreElement>(null);
   const lines = value.split("\n").length;
   const numbers = useMemo(() => Array.from({ length: lines }, (_, i) => i + 1).join("\n"), [lines]);
   return (
     <div className="body-editor">
       <pre className="body-editor__gutter mono" aria-hidden="true" ref={gutter}>{numbers}</pre>
-      <textarea id={id} className="body-editor__input mono" value={value} spellCheck={false} wrap="off"
+      <textarea id={id} className="body-editor__input mono" value={value} spellCheck={false} wrap="off" readOnly={readOnly}
                 onChange={(e) => onChange(e.target.value)}
                 onScroll={(e) => { if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop; }} />
     </div>
@@ -91,7 +92,9 @@ export function AgentEditor({ name }: { name: string | null }) {
       const detail = create ? null : await api.get<AgentDetail>(`/api/agents/${encodeURIComponent(name ?? "")}`);
       const base = detail?.sha256 ?? null;
       const saved = drafts.get(key);
-      const initial = saved && saved.base === base ? saved.draft
+      // draft ของหน้าสร้างที่ชื่อถูกสร้างไปแล้ว (บันทึกสำเร็จ) = ทิ้ง ไม่เปิดฟอร์มเดิมที่ชื่อซ้ำ
+      const usable = saved && saved.base === base && !(create && list.agents.some((a) => a.name === saved.draft.name));
+      const initial = usable && saved ? saved.draft
         : detail ? fromDetail(detail)
         : { name: "", description: "", model: list.models[0] ?? "", tools: ["Read"], body: list.template };
       setDraft(initial);
@@ -147,7 +150,8 @@ export function AgentEditor({ name }: { name: string | null }) {
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const serverErrors = (check?.errors ?? []) as Issue[];
   const warnings = (check?.warnings ?? []) as Issue[];
-  const blocked = Boolean(localProblem) || !editable || busy;
+  // server ตรวจแล้วพบ error = ยังเปิด review ไม่ได้ (หน้า review ก็บล็อกอยู่แล้ว — ตรงนี้ไม่ให้ไปเสียเที่ยว)
+  const blocked = Boolean(localProblem) || !editable || busy || serverErrors.length > 0;
   const tools = list.tools.filter((t) => !toolQuery || t.toLowerCase().includes(toolQuery.trim().toLowerCase()));
   const lockedGuards = (detail?.guards ?? []).filter((g) => g.flag === "locked");
 
@@ -235,7 +239,7 @@ export function AgentEditor({ name }: { name: string | null }) {
 
         <div className="field">
           <label className="field__label" htmlFor={ids.body}>{th.agentEditor.body}</label>
-          <BodyEditor id={ids.body} value={draft.body} onChange={(body) => set({ body })} />
+          <BodyEditor id={ids.body} value={draft.body} onChange={(body) => set({ body })} readOnly={!editable} />
           <p className="hint">{th.agentEditor.bodyCount(draft.body.split("\n").length, draft.body.length)}</p>
         </div>
 

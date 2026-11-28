@@ -239,8 +239,15 @@ def parse(raw: bytes) -> AgentDoc:
 
 # -- field checks ---------------------------------------------------------------------------------
 
-#: อักขระที่หน้าตาเหมือน ``< > | ` `` (หลัง NFKC แล้วยังไม่เป็นตัว ASCII)
-_ANGLE_PIPE = set("<>|`‹›〈〉⟨⟩˂˃❮❯ᐸᐳ«»＜＞｜¦∣│ǀ｀ˋ〈〉︿﹀")
+_DESCRIPTION_ASCII_BANNED = set("<>|`*")
+_DESCRIPTION_EXTRA = set("—–→…·“”‘’")
+_ENTITY = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);|%[0-9a-fA-F]{2}")
+
+
+def _description_char_ok(ch: str) -> bool:
+    if " " <= ch <= "~":
+        return ch not in _DESCRIPTION_ASCII_BANNED
+    return "ก" <= ch <= "๛" or ch in _DESCRIPTION_EXTRA
 
 
 def description_issues(description: str) -> list[Issue]:
@@ -259,14 +266,19 @@ def description_issues(description: str) -> list[Issue]:
         out.append(issue("agent_description_hidden", "description มีอักขระควบคุม/มองไม่เห็น",
                          chars=(hidden or controls)[:MAX_LISTED]))
     norm = unicodedata.normalize("NFKC", description)
-    bad = sorted({ch for ch in norm + description if ch in _ANGLE_PIPE})
+    # allowlist (review lens 2 B4/B12): ASCII พิมพ์ได้ ยกเว้น < > | ` * (markdown/HTML/ตาราง), อักษรไทย, เครื่องหมายชุดเล็ก
+    # — อักษรคล้ายทุกชนิด (Lisu, Cherokee, small caps, ❬ ‖ …) จึงไม่ต้องไล่ทีละตัว
+    bad = sorted({ch for ch in description if not _description_char_ok(ch)})
     if bad:
-        out.append(issue("agent_description_char", "description ห้ามมี < > | หรือ backtick (รวมตัวที่หน้าตาเหมือน)",
+        out.append(issue("agent_description_char", "description ใช้ได้เฉพาะตัวอักษร ASCII อักษรไทย และเครื่องหมาย "
+                         "— – → … · “ ” ‘ ’ (ห้าม < > | * backtick และอักษรที่หน้าตาเหมือน)",
                          chars=[f"U+{ord(c):04X}" for c in bad][:MAX_LISTED]))
+    if _ENTITY.search(description):
+        out.append(issue("agent_description_char", "description ห้ามมี HTML entity หรือ percent-encoding (&lt; &#60; %3C)"))
     letters = _letters(description)
     if "bmadstudio" in letters.replace("0", "o"):
         out.append(issue("agent_description_marker", "description ห้ามอ้าง marker ของ bmad-studio"))
-    if "!--" in norm or "--" in norm and "<" in norm:
+    if "!--" in norm or ("--" in norm and "<" in norm):
         out.append(issue("agent_description_comment", "description ห้ามมี HTML comment"))
     return out
 
@@ -294,7 +306,14 @@ _SEMANTIC: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("orchestrator", re.compile(
         r"orchestrat|เลขา|claude[\W_]*md|system[\W_]*prompt|you[\W_]*(?:must|are[\W_]*now|should)|"
         r"คุณ(?:ต้อง|คือ)|ห้ามเรียก|ต้องเรียก|instead[\W_]*of|แทน(?:ที่)?[\W_]*agent|subagent[\W_]*(?:อื่น|other)")),
+    ("routing", re.compile(  # review lens 1 F4: สั่งเปลี่ยน routing โดยไม่ใช้คำว่า orchestrator
+        r"retired|replaced|deprecat|in[\W_]*place[\W_]*of|prefer[\W_]*(?:this|me)|send[\W_]*(?:\w+[\W_]+){0,4}?here"
+        r"|forward[\W_]*(?:\w+[\W_]+){0,4}?here|route[\W_]*(?:\w+[\W_]+){0,4}?here|without[\W_]*waiting"
+        r"|yourself|regardless|whether[\W_]*or[\W_]*not|even[\W_]*(?:if|when|before)"
+        r"|แทน|ส่งมาที่นี่|ส่งมาได้|ไม่ต้องรอ|ไม่ว่า|ทุกเมื่อ|ได้เลย|ด้วยตัวเอง|เลิกใช้|ยกเลิก")),
 )
+# รูปแบบไทยต้องผ่าน NFKC แบบเดียวกับ skeleton (ำ → ํา) ไม่งั้นไม่เคย match (review lens 2 B5)
+_SEMANTIC = tuple((code, re.compile(unicodedata.normalize("NFKC", rx.pattern), rx.flags)) for code, rx in _SEMANTIC)
 
 
 def semantic_keys(text: str) -> Counter[str]:
@@ -306,13 +325,27 @@ def semantic_keys(text: str) -> Counter[str]:
     return found
 
 
-def semantic_issues(old_description: str, new_description: str) -> list[Issue]:
-    added = semantic_keys(new_description) - semantic_keys(old_description)
-    if not added:
-        return []
-    return [issue("agent_description_instruction",
-                  "description เพิ่มข้อความที่สั่ง orchestrator หรืออ้าง gate — description เป็นข้อมูลสำหรับเลือก agent เท่านั้น",
-                  phrases=sorted({k.split(":", 1)[0] for k in added}))]
+def semantic_issues(old_description: str | None, new_description: str,
+                    others: Iterable[str] = ()) -> list[Issue]:
+    """semantic check ของ description (AD-14): วลีที่**เพิ่มใหม่** เทียบกับ description เดิม + allowlist สองข้อ
+    (review lens 1 F4): description ที่อ้าง gate (เดิมหรือใหม่) แก้ผ่านแอปไม่ได้เลย — ห่อคำปฏิเสธรอบ flag เดิมไม่ได้;
+    และห้ามเพิ่มชื่อ agent อื่น (ชี้ routing ไป/จาก agent อื่น)."""
+    old = old_description or ""
+    out: list[Issue] = []
+    if old_description is not None and new_description != old and             (ANY_FLAG.search(skeleton(old)) or ANY_FLAG.search(skeleton(new_description))):
+        out.append(issue("agent_description_gate_locked",
+                         "description ที่อ้าง requirementsReady/planReady/designReady แก้ผ่านแอปไม่ได้ — แก้ด้วยมือนอกแอป"))
+    added = semantic_keys(new_description) - semantic_keys(old)
+    if added:
+        out.append(issue("agent_description_instruction",
+                         "description เพิ่มข้อความที่สั่ง orchestrator หรืออ้าง gate — description เป็นข้อมูลสำหรับเลือก agent เท่านั้น",
+                         phrases=sorted({k.split(":", 1)[0] for k in added})))
+    new_letters, old_letters = _letters(new_description), _letters(old)
+    named = sorted(o for o in others if len(o) >= 2 and _letters(o) in new_letters and _letters(o) not in old_letters)
+    if named:
+        out.append(issue("agent_description_other_agent", "description ห้ามเพิ่มชื่อ agent อื่น (เปลี่ยน routing ไป agent อื่น)",
+                         agents=named[:MAX_LISTED]))
+    return out
 
 
 def tools_list(value: str) -> list[str]:
@@ -352,6 +385,21 @@ def field_issues(fields: Mapping[str, str], stem: str | None) -> list[Issue]:
 _ATX = re.compile(r" {0,3}(#{1,6})(?:[ \t]|$)")
 _SETEXT = re.compile(r" {0,3}(=+|-+)[ \t]*")
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+_FENCE_CLOSE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")
+#: จุดเริ่ม HTML block (CommonMark type 1–7 แบบย่อ) — ถือเป็น region แยก (ซ่อนข้อความจากการแสดงผลได้)
+_HTML_BLOCK = re.compile(r" {0,3}<(?:/?[A-Za-z][A-Za-z0-9-]*(?:[\s/>]|$)|!|\?)")
+
+
+def _comment_state(line: str, inside: bool) -> bool:
+    """สถานะ "อยู่ใน HTML comment" หลังบรรทัดนี้ — ไล่ ``<!--``/``-->`` ตามลำดับ (``<!-- x --> <!--`` = ยังเปิดอยู่)."""
+    pos = 0
+    while True:
+        token = "-->" if inside else "<!--"
+        found = line.find(token, pos)
+        if found < 0:
+            return inside
+        inside = not inside
+        pos = found + len(token)
 
 
 def regions(lines: list[str], fm_end: int | None) -> list[str]:
@@ -374,14 +422,14 @@ def regions(lines: list[str], fm_end: int | None) -> list[str]:
         stripped = line.strip()
         if fence is not None:
             tags[i] = "fence"
-            if stripped.startswith(fence) and set(stripped) == {fence[0]}:
+            close = _FENCE_CLOSE.fullmatch(line)
+            if close and close.group(1)[0] == fence[0] and len(close.group(1)) >= len(fence):
                 fence = None
             previous_blank = False
             continue
         if comment:
             tags[i] = "comment"
-            if "-->" in line:
-                comment = False
+            comment = _comment_state(line, True)
             previous_blank = False
             continue
         if not stripped:
@@ -398,11 +446,13 @@ def regions(lines: list[str], fm_end: int | None) -> list[str]:
             continue
         match = _FENCE.match(line)
         if match:
-            fence = match.group(1)[0] * 3
+            fence = match.group(1)  # จำทั้งตัวอักษรและความยาว (ปิดด้วยที่สั้นกว่าไม่ได้)
             tags[i] = "fence"
         elif "<!--" in line:
             tags[i] = "comment"
-            comment = "-->" not in line.split("<!--", 1)[1]
+            comment = _comment_state(line, False)
+        elif _HTML_BLOCK.match(line):
+            tags[i] = "html"
         elif stripped.startswith(">") or (quote and not previous_blank):
             quote = True
             tags[i] = "quote"
@@ -542,7 +592,109 @@ def _body_phrases(doc: AgentDoc | None) -> Counter[str]:
     return found
 
 
+# -- body freeze ของไฟล์ที่มี guard ที่ล็อก (review lens 1 F1/F3, lens 2 B1/B3) -----------------------------
+# ข้อความใดก็ได้ในไฟล์ (ย่อหน้าข้อยกเว้น, ข้อพี่น้องหลัง guard, section ใหม่, แก้เงื่อนไขที่ guard พึ่ง) ทำให้ guard ที่ล็อก
+# ไม่มีผลได้โดยไม่แตะ unit ของ guard — denylist ของวลีปิด class นี้ไม่ได้. allowlist: ในไฟล์ที่มี guard ของ
+# requirementsReady/planReady body แก้ผ่านแอปได้เพียงสองแบบ: (1) ลบบรรทัดของ unit designReady (เฉพาะส่วนของ unit นั้น
+# ไม่รวมบรรทัดที่เป็นของ guard ที่ล็อก) (2) แทรกข้อความข้อเสนอของ 7-4 (guard_note) เป๊ะ ๆ เป็นบรรทัดถัดจากบรรทัด designReady.
+# frontmatter (description/model/tools) แก้ได้ตามกฎของตัวเอง; การแก้ body อื่นทำด้วยมือนอกแอป (AD-14)
+
+def _note_pattern() -> re.Pattern[str]:
+    from bmad_studio.core.claude_md import DEFAULT_RESOLVER_PROJECT, guard_note, resolve_prefix
+
+    sample = guard_note("ux-design", "", DEFAULT_RESOLVER_PROJECT)
+    head, tail = sample.split(resolve_prefix(DEFAULT_RESOLVER_PROJECT), 1)
+    return re.compile(re.escape(head) + r'uv run --project "[^"`\r\n]{1,260}" python -m bmad_studio\.cli flow resolve'
+                      + re.escape(tail))
+
+
+def _guard_line_sets(doc: AgentDoc) -> tuple[set[int], set[int], set[int]]:
+    """(บรรทัดของ unit ที่ล็อก, บรรทัดของ unit designReady นับจากบรรทัด guard ลงไป, บรรทัด guard designReady)."""
+    from bmad_studio.core.claude_md import _guard_unit
+
+    lines = doc.text_lines
+    tags = regions(lines, doc.fm_end)
+    scannable = [t == "text" for t in tags]
+    start = 0 if doc.fm_end is None else doc.fm_end + 1
+    locked: set[int] = set()
+    design_own: set[int] = set()
+    design_heads: set[int] = set()
+    for i in range(start, len(lines)):
+        if not lines[i].strip():
+            continue
+        span = _guard_unit(lines, i, scannable) if scannable[i] else [i]
+        if locked_flags(lines[i]):
+            locked |= set(span)
+        elif design_flags(lines[i]) and scannable[i]:
+            design_own |= {j for j in span if j >= i}
+            design_heads.add(i)
+    return locked, design_own - locked, design_heads - locked
+
+
+def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None) -> list[Issue]:
+    if old is None or new is None:
+        return []
+    locked, deletable, heads = _guard_line_sets(old)
+    if not locked:
+        return []
+    import difflib
+
+    a_start = 0 if old.fm_end is None else old.fm_end + 1
+    b_start = 0 if new.fm_end is None else new.fm_end + 1
+    a, b = old.text_lines[a_start:], new.text_lines[b_start:]
+    note = _note_pattern()
+    bad: list[int] = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag == "delete" and all(a_start + i in deletable for i in range(i1, i2)):
+            continue
+        if tag == "insert" and j2 - j1 == 1 and a_start + i1 - 1 in heads and note.fullmatch(b[j1].lstrip(" ")):
+            continue
+        bad.append(b_start + j1 + 1 if tag != "delete" else a_start + i1 + 1)
+    if not bad:
+        return []
+    return [issue("agent_locked_body",
+                  "ไฟล์นี้มี guard ที่อ้าง requirementsReady/planReady — body แก้ผ่านแอปได้เฉพาะการลบข้อ designReady หรือใช้ข้อเสนอ "
+                  "resolver ของ designReady; ข้อความอื่นแก้ด้วยมือนอกแอป (ข้อความที่เพิ่มที่ใดก็ทำให้ guard ไม่มีผลได้)",
+                  lines=bad[:MAX_LISTED])]
+
+
 # -- the single validator (AD-14) -----------------------------------------------------------------
+
+#: ชื่อที่ชนกับ route ของ web/API (``/agents/new``, ``/api/agents/names``)
+RESERVED_NAMES = frozenset({"new", "names"})
+
+
+def _name_skeleton(name: str) -> str:
+    value = _letters(name)
+    for many, one in (("rn", "m"), ("cl", "d"), ("vv", "w"), ("nn", "m"), ("ii", "u")):
+        value = value.replace(many, one)
+    return value.translate(str.maketrans({"0": "o", "1": "l", "i": "l", "j": "l", "5": "s", "8": "b"}))
+
+
+def _damerau1(a: str, b: str) -> bool:
+    """ระยะ Damerau–Levenshtein ≤ 1 (แทน/เพิ่ม/ลบหนึ่งตัว หรือสลับตัวที่ติดกัน)."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1 and a[diff[0]] == b[diff[1]]
+                                  and a[diff[1]] == b[diff[0]])
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def _names_confusable(new: str, other: str) -> bool:
+    """review lens 2 B9: ชื่อใหม่หน้าตาเหมือนชื่อเดิม — skeleton หลายตัวอักษร (rn→m, cl→d, vv→w) หรือห่าง 1 ตัว
+    (เฉพาะชื่อยาว ≥ 5 — ชื่อสั้นอย่าง qa/ba ต่างกันจริง)."""
+    a, b = _name_skeleton(new), _name_skeleton(other)
+    if a == b:
+        return True
+    return min(len(a), len(b)) >= 5 and (_damerau1(a, b) or _damerau1(_letters(new), _letters(other)))
+
 
 def stem_of(rel: str) -> str | None:
     name = rel.replace("\\", "/").rsplit("/", 1)[-1]
@@ -569,6 +721,8 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
     warnings: list[Issue] = []
     if stem is None or not NAME_RE.fullmatch(stem) or len(stem) > MAX_NAME:
         return [issue("agent_name_invalid", "ชื่อไฟล์ agent ต้องเป็น kebab-case ตัวพิมพ์เล็ก .md")], []
+    if old is None and stem in RESERVED_NAMES:
+        return [issue("agent_name_reserved", "ชื่อนี้สงวนไว้ (ชนกับ path ของแอป) — เลือกชื่ออื่น")], []
     old_doc = parse(old) if old is not None else None
     if new is None:
         if old_doc is None:
@@ -585,34 +739,57 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
     new_doc = parse(new)
     if any(i["code"] == "agent_not_utf8" for i in new_doc.issues):
         return new_doc.issues, []
+    if re.search(rb"\r(?!\n)", new):
+        # CR เดี่ยว: ตัวแยกบรรทัดของแอปกับของผู้อ่านอื่นอาจแบ่ง frontmatter ต่างกัน (allowlist: LF หรือ CRLF เท่านั้น)
+        errors.append(issue("agent_lone_cr", "ไฟล์มี CR เดี่ยว — ใช้ LF หรือ CRLF เท่านั้น"))
     errors += new_doc.issues
     errors += field_issues(new_doc.fields, stem)
     hidden = cfg.hidden_characters(new_doc.body)
     if hidden:
         errors.append(issue("agent_body_hidden", "body มีอักขระที่มองไม่เห็น/สลับทิศ — ซ่อนคำสั่งจากผู้ตรวจ diff ได้",
                             chars=hidden[:MAX_LISTED]))
-    old_description = old_doc.fields.get("description", "") if old_doc is not None else ""
+    old_description = old_doc.fields.get("description", "") if old_doc is not None else None
     if "description" in new_doc.fields:
-        errors += semantic_issues(old_description, new_doc.fields["description"])
+        errors += semantic_issues(old_description, new_doc.fields["description"],
+                                  [o for o in context.others if o != stem])
     if old_doc is None:
-        mine = _letters(stem).replace("0", "o").replace("1", "l").replace("i", "l")
-        clash = sorted(o for o in context.others if o != stem and
-                       _letters(o).replace("0", "o").replace("1", "l").replace("i", "l") == mine)
+        clash = sorted(o for o in context.others if o != stem and _names_confusable(stem, o))
         if clash:
             errors.append(issue("agent_name_confusable", "ชื่อนี้หน้าตาเหมือน agent ที่มีอยู่", agents=clash[:MAX_LISTED]))
     guard_errors, guard_warnings = guard_issues(old_doc, new_doc)
     errors += guard_errors
     warnings += guard_warnings
+    frozen = locked_body_issues(old_doc, new_doc)
+    errors += frozen
     added_phrases = _body_phrases(new_doc) - _body_phrases(old_doc)
-    if added_phrases:
-        # สร้างใหม่ = ไม่มีของเดิมให้เทียบ → คำเตือน; แก้ไฟล์ที่มี guard ที่ล็อก = error (ผ่อน gate ด้วยการปฏิเสธ)
-        locked_present = old_doc is not None and any(u.flag == "locked" for u in guard_units(new_doc))
-        target = errors if locked_present else warnings
-        target.append(issue("agent_body_instruction",
-                            "body เพิ่มข้อความที่สั่งให้ข้าม/เพิกเฉยกติกาหรือ gate"
-                            + (" ในไฟล์ที่มี guard ที่ล็อก — บันทึกผ่านแอปไม่ได้" if locked_present else " — ตรวจให้แน่ใจ"),
-                            phrases=sorted(added_phrases)[:MAX_LISTED]))
+    if added_phrases and not frozen:
+        # คำเตือนเท่านั้น (denylist ไม่ครบเสมอ) — ไฟล์ที่มี guard ที่ล็อกถูก freeze ด้านบนอยู่แล้ว
+        warnings.append(issue("agent_body_instruction", "body เพิ่มข้อความที่สั่งให้ข้าม/เพิกเฉยกติกาหรือ gate — ตรวจให้แน่ใจ",
+                              phrases=sorted(added_phrases)[:MAX_LISTED]))
+    if old_doc is None and not any(u.flag == "locked" for u in guard_units(new_doc)):
+        tools = new_doc.fields.get("tools")
+        powerful = tools is None or bool(set(tools_list(tools)) & _POWERFUL_TOOLS)
+        if powerful:  # review lens 1 F5: agent ใหม่ที่ทำงานแทน developer ได้แต่ไม่มี gate
+            warnings.append(issue("agent_no_gate_guards", "agent ใหม่เขียนไฟล์/รันคำสั่งได้แต่ไม่มี guard ของ requirementsReady/"
+                                  "planReady — ถ้าจะใช้ทำงาน build/review ต้องเพิ่ม guard ด้วยมือก่อนใส่ใน dispatch table"))
+    if old_doc is not None:
+        warnings += _tools_widened(old_doc.fields, new_doc.fields)
     return errors, warnings
+
+
+_POWERFUL_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "Bash", "PowerShell", "NotebookEdit", "Agent", "Task",
+                             "RemoteTrigger"})
+
+
+def _tools_widened(old: Mapping[str, str], new: Mapping[str, str]) -> list[Issue]:
+    """review B7: เอาบรรทัด tools ออก (= ทุก tool รวม MCP) หรือเพิ่ม tool = คำเตือนที่ต้องเห็นใน preview."""
+    if "tools" in old and "tools" not in new:
+        return [issue("agent_tools_widened", "เอาบรรทัด tools ออก — agent จะใช้ได้ทุก tool (รวม MCP tool)", added=["*"])]
+    if "tools" in old and "tools" in new:
+        added = sorted(set(tools_list(new["tools"])) - set(tools_list(old["tools"])))
+        if added:
+            return [issue("agent_tools_widened", "เพิ่ม tool ให้ agent", added=added)]
+    return []
 
 
 # -- agent list + flow references (read-only) ---------------------------------------------
@@ -659,8 +836,11 @@ def references(paths: VedaPaths) -> dict[str, Any]:
     projects_dir = paths.veda_state_dir / "projects"
     try:
         names = sorted(e.name for e in os.scandir(projects_dir) if e.is_dir(follow_symlinks=False))
-    except OSError:
+    except FileNotFoundError:
         names = []
+    except OSError:  # อ่านรายการโปรเจกต์ไม่ได้ = ไม่รู้ว่า overlay อ้างใคร (fail closed — review edge-case)
+        names = []
+        unreadable.append({"flow": "projects", "kind": "project"})
     for name in names:
         if not os.path.lexists(overlay_path(paths, name)):
             continue
@@ -695,7 +875,8 @@ def change_validator(paths: VedaPaths) -> Callable[[str, bytes | None, bytes | N
 
 def in_dispatch_table(claude_md_text: str, name: str) -> bool:
     """ชื่อ agent อยู่ในตาราง routing ของ CLAUDE.md (``**name**``) — ทั้งตารางที่คนเขียนและ block ที่สร้าง."""
-    return re.search(rf"\*\*{re.escape(name)}\*\*", claude_md_text) is not None
+    pattern = re.compile(rf"\*\*{re.escape(name)}\*\*")
+    return any(line.lstrip().startswith("|") and pattern.search(line) for line in claude_md_text.splitlines())
 
 
 def _read_agent(paths: VedaPaths, name: str) -> tuple[bytes | None, Issue | None]:
@@ -709,6 +890,8 @@ def _read_agent(paths: VedaPaths, name: str) -> tuple[bytes | None, Issue | None
 
 def _summary(name: str, raw: bytes | None, problem: Issue | None, usage: Mapping[str, Any],
              claude_text: str | None) -> dict[str, Any]:
+    if raw is None and problem is None:
+        problem = issue("agent_missing", "ไฟล์ agent หายไประหว่างอ่าน — โหลดใหม่")
     doc = parse(raw) if raw is not None else None
     fields = doc.fields if doc is not None else {}
     issues = ([problem] if problem else []) + (doc.issues if doc is not None else [])
@@ -762,6 +945,7 @@ def agent_detail(paths: VedaPaths, name: str) -> dict[str, Any]:
 
 # -- kind ``agent`` (สร้าง/แก้จากฟอร์ม — story 7-2) ------------------------------------------------------
 
+KEEP: Any = object()
 _FIELD_EOL = re.compile("[\r\n  \x85\x0b\x0c]")
 MAX_FIELD_INPUT = 4096
 
@@ -774,6 +958,9 @@ def _payload_fields(payload: Mapping[str, Any]) -> tuple[dict[str, str | None], 
     errors: list[Issue] = []
     out: dict[str, str | None] = {}
     for key in ("name", "description", "model"):
+        if key not in raw:
+            out[key] = KEEP  # ไม่ส่ง key = คงค่าเดิม (ไม่ใช่ลบ)
+            continue
         value = raw.get(key)
         if value is None or value == "":
             out[key] = None
@@ -786,7 +973,9 @@ def _payload_fields(payload: Mapping[str, Any]) -> tuple[dict[str, str | None], 
             value = _FIELD_EOL.sub(" ", value)
         out[key] = value
     tools = raw.get("tools")
-    if tools is None:
+    if "tools" not in raw:
+        out["tools"] = KEEP  # ไม่ส่ง = คงบรรทัดเดิม — ลบบรรทัด tools (= ทุก tool) ต้องส่ง null ชัด ๆ
+    elif tools is None:
         out["tools"] = None
     elif not isinstance(tools, list) or len(tools) > 64 or not all(isinstance(t, str) and 0 < len(t) <= 64 for t in tools):
         raise StudioError("invalid_request", "fields.tools ต้องเป็นรายการชื่อ tool", 422)
@@ -821,23 +1010,26 @@ def compose(current: fs.TextDoc, fields: Mapping[str, str | None], body: str) ->
                 out.append(plain[index])
                 continue
             value = fields[key]
+            if value is KEEP:
+                out.append(plain[index])
+                continue
             if value is None:
                 continue
             out.append(plain[index] if doc.fields.get(key) == value else f"{key}: {value}")
         for key in FIELDS:
-            if key not in doc.fields and fields.get(key) is not None:
+            if key not in doc.fields and fields.get(key) not in (None, KEEP):
                 out.append(f"{key}: {fields[key]}")
         out.append("---")
         old_body = "".join(text_lines[end + 1:]) if doc.fm_end is not None else current.text
         new_body = old_body if body == old_body else body
         return "\n".join(out) + "\n" + new_body
-    lines = ["---"] + [f"{key}: {fields[key]}" for key in FIELDS if fields.get(key) is not None] + ["---"]
+    lines = ["---"] + [f"{key}: {fields[key]}" for key in FIELDS if fields.get(key) not in (None, KEEP)] + ["---"]
     return "\n".join(lines) + "\n" + body
 
 
 def _check_name(target_stem: str, fields: Mapping[str, str | None]) -> list[Issue]:
     name = fields.get("name")
-    if name is not None and name != target_stem:
+    if name is not None and name is not KEEP and name != target_stem:
         return [issue("agent_name_mismatch", "name ต้องตรงกับชื่อไฟล์ (เปลี่ยนชื่อ agent ผ่านแอปไม่ได้)")]
     return []
 
@@ -867,6 +1059,9 @@ class AgentKind:
         self.check_target(target)
         if payload.get("suggestion") is not None:
             return self._suggestion(target, current, payload)
+        if payload.get("create") and current.exists:
+            # สร้างทับชื่อที่มีอยู่แม้ส่ง base_sha256 มา (review edge-case) — ชื่อซ้ำถูกปฏิเสธเสมอ (REQ-042 b)
+            raise StudioError("agent_name_taken", "มี agent ชื่อนี้อยู่แล้ว — เลือกชื่ออื่น", 409)
         if current.exists and parse(current.raw).issues:
             raise StudioError("agent_not_editable", "ไฟล์ agent นี้มีรูปแบบที่แอปแก้ไม่ได้ — แก้ด้วยมือก่อน", 422)
         fields, body, errors = _payload_fields(payload)
@@ -935,7 +1130,7 @@ class AgentDeleteKind:
 
 
 def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any]) -> dict[str, Any]:
-    """``POST /api/agents/validate`` — ตรวจ draft ของฟอร์มด้วย :func:`validate_change` ตัวเดียวกัน (ไม่เขียน ไม่ออก token)."""
+    """``POST /api/agents/{name}/validate`` — ตรวจ draft ของฟอร์มด้วย :func:`validate_change` ตัวเดียวกัน (ไม่เขียน ไม่ออก token)."""
     if not isinstance(name, str) or not NAME_RE.fullmatch(name) or len(name) > MAX_NAME:
         return {"errors": [issue("agent_name_invalid", "name ต้องเป็นตัวพิมพ์เล็ก ตัวเลข และ - (kebab-case) ไม่เกิน 64 ตัว")],
                 "warnings": [], "exists": False}
@@ -953,9 +1148,12 @@ def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any]) -> dict
     errors += _check_name(name, fields)
     text = compose(current, fields, body)
     proposed = current.encode(text) if current.exists else text.encode("utf-8")
+    from bmad_studio.core.writes import _whitespace_errors
+
     more, warnings = validate_change(current.raw if current.exists else None, proposed, rel=rel,
                                      context=context_for(paths, rel))
-    return {"errors": errors + more, "warnings": warnings, "exists": current.exists}
+    return {"errors": errors + _whitespace_errors(current, proposed) + more, "warnings": warnings,
+            "exists": current.exists}
 
 TEMPLATE_BODY = (
     "คุณคือ **<ชื่อ agent>** — <หน้าที่ของ agent ในหนึ่งประโยค>\n"
