@@ -15,7 +15,9 @@ CATALOG = Catalog(frozenset(AGENTS), frozenset(SKILLS))
 
 def seed_catalog(veda_root: Path) -> None:
     for agent in AGENTS:
-        (veda_root / ".claude" / "agents" / f"{agent}.md").write_text(f"---\nname: {agent}\n---\n", encoding="utf-8")
+        # agent จำลองมี guard ล็อก (เหมือน agent จริง) — ข้อยกเว้น plan gate ของ PRE_PLAN_AGENTS ต้องการไฟล์ที่ frozen (N4)
+        (veda_root / ".claude" / "agents" / f"{agent}.md").write_text(
+            f"---\nname: {agent}\n---\n- `requirementsReady != true` → หยุด\n", encoding="utf-8")
     for skill in SKILLS:
         folder = veda_root / ".claude" / "skills" / skill
         folder.mkdir(parents=True, exist_ok=True)

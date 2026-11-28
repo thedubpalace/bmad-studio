@@ -495,6 +495,7 @@ export const th = {
     loadFailed: "โหลดรายการ agent ไม่ได้",
     empty: "ยังไม่มี agent ใน .claude/agents",
     noMatch: "ไม่พบ agent ที่ตรงกับคำค้น",
+    legacyBackup: "มีโฟลเดอร์ .claude/agents/.backup (ที่เก็บรุ่นเก่า) — Claude Code อาจโหลดไฟล์ในนั้นเป็น agent ชื่อซ้ำ ย้ายไปไว้นอก .claude/ ด้วยมือ",
     create: "สร้าง agent ใหม่",
     search: "ค้นหา agent",
     noDescription: "ไม่มีคำอธิบาย",

@@ -81,6 +81,7 @@ export interface AgentItem {
 
 export interface AgentList {
   agents: Array<AgentSummary>;
+  legacyBackup?: boolean;
   unreadableFlows?: Array<FlowRef>;
   referencesKnown?: boolean;
   models: Array<string>;

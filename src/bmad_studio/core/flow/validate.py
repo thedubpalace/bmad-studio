@@ -34,6 +34,8 @@ class Catalog:
 
     agents: frozenset[str]
     skills: frozenset[str]
+    #: agent ที่ไฟล์ยังมี guard ของ requirementsReady/planReady (body frozen ตาม AD-14) — None = ไม่รู้ (catalog ที่สร้างเอง)
+    guarded: frozenset[str] | None = None
 
     @classmethod
     def scan(cls, paths: VedaPaths) -> Catalog:
@@ -54,7 +56,10 @@ class Catalog:
                     continue
             return frozenset(out)
 
-        return cls(names(paths.agents_dir, False), names(paths.skills_dir, True))
+        from bmad_studio.core.agents import guarded_agents
+
+        agents = names(paths.agents_dir, False)
+        return cls(agents, names(paths.skills_dir, True), guarded_agents(paths, agents))
 
 
 def parse_flow(data: Any) -> tuple[Flow | None, list[dict[str, str]]]:
@@ -193,13 +198,18 @@ assert BUILD_SKILLS <= policy.GATED_SKILLS  # skill ที่สร้างโ�
 PRE_PLAN_AGENTS = frozenset({"project-bootstrapper", "ba", "human", "ux-designer", "architect", "reviewer", "devops"})
 
 
-def needs_plan(stage: Stage) -> bool:
+def needs_plan(stage: Stage, guarded: frozenset[str] | None = None) -> bool:
+    """review 7-2 round 2 N4: ข้อยกเว้นของ PRE_PLAN_AGENTS ปลอดภัยเพราะไฟล์ของ agent เหล่านั้น frozen (มี guard ล็อก) —
+    ถ้าไฟล์เสีย guard ตัวสุดท้าย (แก้มือ) body แก้ผ่านแอปได้ จึงต้องไม่ได้รับยกเว้นอีก (``guarded`` จาก Catalog.scan)."""
+    if guarded is not None and stage.agent in PRE_PLAN_AGENTS and stage.agent != policy.HUMAN_AGENT \
+            and stage.agent not in guarded:
+        return not policy.legal_producer(stage, "planReady")
     if policy.legal_producer(stage, "planReady"):
         return False  # ผู้วางแผนจริง (architect + skill วางแผน) — ประกาศ produces planReady เฉย ๆ ไม่ได้รับยกเว้น
     return stage.agent not in PRE_PLAN_AGENTS or (stage.skill is not None and stage.skill in BUILD_SKILLS)
 
 
-def _plan_gate_issues(name: str, track: Track) -> list[dict[str, str]]:
+def _plan_gate_issues(name: str, track: Track, guarded: frozenset[str] | None = None) -> list[dict[str, str]]:
     """REQ-046: ขั้นที่ลงมือสร้าง (agent developer หรือ skill build) ต้องตามหลังขั้นวางแผนที่ produces planReady.
 
     ขั้นวางแผนนับเฉพาะที่ enabled และ**ไม่มี condition** — ขั้นที่มี condition ถูกข้ามได้ตาม flag ของโปรเจกต์
@@ -210,7 +220,7 @@ def _plan_gate_issues(name: str, track: Track) -> list[dict[str, str]]:
         return issues  # quick เข้าได้เฉพาะโปรเจกต์ที่พัฒนาแล้ว (entry_condition)
     by_id = {s.id: s for s in track.stages}
     for stage in track.stages:
-        if not stage.enabled or not needs_plan(stage):
+        if not stage.enabled or not needs_plan(stage, guarded):
             continue
         before = policy.ancestors(track.stages, stage.id)
         # ขั้นวางแผนที่มี condition นับได้เฉพาะเมื่อขั้นสร้างมี condition เดียวกัน (ถูกข้าม/ทำพร้อมกันเสมอ)
@@ -229,7 +239,7 @@ def validate_flow(flow: Flow, catalog: Catalog | None = None) -> list[dict[str, 
         issues.extend(_topo_issues(name, track))
         if catalog is not None:
             issues.extend(_catalog_issues(name, track, catalog))
-        issues.extend(_plan_gate_issues(name, track))
+        issues.extend(_plan_gate_issues(name, track, catalog.guarded if catalog is not None else None))
     issues.extend(policy.check(flow))
     return issues
 

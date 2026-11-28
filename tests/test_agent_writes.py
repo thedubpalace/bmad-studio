@@ -232,7 +232,7 @@ def test_routing_instructions_in_description_are_refused(studio: Studio, descrip
 
 
 def test_naming_another_agent_in_a_description_is_refused(studio: Studio) -> None:
-    data = edit(studio, "skill-scout", description="สแกน skill ใช้ร่วมกับ developer")
+    data = edit(studio, "skill-scout", description="สแกน skill ใช้แทน developer")
     assert "agent_description_other_agent" in codes(data["errors"])
 
 

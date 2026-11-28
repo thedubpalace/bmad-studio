@@ -668,6 +668,8 @@ class AgentSummary(BaseModel):
 
 class AgentList(BaseModel):
     agents: list[AgentSummary]
+    #: มี .claude/agents/.backup (ที่เก็บรุ่นเก่า) — Claude Code อาจโหลดสำเนาในนั้นเป็น agent ชื่อซ้ำ
+    legacyBackup: bool = False
     unreadableFlows: list[FlowRef] = []
     referencesKnown: bool = True
     models: list[str]

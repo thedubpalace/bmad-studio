@@ -31,7 +31,7 @@ def studio(settings: Settings) -> Studio:
     root = settings.veda_root
     seed_catalog(root)
     (root / ".claude" / "agents" / "ba.md").write_text(
-        "---\nname: ba\ndescription: เก็บ requirement\n---\nbody\n", encoding="utf-8")
+        "---\nname: ba\ndescription: เก็บ requirement\n---\n- ห้ามเขียน `requirementsReady`\n", encoding="utf-8")
     registry(root,
              {"name": "ui-app", "status": "developing", "requirementsReady": True, "hasFrontend": True},
              {"name": "cli-app", "status": "developing", "requirementsReady": True, "hasFrontend": False},

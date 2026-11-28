@@ -100,6 +100,9 @@ export function AgentList() {
         <Link className="button button--primary" to="/agents/new">{th.agents.create}</Link>
       </div>
       <p className="muted">{th.agents.lead}</p>
+      {state.data.legacyBackup ? (
+        <p className="form-error" role="status"><Icon name="alert" size={16} /> {th.agents.legacyBackup}</p>
+      ) : null}
       {unreadable.length ? (
         <p className="form-error" role="status">
           <Icon name="alert" size={16} /> {th.agents.unreadableFlows(unreadable.map((u) => u.flow).join(", "))}

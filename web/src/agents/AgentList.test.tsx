@@ -72,4 +72,12 @@ describe("AgentList", () => {
     expect(container.textContent).toContain('<img src=x onerror="alert(1)">');
     expect(container.textContent).toContain("description ต้องแก้ก่อนบันทึก");
   });
+
+  it("warns while a legacy .claude/agents/.backup folder exists", async () => {
+    fetchMock.mockResolvedValue(json({ ...data, legacyBackup: true }));
+    await act(async () => {
+      root.render(<MemoryRouter><AgentList /></MemoryRouter>);
+    });
+    expect(container.textContent).toContain(".claude/agents/.backup");
+  });
 });

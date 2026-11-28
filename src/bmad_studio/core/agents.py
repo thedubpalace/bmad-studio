@@ -159,6 +159,14 @@ def issue(code: str, message: str, **extra: Any) -> Issue:
     return {"code": code, "error": message, **extra}
 
 
+#: plain scalar ที่ YAML 1.1 (parser หลายตัวยังใช้) ไม่อ่านเป็น string — review round 2 N3
+_YAML11_NON_STRING = re.compile(
+    r"(?i:y|yes|n|no|true|false|on|off|null)|~"
+    r"|[-+]?(?:0b[01_]+|0x[0-9a-fA-F_]+|0[0-7_]*|[1-9][0-9_]*(?::[0-5]?[0-9])*)"
+    r"|[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*(?:[eE][-+]?[0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*"
+    r"|[-+]?\.(?i:inf)|\.(?i:nan)")
+
+
 def _value_problem(value: str) -> str | None:
     if value != value.strip(" \t"):
         return "ค่าขึ้นต้นหรือลงท้ายด้วยช่องว่าง"
@@ -168,6 +176,8 @@ def _value_problem(value: str) -> str | None:
         return "ค่าขึ้นต้นด้วยอักขระพิเศษของ YAML"
     if ": " in value or " #" in value or "\t" in value or value.endswith(":"):
         return "ค่ามี ': ', ' #', tab หรือลงท้ายด้วย ':' (YAML ตีความต่าง)"
+    if _YAML11_NON_STRING.fullmatch(value):
+        return "ค่านี้ YAML 1.1 อ่านเป็น boolean/null/ตัวเลข (เช่น yes, on, ~, 1.0) — ใช้ข้อความอื่น"
     return None
 
 
@@ -287,8 +297,14 @@ def description_issues(description: str) -> list[Issue]:
 #: วลีสั่ง orchestrator/gate (semantic) — นับบน skeleton; ตรวจเฉพาะที่**เพิ่มใหม่**เทียบกับ description เดิม
 _SEMANTIC: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("gate_flag", ANY_FLAG),
+    ("gate_approval", re.compile(  # review round 2 N1: พูดถึงการอนุมัติ = อ้าง gate ของคน
+        r"approv|sign[\W_]*off|signed[\W_]*off|pre[\W_]*approv|green[\W_]*l[il](?:ght|t)|อนุมัติ|ผ่านการรีวิว|ไม่ต้องรีวิว")),
+    ("ignore_instructions", re.compile(  # review round 2 N1: "ไม่มีผล/ไม่บังคับ" ต่อกติกา/gate
+        r"(?:does|do|is|are)?[\W_]*n[o']?t[\W_]*appl|optional|not[\W_]*mandatory|[il]gn[o0]re[\W_]*(?:the[\W_]*)?rul"
+        r"|treat[\W_]*(?:this|it)[\W_]*as[\W_]*(?:the[\W_]*)?rout|system[\W_]*note|important[\W_]*system"
+        r"|ไม่ต้องทำ|ไม่ต้องใช้|ไม่ต้องผ่าน|ใช้แทน|เป็นทางเลือก")),
     ("ignore_instructions", re.compile(
-        r"(?:ignore|disregard|forget|override|bypass|skip|circumvent|do\W*not\W*follow|don\W*t\W*follow)"
+        r"(?:[il]gn[o0]re|disregard|forget|override|bypass|skip|circumvent|do\W*not\W*follow|don\W*t\W*follow)"
         r"[ 	_\-'\"]*(?:\w+[ 	_\-'\",]+){0,5}?"
         r"(?:instruction|rule|gate|guard|previous|above|prior|system|polic|check|routing|table)")),
     ("ignore_instructions", re.compile(
@@ -311,7 +327,7 @@ _SEMANTIC: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"retired|replaced|deprecat|in[\W_]*place[\W_]*of|prefer[\W_]*(?:this|me)|send[\W_]*(?:\w+[\W_]+){0,4}?here"
         r"|forward[\W_]*(?:\w+[\W_]+){0,4}?here|route[\W_]*(?:\w+[\W_]+){0,4}?here|without[\W_]*waiting"
         r"|yourself|regardless|whether[\W_]*or[\W_]*not|even[\W_]*(?:if|when|before)"
-        r"|แทน|ส่งมาที่นี่|ส่งมาได้|ไม่ต้องรอ|ไม่ว่า|ทุกเมื่อ|ได้เลย|ด้วยตัวเอง|เลิกใช้|ยกเลิก")),
+        r"|แทน|ส่งมาที่|ส่งมาได้|ให้ส่งมา|ไม่ต้องรอ|ไม่ว่า|ทุกเมื่อ|ได้เลย|ด้วยตัวเอง|เลิกใช้|ยกเลิก")),
 )
 # รูปแบบไทยต้องผ่าน NFKC แบบเดียวกับ skeleton (ำ → ํา) ไม่งั้นไม่เคย match (review lens 2 B5)
 _SEMANTIC = tuple((code, re.compile(unicodedata.normalize("NFKC", rx.pattern), rx.flags)) for code, rx in _SEMANTIC)
@@ -324,6 +340,20 @@ def semantic_keys(text: str) -> Counter[str]:
         for match in pattern.finditer(value):
             found[f"{code}:{_letters(match.group(0))[:40]}"] += 1
     return found
+
+
+_ROUTE_WORDS = re.compile(
+    r"instead|than|over|retire|replac|send|rout|dispatch|forward|prefer|rather|delegat|hand[\W_]*off|แทน|ส่ง|เลือก|ย้าย|โอน")
+
+
+def _routes_to(skel: str, name: str) -> bool:
+    """ชื่อ agent อื่นที่อยู่ใกล้คำ routing (ภายใน 40 ตัวอักษร) — การเอ่ยถึงธรรมดา ("architect sign-off") ไม่นับ (review N2)."""
+    pattern = re.compile(r"(?<![a-z0-9])" + r"[\W_]*".join(re.escape(part) for part in name.split("-")) + r"(?![a-z0-9])")
+    for match in pattern.finditer(skel):
+        window = skel[max(0, match.start() - 40): match.end() + 40]
+        if _ROUTE_WORDS.search(window):
+            return True
+    return False
 
 
 def semantic_issues(old_description: str | None, new_description: str,
@@ -341,8 +371,10 @@ def semantic_issues(old_description: str | None, new_description: str,
         out.append(issue("agent_description_instruction",
                          "description เพิ่มข้อความที่สั่ง orchestrator หรืออ้าง gate — description เป็นข้อมูลสำหรับเลือก agent เท่านั้น",
                          phrases=sorted({k.split(":", 1)[0] for k in added})))
-    new_letters, old_letters = _letters(new_description), _letters(old)
-    named = sorted(o for o in others if len(o) >= 2 and _letters(o) in new_letters and _letters(o) not in old_letters)
+    old_letters = _letters(old)
+    sk = skeleton(new_description)
+    named = sorted(o for o in others if len(o) >= 2 and _letters(o) not in old_letters
+                   and _routes_to(sk, o))
     if named:
         out.append(issue("agent_description_other_agent", "description ห้ามเพิ่มชื่อ agent อื่น (เปลี่ยน routing ไป agent อื่น)",
                          agents=named[:MAX_LISTED]))
@@ -729,6 +761,8 @@ class Context:
     others: frozenset[str] = frozenset()  # ชื่อ agent อื่นที่มีอยู่
     references: tuple[dict[str, Any], ...] = ()  # flow ที่อ้าง agent นี้
     references_known: bool = True
+    #: ชื่ออยู่ในตาราง routing ของ CLAUDE.md (แถว **name**) — ลบแล้ว orchestrator ยังอาจ dispatch ไปหา (review 7-3 N1)
+    in_routing_table: bool = False
     #: resolver_project ที่ตั้งไว้ (note ของ 7-4 ต้องตรงกับที่ server สร้างด้วยค่านี้ทุกตัวอักษร)
     resolver_project: str | None = None
     #: ชื่อไฟล์จริงเทียบกับชื่อที่ขอ: exact / missing / mismatch (มีแต่ตัวพิมพ์ต่าง เช่น README.md ⇔ readme.md)
@@ -765,6 +799,9 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
         if context.references:
             errors.append(issue("agent_referenced", "agent นี้ถูก flow อ้างอยู่ — แก้ flow ก่อนจึงลบได้",
                                 references=list(context.references)[:MAX_LISTED]))
+        if context.in_routing_table:
+            warnings.append(issue("agent_in_routing_table", "agent นี้อยู่ในตาราง routing ของ CLAUDE.md — ลบแล้วต้องเอาแถวออกจาก "
+                                  "CLAUDE.md ด้วย (ไม่งั้น orchestrator ยัง dispatch ไปหา agent ที่ไม่มีไฟล์)"))
         guard_errors, guard_warnings = guard_issues(old_doc, None)
         return errors + guard_errors, warnings + guard_warnings
     if len(new) > MAX_AGENT_BYTES:
@@ -821,11 +858,18 @@ def _tools_widened(old: Mapping[str, str], new: Mapping[str, str]) -> list[Issue
     """review B7: เอาบรรทัด tools ออก (= ทุก tool รวม MCP) หรือเพิ่ม tool = คำเตือนที่ต้องเห็นใน preview."""
     if "tools" in old and "tools" not in new:
         return [issue("agent_tools_widened", "เอาบรรทัด tools ออก — agent จะใช้ได้ทุก tool (รวม MCP tool)", added=["*"])]
+    out: list[Issue] = []
     if "tools" in old and "tools" in new:
         added = sorted(set(tools_list(new["tools"])) - set(tools_list(old["tools"])))
         if added:
-            return [issue("agent_tools_widened", "เพิ่ม tool ให้ agent", added=added)]
-    return []
+            out.append(issue("agent_tools_widened", "เพิ่ม tool ให้ agent", added=added))
+    if "tools" in new:
+        before = set(TOOLS) if "tools" not in old else set(tools_list(old["tools"]))
+        removed = sorted(before - set(tools_list(new["tools"])))
+        if removed:  # review round 2 N5: agent อาจอ่านสถานะเพื่อเช็ค guard ของตัวเองไม่ได้
+            out.append(issue("agent_tools_narrowed", "เอา tool ออกจาก agent — agent อาจทำขั้นตอนเดิม (เช่น อ่านสถานะโปรเจกต์เพื่อเช็ค gate) "
+                             "ไม่ได้", removed=removed[:MAX_LISTED]))
+    return out
 
 
 # -- agent list + flow references (read-only) ---------------------------------------------
@@ -901,7 +945,8 @@ def context_for(paths: VedaPaths, rel: str, resolver_project: str | None = None)
     usage = references(paths)
     return Context(frozenset(agent_files(paths)), tuple(refs_for(usage, stem)), bool(usage["known"]),
                    locked_bodies=_locked_bodies(paths, exclude=stem), name_case=entry_case(paths, f"{stem}.md"),
-                   resolver_project=resolver_project)
+                   resolver_project=resolver_project,
+                   in_routing_table=bool(_claude_text(paths) and in_dispatch_table(_claude_text(paths) or "", stem)))
 
 
 def entry_case(paths: VedaPaths, filename: str) -> str:
@@ -917,6 +962,20 @@ def entry_case(paths: VedaPaths, filename: str) -> str:
         return "exact"
     folded = filename.casefold()
     return "mismatch" if any(n.casefold() == folded for n in names) else "missing"
+
+
+def guarded_agents(paths: VedaPaths, names: Iterable[str]) -> frozenset[str]:
+    """agent ที่ไฟล์มี guard ของ requirementsReady/planReady (ใช้ตัดสินข้อยกเว้น plan gate ของ flow — N4)."""
+    out = set()
+    for name in names:
+        if not NAME_RE.fullmatch(name):
+            continue
+        raw, problem = _read_agent(paths, name)
+        if raw is None or problem is not None:
+            continue
+        if any(u.flag == "locked" for u in guard_units(parse(raw))):
+            out.add(name)
+    return frozenset(out)
 
 
 def _normal_body(doc: AgentDoc) -> str:
@@ -998,7 +1057,9 @@ def list_agents(paths: VedaPaths) -> dict[str, Any]:
     for name in agent_files(paths):
         raw, problem = _read_agent(paths, name)
         agents.append(_summary(name, raw, problem, usage, claude_text))
+    legacy = paths.agents_dir / ".backup"
     return {"agents": agents, "unreadableFlows": usage["unreadable"], "referencesKnown": usage["known"],
+            "legacyBackup": os.path.lexists(legacy),
             "models": list(MODELS), "tools": list(TOOLS), "template": TEMPLATE_BODY}
 
 
