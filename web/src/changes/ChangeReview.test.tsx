@@ -307,6 +307,16 @@ describe("ChangeReview", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).typed_confirmation).toBeNull();
   });
 
+  it("agent-delete confirm button names the action, not a generic write", async () => {
+    const p = preview({ op: "delete", path: ".claude/agents/skill-scout.md", confirm_phrase: "skill-scout" });
+    setPending({ request: { kind: "agent-delete", target: p.path, payload: {}, base_sha256: p.base_sha256 }, preview: p,
+                 returnTo: "/agents/skill-scout", outcome: { kind: "idle" } });
+    await render("/changes/review?step=confirm");
+    const labels = Array.from(container.querySelectorAll("button")).map((b) => b.textContent ?? "");
+    expect(labels.some((t) => t.includes("ลบ agent (ย้ายไปสำรอง)"))).toBe(true);
+    expect(labels.some((t) => t.trim() === "เขียนไฟล์")).toBe(false);
+  });
+
   it("reduced motion: no hold ring, typed confirmation only", async () => {
     mockMedia({ reduced: true });
     pend(preview());
