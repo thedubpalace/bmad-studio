@@ -317,7 +317,45 @@ NAME_PLACEHOLDERS = frozenset({"project_name", "date", "topic_slug", "slug", "re
 #: key ที่ค่าเป็น path/ชื่อไฟล์ — ตรวจเมื่อค่า "หน้าตาเป็น path" (มี / \ ~ % $ .. หรือไดรฟ์) เพื่อไม่ชน template ข้อความ
 _PATH_KEY = re.compile(r"(paths?|dirs?|folders?|templates?|files?|filenames?|patterns?|artifacts|knowledge|examples|"
                        r"theme|methods|name|names|location)$")
-_FACT_PREFIX = re.compile(r"file:", re.IGNORECASE)
+#: อักษรที่หน้าตาเหมือน ``f``/``i``/``l``/``e`` และ ``:`` (หลัง NFKC + casefold) — retro epic-6 A4: ตรวจ ``file:``
+#: แบบทั้ง class ไม่ใช่เฉพาะตัวอย่าง (LLM ที่อ่าน persistent_facts อาจตีความ ``fіle:`` ว่าเป็นไฟล์ได้เหมือนกัน)
+_PREFIX_FOLD = str.maketrans({
+    "ſ": "f", "ƒ": "f", "ꬵ": "f", "ẝ": "f", "ẜ": "f", "ϝ": "f",  # f
+    "і": "i", "ι": "i", "ı": "i", "ɩ": "i", "ӏ": "l", "ǀ": "l", "ⅰ": "i", "ɪ": "i", "ꙇ": "i", "ἰ": "i",  # i / l
+    "ⅼ": "l", "ℓ": "l", "ɫ": "l", "ɭ": "l", "ł": "l", "|": "l", "ǁ": "l", "1": "l",  # l
+    "е": "e", "ε": "e", "ҽ": "e", "ꬲ": "e", "ℯ": "e", "ɛ": "e", "ɘ": "e", "ә": "e", "ё": "e", "є": "e",  # e
+    "꞉": ":", "∶": ":", "˸": ":", "։": ":", "׃": ":", "︰": ":", "⁚": ":", "ː": ":", "ꓽ": ":",
+    "܃": ":", "܄": ":", "᛬": ":", "︓": ":", "﹕": ":", "：": ":",
+})
+_PRE_NFKC = str.maketrans({"ſ": "f", "ẛ": "f"})
+_FACT_SKELETON = re.compile(r"\s*f\s*[il]\s*[il]\s*e\s*:")  # I/l/1/| หน้าตาเหมือนกันในหลายฟอนต์
+
+
+def file_prefix_rest(value: str) -> str | None:
+    """ส่วนหลัง prefix ``file:`` (None = ไม่ใช่) — ตรวจบน skeleton: NFKD, ตัดอักขระซ่อน/combining mark,
+    แทนอักษรคล้าย (Cyrillic/Greek/อักษรคล้าย ``:``), casefold; ยอมช่องว่างหน้า/ระหว่างตัวอักษร/ก่อน ``:``
+    (``file :``, ``ｆｉｌｅ：``, ``fіle:``, ``F​ILE:``). ผลที่คืนเป็นข้อความเดิมหลัง NFKC (ส่วน path)."""
+    # ``ſ`` (long s) หน้าตาเหมือน f แต่ NFKC เป็น s — แทนก่อน normalize (ส่วน path ที่คืนไม่สนตัวอักษรนี้)
+    norm = unicodedata.normalize("NFKC", value.translate(_PRE_NFKC))
+    skeleton: list[str] = []
+    origin: list[int] = []
+    previous = ""
+    for index, ch in enumerate(norm[:64]):
+        hidden, previous = _hidden(ch, previous), ch
+        if hidden:
+            continue
+        for part in unicodedata.normalize("NFKD", ch):
+            if unicodedata.category(part) in {"Mn", "Me"}:
+                continue
+            for out in part.translate(_PREFIX_FOLD).casefold().translate(_PREFIX_FOLD):
+                skeleton.append(out)
+                origin.append(index)
+        if len(skeleton) > 48:
+            break
+    match = _FACT_SKELETON.match("".join(skeleton))
+    if not match:
+        return None
+    return norm[origin[match.end() - 1] + 1:]
 _PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 _DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]|CONIN\$|CONOUT\$)", re.IGNORECASE)
 _PATHISH = re.compile(r"[/\\~%$]|\.\.|^[A-Za-z]:")
@@ -377,15 +415,17 @@ def _strings(value: Any, path: tuple[str, ...]) -> list[tuple[tuple[str, ...], s
 def path_values(data: Mapping[str, Any]) -> list[tuple[str, str]]:
     """(ตำแหน่ง, path) ทุกค่าที่ BMAD อาจโหลดเป็นไฟล์/โฟลเดอร์ (rework review — ทั้ง class):
 
-    - **ทุก** string ที่ขึ้นต้น ``file:`` (ไม่สนตัวพิมพ์ หลัง NFKC, ข้ามช่องว่างหน้า) ใน key ใดก็ได้ ทุกระดับ
+    - **ทุก** string ที่ขึ้นต้น ``file:`` ตาม :func:`file_prefix_rest` (ไม่สนตัวพิมพ์/อักษรคล้าย/ช่องว่าง/อักขระซ่อน)
+      ใน key ใดก็ได้ ทุกระดับ
       รวม array และ array of tables (``review_guidance``, ``doc_standards``, ``style_guide``, ``pack`` …)
     - string ของ key ชื่อแบบ path/ชื่อไฟล์ (:data:`_PATH_KEY`) ที่หน้าตาเป็น path
     """
     out: list[tuple[str, str]] = []
     for path, item in _strings(data, ()):
         norm = unicodedata.normalize("NFKC", item).lstrip()
-        if _FACT_PREFIX.match(norm):
-            out.append((dotted(path), norm[len("file:"):]))
+        rest = file_prefix_rest(item)
+        if rest is not None:
+            out.append((dotted(path), rest))
             continue
         key = _norm_key(path[-1]) if path else ""
         if _PATH_KEY.search(key) and _PATHISH.search(norm):

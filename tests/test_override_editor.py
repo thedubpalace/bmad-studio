@@ -279,6 +279,10 @@ OUTSIDE_FACTS = [
     "file:~/.ssh/id_rsa", "file:%USERPROFILE%/secret.md", "file:$HOME/x.md", "file:{user-home}/x",
     "file:{project-root}/.. /x", "file:{project-root}/．．/x", "FILE:../../etc/passwd", "File:/etc/passwd",
     "ｆｉｌｅ:~/x", " file:/etc/x", "file:{project-root}/docs/{user}/x", "file:docs/a`b",
+    # retro epic-6 A4 (6-3 N6 รอบ 2): อักษรคล้าย ช่องว่าง โคลอนคล้าย
+    "fіle:/etc/x", "file :/etc/x", "file：/etc/x", "fіlе꞉/etc/x", "ﬁle:../x",
+    "fiІe:/etc/x", "fıle:/x", "fİle:/x", "f i l e:/x", "fíle:/x", "FiLe	:/x", "fi1e:/x",
+    "file∶/x", "ſile:/x",
 ]
 
 
@@ -289,6 +293,24 @@ def test_persistent_facts_file_outside_root_is_blocked(studio: Studio, root: Pat
     assert "path_outside_root" in [e["code"] for e in data["errors"]], fact
     assert studio.commit(data, typed="bmad-build.toml").status_code == 422
     assert not (root / TEAM).exists()
+
+
+@pytest.mark.parametrize("value", [
+    "fіle:docs/a.md", "file :docs/a.md", "file：docs/a.md", "FILE∶docs/a.md", "ﬁle :docs/a.md",
+    "fiIe:docs/a.md", "  f i l e : docs/a.md",
+])
+def test_file_prefix_lookalikes_are_recognised_as_paths(value: str) -> None:
+    from bmad_studio.core import config_model as cfg
+
+    assert cfg.file_prefix_rest(value) is not None, value
+    assert om.file_facts({"workflow": {"persistent_facts": [value]}}), value
+
+
+@pytest.mark.parametrize("value", ["profile: x", "files: x", "notes about file: x", "fil: x", "fike: x", "", "file"])
+def test_file_prefix_does_not_match_other_text(value: str) -> None:
+    from bmad_studio.core import config_model as cfg
+
+    assert cfg.file_prefix_rest(value) is None, value
 
 
 @pytest.mark.parametrize(("key", "value"), [
