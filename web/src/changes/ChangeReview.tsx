@@ -319,7 +319,8 @@ function ConfirmStep({ pending, onBack }: { pending: PendingChange; onBack: () =
   const missingPhrase = high && phrase === null;
   const typedOk = phrase !== null && typed.trim() === phrase;
   // ข้อความปุ่มตรงกับการกระทำ (design.md): เขียนไฟล์ / คืนค่าไฟล์
-  const label = pending.request.kind === "revert" ? th.review.writeRevert : th.review.write;
+  const label = pending.request.kind === "revert" ? th.review.writeRevert
+    : pending.request.kind === "agent-delete" ? th.review.writeAgentDelete : th.review.write;
   // กดค้างเป็นทางเลือกที่ design.md อนุญาตแทนการพิมพ์ — ส่งชื่อที่ server กำหนดให้ server ตรวจ
   const submit = () => {
     if (missingPhrase) return;

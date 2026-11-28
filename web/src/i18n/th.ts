@@ -109,6 +109,7 @@ export const th = {
     holdHint: "หรือกดค้างที่ปุ่มยืนยันด้านล่าง 0.8 วินาที",
     write: "เขียนไฟล์",
     writeRevert: "คืนค่าไฟล์",
+    writeAgentDelete: "ลบ agent (ย้ายไปสำรอง)",
     willMoveToBackup: "ไฟล์นี้จะถูกย้ายไปที่สำรอง (คืนกลับได้จากประวัติ)",
     opDelete: "ย้ายไฟล์ไปสำรอง",
     writing: "กำลังเขียนไฟล์…",
@@ -530,6 +531,14 @@ export const th = {
     dispatchLink: "ไปที่ข้อเสนอ dispatch table",
     review: "ตรวจการเปลี่ยนแปลง",
     reviewing: "กำลังเปิดตัวอย่าง…",
+  },
+  agentDelete: {
+    title: "ลบ agent",
+    lead: "ไฟล์จะถูกย้ายไป .claude/agents/.backup และสำรองไว้ให้คืนค่าได้จากหน้า /changes — ไม่ใช่การลบถาวร",
+    action: "ลบ agent (ย้ายไปสำรอง)",
+    referenced: (n: number) => `ลบไม่ได้: มี flow อ้าง agent นี้ ${n} จุด — แก้ flow เหล่านี้ก่อน`,
+    unknown: "ลบไม่ได้: อ่าน flow บางไฟล์ไม่ได้ จึงตรวจไม่ได้ว่า agent นี้ถูกอ้างไหม",
+    locked: "ลบไม่ได้ผ่านแอป: agent นี้มี guard ที่อ้าง requirementsReady/planReady (การลบทำให้ guard หาย)",
   },
   empty: {
     agents: { title: "ยังไม่มีหน้ารายการ agent", body: "agent ใน .claude/agents จะแสดงที่นี่" },

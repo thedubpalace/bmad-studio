@@ -187,6 +187,15 @@ def write_bytes_atomic(path: Path | str, data: bytes) -> None:
         raise
 
 
+def make_dir(path: Path | str) -> None:
+    """สร้างโฟลเดอร์ (ชั้นเดียว, มีอยู่แล้วได้) — เรียกจาก :mod:`bmad_studio.core.writes` หลังผ่าน path guard เท่านั้น."""
+    try:
+        os.mkdir(os.fspath(path))
+    except FileExistsError:
+        if not os.path.isdir(os.fspath(path)):
+            raise
+
+
 def remove_file(path: Path | str) -> None:
     """ลบไฟล์ (ฉบับเดิมต้องอยู่ใน backup แล้ว) — เรียกได้จาก :mod:`bmad_studio.core.writes` เท่านั้น."""
     os.unlink(os.fspath(path))

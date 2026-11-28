@@ -132,6 +132,7 @@ export interface ChangeCommit {
   backup: string;
   at: string;
   replayed: boolean;
+  archived_to?: string | null;
 }
 
 export interface ChangeCommitEnvelope {

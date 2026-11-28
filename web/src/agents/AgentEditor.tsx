@@ -8,6 +8,7 @@ import type { AgentDetail, AgentDraftCheck, AgentList } from "../api/types";
 import { startChange } from "../changes/changeStore";
 import { Icon } from "../components/Icon";
 import { th } from "../i18n/th";
+import { AgentDelete } from "./AgentDelete";
 import { SubmoduleBadge } from "./AgentList";
 
 /** tools = null คือไม่จำกัด (ไม่มีบรรทัด tools: ใน frontmatter = ทุก tool) — ต้องเลือกเองชัด ๆ ไม่ใช่ผลของการไม่เลือก */
@@ -265,6 +266,7 @@ export function AgentEditor({ name }: { name: string | null }) {
           </button>
         </div>
       </section>
+      {!create && detail ? <AgentDelete agent={detail} /> : null}
     </div>
   );
 }

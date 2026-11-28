@@ -877,6 +877,39 @@ class AgentKind:
         raise StudioError("invalid_request", "payload.suggestion ยังไม่รองรับ", 422)
 
 
+class AgentDeleteKind:
+    """``ChangeRequest{kind: "agent-delete", target: .claude/agents/<name>.md, payload: {}}`` — ย้ายไฟล์ไป
+    ``.claude/agents/.backup/<name>-<เวลา UTC>.md`` (story 7-3) และสำรองใน ``.runtime/backups`` ให้ revert คืนได้
+    byte-for-byte. การตรวจ (flow ที่อ้าง, guard ที่ล็อกหาย) อยู่ใน :func:`validate_change` (new=None) เหมือนทุก kind."""
+
+    name = "agent-delete"
+    rules = frozenset({RULE})
+    check_whitespace = False
+
+    def __init__(self, paths: VedaPaths, clock: Callable[[], float] | None = None) -> None:
+        import time
+
+        self.paths = paths
+        self.clock = clock or time.time
+
+    check_target = AgentKind.check_target
+
+    def propose(self, target: Any, current: fs.TextDoc, payload: Mapping[str, Any]) -> Any:
+        import time
+        import uuid
+
+        from bmad_studio.core.writes import Proposal
+
+        self.check_target(target)
+        if payload:
+            raise StudioError("invalid_request", "kind agent-delete ไม่รับ payload", 422)
+        stem = stem_of(target.rel) or ""
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(self.clock()))
+        archive = f".claude/agents/.backup/{stem}-{stamp}-{uuid.uuid4().hex[:6]}.md"
+        errors = [] if current.exists else [issue("no_change", "ไม่มีไฟล์ agent นี้")]
+        return Proposal(None, [], errors, {"archive_to": archive})
+
+
 def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any]) -> dict[str, Any]:
     """``POST /api/agents/validate`` — ตรวจ draft ของฟอร์มด้วย :func:`validate_change` ตัวเดียวกัน (ไม่เขียน ไม่ออก token)."""
     if not isinstance(name, str) or not NAME_RE.fullmatch(name) or len(name) > MAX_NAME:
@@ -914,6 +947,6 @@ TEMPLATE_BODY = (
 )
 
 
-__all__ = ["AgentDoc", "AgentKind", "check_draft", "compose", "Context", "MAX_AGENT_BYTES", "MODELS", "RULE", "TEMPLATE_BODY", "TOOLS", "agent_detail",
+__all__ = ["AgentDeleteKind", "AgentDoc", "AgentKind", "check_draft", "compose", "Context", "MAX_AGENT_BYTES", "MODELS", "RULE", "TEMPLATE_BODY", "TOOLS", "agent_detail",
            "agent_files", "change_validator", "description_issues", "field_issues", "guard_issues", "guard_units",
            "list_agents", "parse", "references", "semantic_issues", "skeleton", "validate_change"]

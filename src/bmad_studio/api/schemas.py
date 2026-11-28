@@ -136,6 +136,8 @@ class ChangeCommit(BaseModel):
     backup: str
     at: str
     replayed: bool
+    #: ลบ agent (story 7-3): ไฟล์ถูกย้ายไปที่นี่ (``.claude/agents/.backup/…``)
+    archived_to: str | None = None
 
 
 class ChangeCommitEnvelope(BaseModel):

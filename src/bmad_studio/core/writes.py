@@ -554,7 +554,7 @@ class WritePipeline:
                 "base_sha256": meta["base_sha256"], "new_sha256": meta["proposed_sha256"],
                 "added": meta.get("added", 0), "removed": meta.get("removed", 0),
                 "backup": f".runtime/backups/{change_id}",
-                **{key: value for key, value in (meta.get("extra") or {}).items() if key == "reverts"},
+                **{key: value for key, value in (meta.get("extra") or {}).items() if key in {"reverts", "archive_to"}},
             }
             if audit is not None:
                 try:
@@ -579,12 +579,25 @@ class WritePipeline:
                 outcome("failed", step="backup")
                 raise StudioError("write_failed", "สำรองไฟล์เดิมไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
                                   {"step": "backup"}) from None
+            archived: GuardedPath | None = None
+            if delete and extra.get("archive_to"):
+                try:
+                    archived = self._archive(str(extra["archive_to"]), original)
+                except OSError:
+                    outcome("failed", step="archive")
+                    raise StudioError("write_failed", "ย้ายไฟล์ไปที่สำรองไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
+                                      {"step": "archive"}) from None
             try:
                 if delete:
                     fs.remove_file(guarded.path)  # ฉบับเดิมอยู่ใน backup ของรายการนี้แล้ว
                 else:
                     fs.write_bytes_atomic(guarded.path, proposed)
             except OSError:
+                if archived is not None:
+                    try:
+                        fs.remove_file(archived.path)  # ไฟล์เดิมยังอยู่ — ไม่ทิ้งสำเนาที่ไม่มีรายการในประวัติ
+                    except OSError:
+                        pass
                 outcome("failed", step="write")
                 raise StudioError("write_failed", "เขียนไฟล์ไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503, {"step": "write"}) from None
             try:
@@ -601,11 +614,30 @@ class WritePipeline:
             outcome("committed", sha256=meta["proposed_sha256"])
             result = {"change_id": change_id, "path": meta["rel"], "op": meta["op"],
                       "sha256": meta["proposed_sha256"], "backup": record["backup"], "at": record["at"]}
+            if archived is not None:
+                result["archived_to"] = archived.rel
             try:
                 self.state.save_result(preview_id, result)
             except OSError:
                 pass  # เขียนแล้วและอยู่ใน changelog; commit ซ้ำจะได้ 409 แทนผลเดิม (ไม่เขียนทับ)
             return {**result, "replayed": False}
+
+    def _archive(self, rel: str, original: bytes | None) -> GuardedPath:
+        """สำเนาไฟล์ที่กำลังลบไปที่ ``rel`` (story 7-3: ``.claude/agents/.backup/<name>-<เวลา>.md``) — ต้องผ่าน path guard
+        เป็น rule ``agent-backup`` และยังไม่มีไฟล์ (ไม่เขียนทับ); โฟลเดอร์ ``.backup`` สร้างเมื่อยังไม่มี แล้วตรวจ guard ซ้ำ."""
+        if original is None:
+            raise StudioError("no_change", "ไม่มีไฟล์ให้ย้าย", 422)
+        target = self.guard.check_writable(rel)
+        if target.rule != "agent-backup":
+            raise StudioError("path_forbidden", "ไม่อนุญาตให้เขียนไฟล์นี้", 403, {"reason": "archive_rule"})
+        parent = target.path.parent
+        if not parent.is_dir():
+            fs.make_dir(parent)
+            target = self.guard.check_writable(rel)  # โฟลเดอร์ที่เพิ่งสร้างต้องไม่ใช่ link
+        if os.path.lexists(os.fspath(target.path)):
+            raise StudioError("conflict", "มีไฟล์สำรองชื่อนี้อยู่แล้ว เปิดตัวอย่างใหม่", 409)
+        fs.write_bytes_atomic(target.path, original)
+        return target
 
     def _restore(self, guarded: GuardedPath, original: bytes | None) -> bool:
         try:

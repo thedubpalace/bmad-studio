@@ -101,7 +101,7 @@ def _build_pipeline(settings: Settings, scripts: BmadScripts) -> WritePipeline:
     kinds: dict = {"revert": RevertKind(state), "flow": FlowKind(paths), "flow-default": FlowDefaultKind(paths),
                    "claude-md": claude_md.ClaudeMdKind(paths, settings.resolver_project),
                    "config": config_model.ConfigKind(scripts), "override": override_model.OverrideKind(scripts),
-                   "agent": agents.AgentKind(paths)}
+                   "agent": agents.AgentKind(paths), "agent-delete": agents.AgentDeleteKind(paths)}
     if settings.enable_text_kind:
         kinds["text"] = TextKind()
     return WritePipeline(PathGuard(root), state, settings.session_secret_value(), kinds,
