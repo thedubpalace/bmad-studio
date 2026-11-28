@@ -174,7 +174,7 @@ export function AgentEditor({ name }: { name: string | null }) {
   return (
     <div className="agent-editor-layout">
       <section className="panel glass agent-editor" aria-labelledby="agent-editor-title">
-        <p><Link to="/agents">{th.agentEditor.backToList}</Link></p>
+        <p><Link className="agent-back" to="/agents">{th.agentEditor.backToList}</Link></p>
         <h2 id="agent-editor-title" className="section-title">
           {create ? th.agentEditor.createTitle : <span className="mono">{name}</span>} <SubmoduleBadge />
         </h2>
