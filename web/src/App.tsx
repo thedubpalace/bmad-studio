@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { useSession } from "./auth/SessionContext";
+import { AgentList } from "./agents/AgentList";
 import { ChangeReview } from "./changes/ChangeReview";
 import { ChangeDetail, ChangesPage } from "./changes/ChangesPage";
 import { AppShell } from "./components/AppShell";
@@ -93,6 +94,14 @@ export function App() {
           element={
             <AppShell title={th.nav.defaultFlow}>
               <DefaultFlowEditorPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/agents"
+          element={
+            <AppShell title={th.nav.agents}>
+              <AgentList />
             </AppShell>
           }
         />

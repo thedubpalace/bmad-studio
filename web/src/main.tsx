@@ -8,6 +8,7 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/flow-editor.css";
 import "./styles/bmad.css";
+import "./styles/agents.css";
 
 const root = document.getElementById("root");
 if (root) {
