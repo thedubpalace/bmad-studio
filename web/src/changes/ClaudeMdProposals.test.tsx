@@ -160,18 +160,27 @@ describe("ClaudeMdProposals (/changes)", () => {
     expect(buttons("ดู diff")).toHaveLength(2); // เฉพาะสอง block ของ CLAUDE.md
   });
 
-  it("agent guard suggestion is read-only: diff toggles inline and nothing is posted", async () => {
+  it("agent guard suggestion opens an agent ChangeRequest (story 7-4) and only sends the sha it saw", async () => {
     await render();
     expect(text()).toContain("ข้อเสนอแก้ guard ของ agent");
-    expect(text()).toContain("developer");
     expect(text()).toContain("บรรทัด 22");
-    const toggle = buttons("ดู diff")[2];
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    await click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(text()).toContain("ดูได้อย่างเดียว");
-    expect(text()).toContain("ยกเว้นเมื่อ flow ปิดขั้น");
-    expect(calls.filter((c) => c.init?.method === "POST")).toEqual([]);
-    expect(location).toBe("/changes");
+    expect(text()).toContain("ผ่อนเฉพาะเงื่อนไข designReady");
+    await click(buttons("ดู diff")[2]);
+    const posted = calls.filter((c) => c.init?.method === "POST");
+    expect(posted).toHaveLength(1);
+    expect(JSON.parse(String(posted[0].init?.body))).toEqual({
+      kind: "agent", target: ".claude/agents/developer.md", payload: { suggestion: { sha256: "d".repeat(64) } },
+      base_sha256: "d".repeat(64),
+    });
+    expect(location).toBe("/changes/review?step=review");
+  });
+
+  it("a manual suggestion links to the agent editor instead of a diff button", async () => {
+    proposals = { ...data, agentGuards: [{ agent: "mixed", path: ".claude/agents/mixed.md", sha256: "m".repeat(64), state: "manual",
+      diff: null, guards: [{ line: 4, flag: "designReady", stage: "ux-design", text: "x", applied: false, manual: true,
+      otherGates: ["planReady"] }] }] };
+    await render();
+    expect(container.querySelector('a[href="/agents/mixed"]')).not.toBeNull();
+    expect(buttons("ดู diff")).toHaveLength(2);
   });
 });

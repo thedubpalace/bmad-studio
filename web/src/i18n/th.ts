@@ -184,7 +184,10 @@ export const th = {
     guardState: { suggested: "เสนอแก้", manual: "ต้องแยกเงื่อนไขเอง", applied: "อ้าง resolver แล้ว" },
     guardManual: (gates: string) =>
       `ข้อนี้มีเงื่อนไขของ gate อื่นปนอยู่ (${gates}) — แอปไม่เสนอข้อความยกเว้น เพราะจะทำให้ gate นั้นถูกข้ามไปด้วย แยก designReady ออกเป็นข้อของตัวเองก่อน`,
-    guardReadOnly: "ดูได้อย่างเดียว — แอปยังไม่บันทึกไฟล์ agent (การแก้ agent ผ่านแอปมาในรุ่นถัดไป) คัดลอกไปแก้เองที่ .claude/agents",
+    guardApplyHint: "เปิดตัวอย่างการแก้ไฟล์ agent — ผ่อนเฉพาะเงื่อนไข designReady ต้องพิมพ์ชื่อ agent ยืนยัน และคืนค่าได้จาก /changes",
+    guardManualLink: "แก้เองใน agent editor",
+    guardStale: "ล้าสมัย — ไฟล์ agent เปลี่ยนหลังสร้างข้อเสนอ",
+    reload: "โหลดข้อเสนอใหม่",
   },
   changes: {
     historyTitle: "ประวัติการแก้ไขผ่านแอป",

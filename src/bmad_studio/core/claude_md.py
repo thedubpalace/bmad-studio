@@ -675,52 +675,67 @@ def _applied_note(lines: list[str], index: int) -> str | None:
 def agent_guards(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> list[dict[str, Any]]:
     """agent ที่มี guard ตรง :data:`GUARD_PATTERNS` พร้อมข้อเสนอ (diff) — **อ่านอย่างเดียว ไม่มีทางเขียน**.
 
-    แอปยังไม่บันทึกไฟล์ agent (Epic 7) — ข้อเสนอนี้แสดง diff ให้คนแก้เอง; ไม่สร้าง preview/confirm token.
+    ใช้ข้อเสนอ = ``POST /api/changes/preview`` kind ``agent`` + ``payload.suggestion`` (story 7-4) ซึ่งคำนวณใหม่จาก
+    :func:`guard_entry` ตัวเดียวกันและผ่าน ``core.agents.validate_change`` (AD-14).
     guard ที่ข้อเดียวกันมี gate อื่น (requirementsReady/planReady/…) = ``manual`` ไม่มี diff — ให้คนแยกเงื่อนไขเอง.
     """
     from bmad_studio.core.catalog import agent_names
-    from bmad_studio.core.diff import unified
 
     out: list[dict[str, Any]] = []
     for agent in agent_names(paths):
-        name = agent["name"]
-        rel = f".claude/agents/{name}.md"
-        try:
-            raw = fs.read_bytes(paths.agents_dir / f"{name}.md", MAX_AGENT_BYTES)
-            doc = fs.decode(raw) if raw is not None else None
-        except (StudioError, OSError):
-            continue
-        if doc is None:
-            continue
-        lines = doc.text.split("\n")  # TextDoc.text เป็น LF เสมอ — diff แสดงเป็นบรรทัด ไม่ใช่ bytes
-        scannable = _scannable(lines)
-        new_lines: list[str] = []
-        matches: list[dict[str, Any]] = []
-        for index, line in enumerate(lines):
-            new_lines.append(line)
-            hit = None if not scannable[index] else next(
-                ((flag, stage) for flag, stage, rx in GUARD_PATTERNS if rx.search(line)), None)
-            if hit is None:
-                continue
-            note = _applied_note(lines, index)
-            others = _other_gates(lines, _guard_unit(lines, index, scannable))
-            # note รุ่นก่อน rework ("ผ่าน guard นี้") บนข้อที่มี gate อื่น = ยังข้าม gate นั้นได้ → ต้องแยกเอง
-            applied = note is not None and (not others or _SCOPED_NOTE in note)
-            matches.append({"line": index + 1, "flag": hit[0], "stage": hit[1], "text": line.strip()[:300],
-                            "applied": applied, "manual": bool(others) and not applied,
-                            "otherGates": others[:MAX_OTHER_GATES]})
-            if not applied and not others and note is None:
-                new_lines.append(guard_note(hit[1], _child_indent(line), project))
-        if not matches:
-            continue
-        pending = [m for m in matches if not m["applied"] and not m["manual"]]
-        manual = [m for m in matches if m["manual"]]
-        out.append({
-            "agent": name, "path": rel, "sha256": doc.sha256, "guards": matches,
-            "state": "suggested" if pending else "manual" if manual else "applied",
-            "diff": unified(doc.text, "\n".join(new_lines)) if pending else None,
-        })
+        entry, _text = guard_entry(paths, agent["name"], project)
+        if entry is not None:
+            out.append(entry)
     return out
+
+
+def guard_entry(paths: VedaPaths, name: str,
+                project: str = DEFAULT_RESOLVER_PROJECT) -> tuple[dict[str, Any] | None, str | None]:
+    """ข้อเสนอของ agent หนึ่งตัว + ข้อความใหม่ทั้งไฟล์ (LF, None = ไม่มีข้อเสนอที่ใช้ได้) — kind ``agent`` (story 7-4)
+    ใช้ฟังก์ชันนี้ตัวเดียวกับหน้าข้อเสนอ จึงเขียนได้เฉพาะสิ่งที่หน้าข้อเสนอแสดง. (None, None) = ไม่มี guard/อ่านไม่ได้."""
+    from bmad_studio.core.agents import locked_flags
+    from bmad_studio.core.diff import unified
+
+    try:
+        raw = fs.read_bytes(paths.agents_dir / f"{name}.md", MAX_AGENT_BYTES)
+        doc = fs.decode(raw) if raw is not None else None
+    except (StudioError, OSError):
+        return None, None
+    if doc is None:
+        return None, None
+    lines = doc.text.split("\n")  # TextDoc.text เป็น LF เสมอ — diff แสดงเป็นบรรทัด ไม่ใช่ bytes
+    scannable = _scannable(lines)
+    new_lines: list[str] = []
+    matches: list[dict[str, Any]] = []
+    for index, line in enumerate(lines):
+        new_lines.append(line)
+        hit = None if not scannable[index] else next(
+            ((flag, stage) for flag, stage, rx in GUARD_PATTERNS if rx.search(line)), None)
+        if hit is None:
+            continue
+        note = _applied_note(lines, index)
+        unit = _guard_unit(lines, index, scannable)
+        others = _other_gates(lines, unit)
+        if not others and any(locked_flags(lines[j]) for j in unit):
+            # ตรวจซ้ำด้วย detector ของ AD-14 (skeleton: อักษรคล้าย/ตัวคั่น/อักขระซ่อน) — ไม่แน่ใจ = manual (7-4)
+            others = ["requirementsReady/planReady"]
+        # note รุ่นก่อน rework ("ผ่าน guard นี้") บนข้อที่มี gate อื่น = ยังข้าม gate นั้นได้ → ต้องแยกเอง
+        applied = note is not None and (not others or _SCOPED_NOTE in note)
+        matches.append({"line": index + 1, "flag": hit[0], "stage": hit[1], "text": line.strip()[:300],
+                        "applied": applied, "manual": bool(others) and not applied,
+                        "otherGates": others[:MAX_OTHER_GATES]})
+        if not applied and not others and note is None:
+            new_lines.append(guard_note(hit[1], _child_indent(line), project))
+    if not matches:
+        return None, None
+    pending = [m for m in matches if not m["applied"] and not m["manual"]]
+    manual = [m for m in matches if m["manual"]]
+    entry = {
+        "agent": name, "path": f".claude/agents/{name}.md", "sha256": doc.sha256, "guards": matches,
+        "state": "suggested" if pending else "manual" if manual else "applied",
+        "diff": unified(doc.text, "\n".join(new_lines)) if pending else None,
+    }
+    return entry, ("\n".join(new_lines) if pending else None)
 
 
 def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> dict[str, Any]:
@@ -754,6 +769,6 @@ def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> dict
 
 
 __all__ = ["BLOCKS", "DEFAULT_RESOLVER_PROJECT", "DISPATCH_BLOCK", "DISPATCH_HEADER", "GUARD_PATTERNS",
-           "MAX_AGENT_BYTES", "check_resolver_project", "RESOLVER_BLOCK", "RESOLVE_COMMAND", "RESOLVE_PREFIX", "ClaudeMdKind", "agent_guards",
+           "MAX_AGENT_BYTES", "check_resolver_project", "RESOLVER_BLOCK", "RESOLVE_COMMAND", "RESOLVE_PREFIX", "ClaudeMdKind", "agent_guards", "guard_entry",
            "apply_block", "block_state", "delete_issues", "file_validators", "generate", "guard_note", "md_cell",
            "outside", "parse", "proposals", "resolve_command", "resolve_prefix", "split_outside", "validate_change"]

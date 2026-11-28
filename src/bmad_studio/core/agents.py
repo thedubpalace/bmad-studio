@@ -851,8 +851,9 @@ class AgentKind:
     check_whitespace = True
     duplicate_code = "agent_name_taken"
 
-    def __init__(self, paths: VedaPaths) -> None:
+    def __init__(self, paths: VedaPaths, resolver_project: str | None = None) -> None:
         self.paths = paths
+        self.resolver_project = resolver_project
 
     def check_target(self, target: Any) -> None:
         stem = stem_of(target.rel)
@@ -874,7 +875,30 @@ class AgentKind:
         return Proposal(current.encode(text) if current.exists else text.encode("utf-8"), [], errors)
 
     def _suggestion(self, target: Any, current: fs.TextDoc, payload: Mapping[str, Any]) -> Any:
-        raise StudioError("invalid_request", "payload.suggestion ยังไม่รองรับ", 422)
+        """ข้อเสนอแก้ guard ของ 5-2 เป็น ChangeRequest (story 7-4): คำนวณใหม่จากไฟล์ปัจจุบันด้วย
+        :func:`claude_md.guard_entry` ตัวเดียวกับหน้าข้อเสนอ — ไม่รับข้อความจาก client. ``manual``/``applied`` = ปฏิเสธ;
+        ไฟล์เปลี่ยนหลังสร้างข้อเสนอ (sha ไม่ตรง) = 409 ``suggestion_stale``."""
+        from bmad_studio.core import claude_md
+        from bmad_studio.core.writes import Proposal
+
+        suggestion = payload.get("suggestion")
+        if not isinstance(suggestion, Mapping) or set(payload) != {"suggestion"} or set(suggestion) != {"sha256"}                 or not isinstance(suggestion.get("sha256"), str):
+            raise StudioError("invalid_request", "payload.suggestion ต้องเป็น {sha256} ของข้อเสนอที่แสดง", 422)
+        if not current.exists:
+            raise StudioError("agent_not_found", "ไม่พบ agent นี้", 404)
+        if suggestion["sha256"] != current.sha256:
+            raise StudioError("suggestion_stale", "ไฟล์ agent เปลี่ยนหลังสร้างข้อเสนอ — ข้อเสนอนี้ล้าสมัย โหลดใหม่", 409,
+                              {"current_sha256": current.sha256})
+        project = self.resolver_project or claude_md.DEFAULT_RESOLVER_PROJECT
+        entry, text = claude_md.guard_entry(self.paths, stem_of(target.rel) or "", project)
+        if entry is None or entry["sha256"] != current.sha256:
+            raise StudioError("suggestion_stale", "ไม่พบข้อเสนอสำหรับไฟล์นี้แล้ว — โหลดใหม่", 409)
+        if entry["state"] == "manual":
+            raise StudioError("suggestion_manual", "ข้อเสนอนี้ต้องแก้เอง: ข้อเดียวกันมี gate อื่น (requirementsReady/planReady) "
+                              "— แก้ใน agent editor", 422, {"otherGates": [g["otherGates"] for g in entry["guards"]]})
+        if entry["state"] != "suggested" or text is None:
+            raise StudioError("suggestion_applied", "ข้อเสนอนี้ถูกใช้แล้ว", 422)
+        return Proposal(current.encode(text), [], [])
 
 
 class AgentDeleteKind:

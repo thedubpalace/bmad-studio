@@ -1,14 +1,13 @@
 // /changes ส่วน "ข้อเสนอผูก flow กับ CLAUDE.md" (design.md "ClaudeMdProposal (049)", REQ-049, story 5-2)
 // สถานะทุกตัวมาจาก server (core.claude_md) — หน้านี้แสดงผลอย่างเดียว; การใช้ข้อเสนอ = preview ของ pipeline
 import { useCallback, useEffect, useId, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { api, ApiError } from "../api/client";
 import type { AgentGuardSuggestion, ClaudeMdBlock, ClaudeMdProposals as Proposals } from "../api/types";
 import { Icon } from "../components/Icon";
 import { th } from "../i18n/th";
 import { startChange } from "./changeStore";
-import { DiffView } from "./DiffView";
 
 const t = th.claudeMd;
 
@@ -68,9 +67,31 @@ function BlockRow({ item, base }: { item: ClaudeMdBlock; base: string | null }) 
   );
 }
 
-function GuardRow({ item }: { item: AgentGuardSuggestion }) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
+function GuardRow({ item, onStale }: { item: AgentGuardSuggestion; onStale: () => void }) {
+  // story 7-4: "ดู diff" = ChangeRequest kind agent (server คำนวณข้อเสนอใหม่เอง — ส่งแค่ sha ที่เห็น) → Review → Confirm ผลสูง
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hintId = useId();
+  const usable = item.state === "suggested" && !stale;
+  const open = () => {
+    if (busy || !usable) return;
+    setBusy(true);
+    setError(null);
+    startChange({ kind: "agent", target: item.path, payload: { suggestion: { sha256: item.sha256 } },
+                  base_sha256: item.sha256 }, "/changes").then(
+      () => navigate("/changes/review?step=review"),
+      (cause: unknown) => {
+        setBusy(false);
+        if (cause instanceof ApiError && cause.status === 409) {
+          setStale(true);
+          return;
+        }
+        setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+      },
+    );
+  };
   return (
     <li className="item proposal-item">
       <div className="proposal-item__main">
@@ -87,19 +108,26 @@ function GuardRow({ item }: { item: AgentGuardSuggestion }) {
         </ul>
       </div>
       <div className="proposal-item__actions">
-        <span className={item.state === "applied" ? "tag" : "tag tag--warn"}>{t.guardState[item.state]}</span>
-        {item.diff ? (
-          <button type="button" className="button button--secondary" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-            {open ? t.hideDiff : t.viewDiff}
-          </button>
+        <span className={item.state === "applied" ? "tag" : "tag tag--warn"}>
+          {stale ? t.guardStale : t.guardState[item.state]}
+        </span>
+        {usable ? (
+          <>
+            <button type="button" className="button button--secondary" aria-describedby={hintId} aria-disabled={busy}
+                    onClick={open}>
+              {busy ? t.opening : t.viewDiff}
+            </button>
+            <p id={hintId} className="hint">{t.guardApplyHint}</p>
+          </>
         ) : null}
+        {item.state === "manual" ? (
+          <Link className="button button--secondary" to={`/agents/${encodeURIComponent(item.agent)}`}>{t.guardManualLink}</Link>
+        ) : null}
+        {stale ? (
+          <button type="button" className="button button--secondary" onClick={onStale}>{t.reload}</button>
+        ) : null}
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
       </div>
-      {item.diff && open ? (
-        <div id={panelId} className="proposal-item__diff">
-          <p className="hint">{t.guardReadOnly}</p>
-          <DiffView diff={item.diff} path={item.path} mode="unified" wrap />
-        </div>
-      ) : null}
     </li>
   );
 }
@@ -116,7 +144,7 @@ export function ClaudeMdProposals() {
   useEffect(load, [load]);
 
   return (
-    <section className="panel glass proposals" aria-labelledby="claude-md-proposals">
+    <section id="claude-md" className="panel glass proposals" aria-labelledby="claude-md-proposals">
       <h2 id="claude-md-proposals" className="section-title">
         {t.title}
       </h2>
@@ -167,7 +195,7 @@ export function ClaudeMdProposals() {
           ) : (
             <ul className="item-list">
               {data.agentGuards.map((item) => (
-                <GuardRow key={item.agent} item={item} />
+                <GuardRow key={`${item.agent}-${item.sha256}`} item={item} onStale={load} />
               ))}
             </ul>
           )}
