@@ -188,8 +188,15 @@ BUILD_SKILLS = frozenset({"bmad-build", "bmad-build-auto", "bmad-agent-dev", "bm
 assert BUILD_SKILLS <= policy.GATED_SKILLS  # skill ที่สร้างโค้ดต้องห้ามก่อน gate ด้วย — สองรายการต้องไม่ลอยออกจากกัน
 
 
+#: agent ที่ไม่ต้องมีแผนก่อน (allowlist — rework epic 7, lens 3 #1; reviewer/devops ไม่สร้างโค้ดและคงพฤติกรรมเดิม): agent อื่นรวม agent ใหม่ผ่านแอป
+#: (เช่น สำเนาของ developer ที่ตัด guard ออก) ต้องมาหลังขั้นที่ produces planReady ใน full track
+PRE_PLAN_AGENTS = frozenset({"project-bootstrapper", "ba", "human", "ux-designer", "architect", "reviewer", "devops"})
+
+
 def needs_plan(stage: Stage) -> bool:
-    return stage.agent == "developer" or (stage.skill is not None and stage.skill in BUILD_SKILLS)
+    if "planReady" in stage.produces:
+        return False  # ขั้นวางแผนเอง
+    return stage.agent not in PRE_PLAN_AGENTS or (stage.skill is not None and stage.skill in BUILD_SKILLS)
 
 
 def _plan_gate_issues(name: str, track: Track) -> list[dict[str, str]]:

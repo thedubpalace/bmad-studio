@@ -193,7 +193,16 @@ def write_new_file(path: Path | str, data: bytes) -> None:
     target = os.fspath(path)
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
     try:
-        with os.fdopen(fd, "wb") as handle:
+        handle = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        try:
+            os.unlink(target)
+        except OSError:
+            pass
+        raise
+    try:
+        with handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())

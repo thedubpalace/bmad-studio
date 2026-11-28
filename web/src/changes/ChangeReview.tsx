@@ -444,6 +444,8 @@ function Outcome({ pending }: { pending: PendingChange }) {
       <div className="banner banner--ok" role="status">
         <Icon name="check" />
         <p>{outcome.result.replayed ? th.review.savedReplayed : th.review.savedBanner(outcome.result.backup)}</p>
+        {outcome.result.archived_to ? <p className="mono">{th.review.archivedTo(outcome.result.archived_to)}</p> : null}
+        {outcome.result.archive_left ? <p>{th.review.archiveLeft(outcome.result.archive_left)}</p> : null}
         <Link className="button button--secondary" to="/changes" onClick={() => clearPending()}>
           {th.review.toChanges}
         </Link>

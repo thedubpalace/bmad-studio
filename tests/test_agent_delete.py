@@ -424,3 +424,59 @@ def test_archive_and_revert_race_on_the_same_lock(studio: Studio) -> None:
     assert not list(archive_dir(studio).glob("skill-scout-*"))
     entries = [e for e in studio.changes() if e.get("reverts")]
     assert len(entries) == 1
+
+
+# -- rework round 1, review lenses (2026-11-28) ----------------------------------------------------------
+
+def test_revert_of_a_create_also_archives(studio: Studio) -> None:
+    """lens 3 #2: ทุกการลบไฟล์ agent (รวม revert ของการสร้าง / revert ของ revert-of-delete) ทิ้งสำเนานอก .claude/."""
+    data = preview(studio, "helper", {"fields": fields(), "create": True}, None).json()["data"]
+    assert studio.commit(data, typed="helper").status_code == 200
+    before = agent_path(studio, "helper").read_bytes()
+    back = revert_preview(studio, "helper", studio.changes()[-1]["change_id"])
+    done = studio.commit(back, typed="helper").json()["data"]
+    assert done["archived_to"].startswith(".veda/agent-backups/helper-")
+    assert (studio.settings.veda_root / done["archived_to"]).read_bytes() == before
+
+
+def test_file_created_between_revert_preview_and_commit_is_409(studio: Studio) -> None:
+    data = delete_preview(studio, "skill-scout")
+    studio.commit(data, typed="skill-scout")
+    back = revert_preview(studio, "skill-scout", studio.changes()[-1]["change_id"])
+    agent_path(studio, "skill-scout").write_text(agent_text("skill-scout"), encoding="utf-8")
+    response = studio.commit(back, typed="skill-scout")
+    assert response.status_code == 409
+
+
+def test_revert_of_a_non_agent_delete_keeps_the_old_behaviour(studio: Studio) -> None:
+    """409 ของ revert-of-delete ใช้เฉพาะไฟล์ agent — flow overlay ที่ถูกลบแล้วสร้างใหม่ยังคืนได้พร้อม changed_since."""
+    from bmad_studio.core.writes import RevertKind
+
+    assert "agent-archive" not in RevertKind.rules
+
+
+def test_unarchive_outcome_is_in_the_changelog(studio: Studio) -> None:
+    data = delete_preview(studio, "skill-scout")
+    archived = studio.commit(data, typed="skill-scout").json()["data"]["archived_to"]
+    back = revert_preview(studio, "skill-scout", studio.changes()[-1]["change_id"])
+    studio.commit(back, typed="skill-scout")
+    assert studio.changes()[-1]["unarchived"] == archived
+
+
+def test_archive_failure_leaves_no_runtime_backup(studio: Studio, tmp_path: Path) -> None:
+    """lens 3 #4: archive ล้ม (junction) = ไม่มี .runtime/backups ค้างที่ไม่มีรายการ changelog."""
+    import sys
+
+    outside = tmp_path / "outside2"
+    outside.mkdir()
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(outside), str(archive_dir(studio)))
+    else:
+        archive_dir(studio).symlink_to(outside, target_is_directory=True)
+    backups = studio.settings.runtime_dir / "backups"
+    count = len(list(backups.iterdir())) if backups.exists() else 0
+    data = delete_preview(studio, "skill-scout")
+    assert studio.commit(data, typed="skill-scout").status_code == 403
+    assert (len(list(backups.iterdir())) if backups.exists() else 0) == count

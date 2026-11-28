@@ -140,6 +140,8 @@ class ChangeCommit(BaseModel):
     archived_to: str | None = None
     #: revert ของการลบที่ไม่ได้ลบสำเนา: missing / changed / path_forbidden / unreadable / remove_failed
     archive_left: str | None = None
+    #: รายการ revert ของการลบที่ลบสำเนาใน .veda/agent-backups แล้ว
+    unarchived: str | None = None
 
 
 class ChangeCommitEnvelope(BaseModel):

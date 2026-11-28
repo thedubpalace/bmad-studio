@@ -116,6 +116,8 @@ export const th = {
     writeBlocked: "พิมพ์ข้อความยืนยันให้ตรง หรือกดค้างที่ปุ่ม",
     writeBlockedReduced: "พิมพ์ข้อความยืนยันให้ตรงก่อน",
     savedBanner: (backup: string) => `บันทึกแล้ว · สำรองไว้ที่ ${backup} · ยังไม่ commit`,
+    archivedTo: (path: string) => `ย้ายไฟล์ agent ไปที่ ${path} (นอก .claude/)`,
+    archiveLeft: (reason: string) => `คืนไฟล์แล้ว แต่สำเนาใน .veda/agent-backups ยังอยู่ (${reason}) — ลบเองนอกแอปถ้าไม่ต้องการ`,
     savedReplayed: "การเปลี่ยนแปลงนี้ถูกบันทึกไปแล้ว ไม่ได้เขียนซ้ำ",
     toChanges: "ไปที่การเปลี่ยนแปลง",
     conflictTitle: "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้",

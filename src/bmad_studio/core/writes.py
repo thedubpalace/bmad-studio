@@ -162,7 +162,7 @@ class RevertKind:
         errors: list[dict[str, str]] = []
         extra: dict[str, Any] = {"reverts": change_id}
         archived = entry.get("archived_to") or entry.get("archive_to")  # archive_to = รูปแบบรายการก่อน rework
-        if existed and entry.get("op") == "delete" and current.exists:
+        if existed and entry.get("op") == "delete" and current.exists and target.rule == "agent":
             # คืน agent ที่ลบไปแล้วทับไฟล์ชื่อเดียวกันที่สร้างใหม่ = ไม่ทำ (AD-14: ปลายทางมีอยู่แล้ว = 409)
             raise StudioError("conflict", "มีไฟล์ชื่อนี้อยู่แล้ว — คืนค่าการลบไม่ได้จนกว่าจะย้ายไฟล์นั้นออก", 409,
                               {"current_sha256": current.sha256})
@@ -182,6 +182,13 @@ class RevertKind:
         if current.exists and current.raw == original:
             errors.append({"code": "no_change", "error": "ไฟล์ตรงกับฉบับสำรองอยู่แล้ว"})
         return Proposal(original, warnings, errors, extra)
+
+
+def archive_path(rel: str, now: float) -> str:
+    """ปลายทางสำเนาของ agent ที่ลบ (AD-14 amend 2026-11-28): นอก .claude/ และไม่ใช่ *.md."""
+    stem = rel.rsplit("/", 1)[-1][:-3]
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now))
+    return f".veda/agent-backups/{stem}-{stamp}-{uuid.uuid4().hex[:6]}.md.bak"
 
 
 def impact_for(rule: str) -> str:
@@ -434,6 +441,9 @@ class WritePipeline:
         advice = list(advisory(guarded.rel, proposal.proposed)) if advisory is not None else []
         impact, impact_warnings = self._impact(guarded, current.raw if current.exists else None, proposal.proposed)
         extra = dict(proposal.extra)
+        if delete and guarded.rule == "agent" and not extra.get("archive_to"):
+            # ทุกการลบไฟล์ agent ทิ้งสำเนาไว้นอก .claude/ ไม่ว่า kind ใด (agent-delete, revert ของการสร้าง) — lens 3 #2
+            extra["archive_to"] = archive_path(guarded.rel, self.clock())
         if any(w.get("code") in ACK_OUTSIDE_TRIGGERS for w in advice):
             # key นอก surface ต้องยืนยันทุก kind (override, text, revert) — ไม่ใช่แค่ kind ที่ตรวจเอง (review 6-3 N1)
             acknowledged = list(extra.get("acknowledged") or self._acknowledged(request))
@@ -592,15 +602,6 @@ class WritePipeline:
                 except OSError:
                     pass  # ผลจริงอยู่ใน changelog/response; บันทึกผลเป็น best effort
 
-            try:
-                self.state.write_backup(change_id, original, {
-                    "change_id": change_id, "path": meta["rel"], "existed": original is not None,
-                    "sha256": _sha(original), "new_sha256": meta["proposed_sha256"], "at": record["at"],
-                }, new=None if delete else proposed)
-            except OSError:
-                outcome("failed", step="backup")
-                raise StudioError("write_failed", "สำรองไฟล์เดิมไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
-                                  {"step": "backup"}) from None
             archived: GuardedPath | None = None
             if delete and extra.get("archive_to"):
                 try:
@@ -614,6 +615,20 @@ class WritePipeline:
                     raise StudioError("write_failed", "ย้ายไฟล์ไปที่สำรองไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
                                       {"step": "archive"}) from None
             try:
+                self.state.write_backup(change_id, original, {
+                    "change_id": change_id, "path": meta["rel"], "existed": original is not None,
+                    "sha256": _sha(original), "new_sha256": meta["proposed_sha256"], "at": record["at"],
+                }, new=None if delete else proposed)
+            except OSError:
+                if archived is not None:
+                    try:
+                        fs.remove_file(archived.path)  # ไม่ทิ้งสำเนาที่ไม่มีรายการในประวัติ
+                    except OSError:
+                        pass
+                outcome("failed", step="backup")
+                raise StudioError("write_failed", "สำรองไฟล์เดิมไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
+                                  {"step": "backup"}) from None
+            try:
                 if delete:
                     fs.remove_file(guarded.path)  # ฉบับเดิมอยู่ใน backup ของรายการนี้แล้ว
                 else:
@@ -626,6 +641,11 @@ class WritePipeline:
                         pass
                 outcome("failed", step="write")
                 raise StudioError("write_failed", "เขียนไฟล์ไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503, {"step": "write"}) from None
+            left: str | None = None
+            if not delete and extra.get("unarchive"):
+                # ลบสำเนาก่อนเขียน changelog — ผลอยู่ในประวัติ (unarchived / archive_left) ไม่ใช่แค่ใน response
+                left = self._unarchive(str(extra["unarchive"]), proposed)
+                record["unarchived" if left is None else "archive_left"] = str(extra["unarchive"]) if left is None else left
             try:
                 self.state.append_change(record)
             except OSError:
@@ -647,11 +667,9 @@ class WritePipeline:
                       "sha256": meta["proposed_sha256"], "backup": record["backup"], "at": record["at"]}
             if archived is not None:
                 result["archived_to"] = archived.rel
-            if not delete and extra.get("unarchive"):
-                left = self._unarchive(str(extra["unarchive"]), proposed)
-                if left is not None:
-                    result["archive_left"] = left
-                    outcome("archive_left", reason=left)
+            if left is not None:
+                result["archive_left"] = left
+                outcome("archive_left", reason=left)
             try:
                 self.state.save_result(preview_id, result)
             except OSError:

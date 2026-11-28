@@ -499,3 +499,20 @@ def test_copy_of_an_unlocked_agent_is_allowed(studio: Studio) -> None:
     body = current_fields(studio, "skill-scout")["body"]
     data = preview(studio, "scout-two", {"fields": fields(name="scout-two", body=body), "create": True}, None).json()["data"]
     assert "agent_copy_of_locked" not in codes(data["errors"])
+
+
+def test_ungated_clone_of_developer_cannot_run_before_a_plan() -> None:
+    """lens 3 #1: agent ใหม่ (เช่น สำเนา developer ที่ตัด guard) ใน full track ต้องตามหลังขั้นที่ produces planReady."""
+    from bmad_studio.core.flow.validate import validate_data
+
+    from .flowkit import default_data, stage
+
+    data = default_data()
+    stage(data, "develop")["agent"] = "dev-free"
+    stage(data, "architecture")["enabled"] = False
+    _, issues = validate_data(data)
+    assert "plan_gate_missing" in {i["code"] for i in issues}
+    ok = default_data()
+    stage(ok, "develop")["agent"] = "dev-free"
+    _, issues = validate_data(ok)
+    assert "plan_gate_missing" not in {i["code"] for i in issues}

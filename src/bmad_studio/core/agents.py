@@ -1151,10 +1151,10 @@ class AgentDeleteKind:
         self.check_target(target)
         if payload:
             raise StudioError("invalid_request", "kind agent-delete ไม่รับ payload", 422)
-        stem = stem_of(target.rel) or ""
-        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(self.clock()))
+        from bmad_studio.core.writes import archive_path
+
         # นอก .claude/ และนามสกุลไม่ใช่ .md — Claude Code/loader ใด ๆ ที่ glob *.md ไม่โหลดเป็น agent (AD-14 amend)
-        archive = f"{ARCHIVE_DIR}/{stem}-{stamp}-{uuid.uuid4().hex[:6]}.md.bak"
+        archive = archive_path(target.rel, self.clock())
         errors = [] if current.exists else [issue("no_change", "ไม่มีไฟล์ agent นี้")]
         return Proposal(None, [], errors, {"archive_to": archive})
 

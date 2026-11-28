@@ -136,6 +136,7 @@ export interface ChangeCommit {
   replayed: boolean;
   archived_to?: string | null;
   archive_left?: string | null;
+  unarchived?: string | null;
 }
 
 export interface ChangeCommitEnvelope {
