@@ -654,7 +654,6 @@ def guard_entry(paths: VedaPaths, name: str,
                 project: str = DEFAULT_RESOLVER_PROJECT) -> tuple[dict[str, Any] | None, str | None]:
     """ข้อเสนอของ agent หนึ่งตัว + ข้อความใหม่ทั้งไฟล์ (LF, None = ไม่มีข้อเสนอที่ใช้ได้) — kind ``agent`` (story 7-4)
     ใช้ฟังก์ชันนี้ตัวเดียวกับหน้าข้อเสนอ จึงเขียนได้เฉพาะสิ่งที่หน้าข้อเสนอแสดง. (None, None) = ไม่มี guard/อ่านไม่ได้."""
-    from bmad_studio.core.agents import locked_flags
     from bmad_studio.core.diff import unified
 
     try:
@@ -665,9 +664,29 @@ def guard_entry(paths: VedaPaths, name: str,
     if doc is None:
         return None, None
     lines = doc.text.split("\n")  # TextDoc.text เป็น LF เสมอ — diff แสดงเป็นบรรทัด ไม่ใช่ bytes
+    matches, new_lines, _inserts = suggest(lines, project)
+    if not matches:
+        return None, None
+    pending = [m for m in matches if not m["applied"] and not m["manual"]]
+    manual = [m for m in matches if m["manual"]]
+    entry = {
+        "agent": name, "path": f".claude/agents/{name}.md", "sha256": doc.sha256, "guards": matches,
+        "state": "suggested" if pending else "manual" if manual else "applied",
+        "diff": unified(doc.text, "\n".join(new_lines)) if pending else None,
+    }
+    return entry, ("\n".join(new_lines) if pending else None)
+
+
+def suggest(lines: list[str], project: str = DEFAULT_RESOLVER_PROJECT
+            ) -> tuple[list[dict[str, Any]], list[str], dict[int, str]]:
+    """(guard ที่พบ, บรรทัดใหม่ทั้งไฟล์, {index ของบรรทัด guard: note ที่แทรกต่อท้าย **ตัวอักษรตรงตัว**}) — ตัวเดียวที่หน้าข้อเสนอ,
+    kind agent (7-4) และ frozen body ของ AD-14 ใช้ (review 7-2 round 2 B1: exception เทียบข้อความตรงตัว ไม่ใช่ regex)."""
+    from bmad_studio.core.agents import locked_flags
+
     scannable = _scannable(lines)
     new_lines: list[str] = []
     matches: list[dict[str, Any]] = []
+    inserts: dict[int, str] = {}
     for index, line in enumerate(lines):
         new_lines.append(line)
         hit = None if not scannable[index] else next(
@@ -686,17 +705,9 @@ def guard_entry(paths: VedaPaths, name: str,
                         "applied": applied, "manual": bool(others) and not applied,
                         "otherGates": others[:MAX_OTHER_GATES]})
         if not applied and not others and note is None:
-            new_lines.append(guard_note(hit[1], _child_indent(line), project))
-    if not matches:
-        return None, None
-    pending = [m for m in matches if not m["applied"] and not m["manual"]]
-    manual = [m for m in matches if m["manual"]]
-    entry = {
-        "agent": name, "path": f".claude/agents/{name}.md", "sha256": doc.sha256, "guards": matches,
-        "state": "suggested" if pending else "manual" if manual else "applied",
-        "diff": unified(doc.text, "\n".join(new_lines)) if pending else None,
-    }
-    return entry, ("\n".join(new_lines) if pending else None)
+            inserts[index] = guard_note(hit[1], _child_indent(line), project)
+            new_lines.append(inserts[index])
+    return matches, new_lines, inserts
 
 
 def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> dict[str, Any]:

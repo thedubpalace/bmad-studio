@@ -114,7 +114,7 @@ def _build_pipeline(settings: Settings, scripts: BmadScripts) -> WritePipeline:
                          rule_max_bytes={config_model.RULE: config_model.MAX_CUSTOM_BYTES,
                                          agents.RULE: agents.MAX_AGENT_BYTES},
                          # AD-14: validator เดียวของไฟล์ agent ทุก kind/op (สร้าง/แก้/ลบ/revert) — agent-backup ไม่มี = ปฏิเสธ
-                         change_validators={agents.RULE: agents.change_validator(paths)})
+                         change_validators={agents.RULE: agents.change_validator(paths, settings.resolver_project)})
 
 
 def create_app(settings: Settings | None = None, *, check: bool = True) -> FastAPI:

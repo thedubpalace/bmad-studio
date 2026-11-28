@@ -38,4 +38,5 @@ class AgentDraftBody(BaseModel):
 async def validate_draft(name: str, body: AgentDraftBody, request: Request) -> JSONResponse:
     """ตรวจ draft ของฟอร์ม agent ทันที (REQ-042 b, story 7-2) ด้วย validator ตัวเดียวกับ pipeline — ไม่เขียนไฟล์."""
     payload = {"fields": body.fields, "create": body.create}
-    return ok(await run_in_threadpool(check_draft, request.app.state.bmad.paths, name, payload))
+    return ok(await run_in_threadpool(check_draft, request.app.state.bmad.paths, name, payload,
+                                      request.app.state.settings.resolver_project))

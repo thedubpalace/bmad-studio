@@ -600,17 +600,8 @@ def _body_phrases(doc: AgentDoc | None) -> Counter[str]:
 # ไม่รวมบรรทัดที่เป็นของ guard ที่ล็อก) (2) แทรกข้อความข้อเสนอของ 7-4 (guard_note) เป๊ะ ๆ เป็นบรรทัดถัดจากบรรทัด designReady.
 # frontmatter (description/model/tools) แก้ได้ตามกฎของตัวเอง; การแก้ body อื่นทำด้วยมือนอกแอป (AD-14)
 
-def _note_pattern() -> re.Pattern[str]:
-    from bmad_studio.core.claude_md import DEFAULT_RESOLVER_PROJECT, guard_note, resolve_prefix
-
-    sample = guard_note("ux-design", "", DEFAULT_RESOLVER_PROJECT)
-    head, tail = sample.split(resolve_prefix(DEFAULT_RESOLVER_PROJECT), 1)
-    return re.compile(re.escape(head) + r'uv run --project "[^"`\r\n]{1,260}" python -m bmad_studio\.cli flow resolve'
-                      + re.escape(tail))
-
-
-def _guard_line_sets(doc: AgentDoc) -> tuple[set[int], set[int], set[int]]:
-    """(บรรทัดของ unit ที่ล็อก, บรรทัดของ unit designReady นับจากบรรทัด guard ลงไป, บรรทัด guard designReady)."""
+def _guard_line_sets(doc: AgentDoc) -> tuple[set[int], list[frozenset[int]]]:
+    """(บรรทัดของ unit ที่ล็อก, รายการ unit ของ designReady แต่ละตัว = บรรทัดตั้งแต่ guard ลงไปที่ไม่ใช่ของ guard ล็อก)."""
     from bmad_studio.core.claude_md import _guard_unit
 
     lines = doc.text_lines
@@ -618,8 +609,7 @@ def _guard_line_sets(doc: AgentDoc) -> tuple[set[int], set[int], set[int]]:
     scannable = [t == "text" for t in tags]
     start = 0 if doc.fm_end is None else doc.fm_end + 1
     locked: set[int] = set()
-    design_own: set[int] = set()
-    design_heads: set[int] = set()
+    designs: list[tuple[int, list[int]]] = []
     for i in range(start, len(lines)):
         if not lines[i].strip():
             continue
@@ -627,37 +617,57 @@ def _guard_line_sets(doc: AgentDoc) -> tuple[set[int], set[int], set[int]]:
         if locked_flags(lines[i]):
             locked |= set(span)
         elif design_flags(lines[i]) and scannable[i]:
-            design_own |= {j for j in span if j >= i}
-            design_heads.add(i)
-    return locked, design_own - locked, design_heads - locked
+            designs.append((i, [j for j in span if j >= i]))
+    return locked, [frozenset(j for j in own if j not in locked) for i, own in designs if i not in locked]
 
 
-def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None) -> list[Issue]:
+def _applied_notes(lines: list[str]) -> set[int]:
+    """บรรทัด note ของ 7-4 ที่ใช้แล้ว (ลบได้ทั้งบรรทัด = คืน guard ให้เข้มเหมือนเดิม; revert ของการใช้ข้อเสนอ)."""
+    from bmad_studio.core.claude_md import _GUARD_APPLIED, _SCOPED_NOTE
+
+    return {i for i, line in enumerate(lines) if _GUARD_APPLIED in line and _SCOPED_NOTE in line}
+
+
+def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None, project: str | None = None) -> list[Issue]:
+    """allowlist ของการแก้ body ในไฟล์ที่มี guard ล็อก — ทุกข้อยกเว้นเทียบแบบตรงตัว (review 7-2 round 2 B1):
+
+    - **แทรก:** หนึ่งบรรทัดต่อ guard designReady ที่หน้าข้อเสนอเสนอ และต้องเท่ากับ ``claude_md.suggest(...)`` ของไฟล์เดิมกับ
+      ``resolver_project`` ที่ตั้งไว้ **ทุกตัวอักษร** (ไม่มี regex/path อิสระ — ``$(…)`` หรือข้อความใน path ไม่ผ่าน)
+    - **ลบ:** ช่วงที่ลบต้องเป็น unit ของ designReady ทั้ง unit (ตั้งแต่บรรทัด guard ถึงลูกของมัน) หรือบรรทัด note ที่ใช้แล้วทั้งบรรทัด
+    - อื่น ๆ (แก้/แทนที่/แทรกที่อื่น/ลบบางส่วนของ unit) = ``agent_locked_body``"""
     if old is None or new is None:
         return []
-    locked, deletable, heads = _guard_line_sets(old)
+    locked, designs = _guard_line_sets(old)
     if not locked:
         return []
     import difflib
 
+    from bmad_studio.core.claude_md import DEFAULT_RESOLVER_PROJECT, suggest
+
+    lines = old.text_lines
+    _matches, _new, inserts = suggest(lines, project or DEFAULT_RESOLVER_PROJECT)
+    notes = _applied_notes(lines)
     a_start = 0 if old.fm_end is None else old.fm_end + 1
     b_start = 0 if new.fm_end is None else new.fm_end + 1
-    a, b = old.text_lines[a_start:], new.text_lines[b_start:]
-    note = _note_pattern()
+    a, b = lines[a_start:], new.text_lines[b_start:]
     bad: list[int] = []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == "equal":
             continue
-        if tag == "delete" and all(a_start + i in deletable for i in range(i1, i2)):
-            continue
-        if tag == "insert" and j2 - j1 == 1 and a_start + i1 - 1 in heads and note.fullmatch(b[j1].lstrip(" ")):
+        if tag == "delete":
+            gone = {a_start + i for i in range(i1, i2)}
+            covered = set().union(*([u for u in designs if u and u <= gone] or [set()]))
+            covered |= {n for n in notes if n in gone}
+            if covered == gone:
+                continue
+        if tag == "insert" and j2 - j1 == 1 and inserts.get(a_start + i1 - 1) == b[j1]:
             continue
         bad.append(b_start + j1 + 1 if tag != "delete" else a_start + i1 + 1)
     if not bad:
         return []
     return [issue("agent_locked_body",
-                  "ไฟล์นี้มี guard ที่อ้าง requirementsReady/planReady — body แก้ผ่านแอปได้เฉพาะการลบข้อ designReady หรือใช้ข้อเสนอ "
-                  "resolver ของ designReady; ข้อความอื่นแก้ด้วยมือนอกแอป (ข้อความที่เพิ่มที่ใดก็ทำให้ guard ไม่มีผลได้)",
+                  "ไฟล์นี้มี guard ที่อ้าง requirementsReady/planReady — body แก้ผ่านแอปได้เฉพาะการลบข้อ designReady ทั้งข้อ หรือใช้ข้อเสนอ "
+                  "resolver ของ designReady ตามที่หน้า /changes เสนอตรงตัว; ข้อความอื่นแก้ด้วยมือนอกแอป",
                   lines=bad[:MAX_LISTED])]
 
 
@@ -719,6 +729,8 @@ class Context:
     others: frozenset[str] = frozenset()  # ชื่อ agent อื่นที่มีอยู่
     references: tuple[dict[str, Any], ...] = ()  # flow ที่อ้าง agent นี้
     references_known: bool = True
+    #: resolver_project ที่ตั้งไว้ (note ของ 7-4 ต้องตรงกับที่ server สร้างด้วยค่านี้ทุกตัวอักษร)
+    resolver_project: str | None = None
     #: ชื่อไฟล์จริงเทียบกับชื่อที่ขอ: exact / missing / mismatch (มีแต่ตัวพิมพ์ต่าง เช่น README.md ⇔ readme.md)
     name_case: str = "exact"
     #: body (normalize แล้ว) ของ agent ที่มีอยู่ซึ่งมี guard ล็อก — สร้างใหม่ที่ body ซ้ำคำต่อคำ = ปฏิเสธ (story 7-2 amend)
@@ -783,7 +795,7 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
     guard_errors, guard_warnings = guard_issues(old_doc, new_doc)
     errors += guard_errors
     warnings += guard_warnings
-    frozen = locked_body_issues(old_doc, new_doc)
+    frozen = locked_body_issues(old_doc, new_doc, context.resolver_project)
     errors += frozen
     added_phrases = _body_phrases(new_doc) - _body_phrases(old_doc)
     if added_phrases and not frozen:
@@ -884,11 +896,12 @@ def refs_for(usage: Mapping[str, Any], name: str) -> list[dict[str, Any]]:
     return [{k: v for k, v in r.items() if k != "agent"} for r in usage["refs"] if r["agent"] == name]
 
 
-def context_for(paths: VedaPaths, rel: str) -> Context:
+def context_for(paths: VedaPaths, rel: str, resolver_project: str | None = None) -> Context:
     stem = stem_of(rel) or ""
     usage = references(paths)
     return Context(frozenset(agent_files(paths)), tuple(refs_for(usage, stem)), bool(usage["known"]),
-                   locked_bodies=_locked_bodies(paths, exclude=stem), name_case=entry_case(paths, f"{stem}.md"))
+                   locked_bodies=_locked_bodies(paths, exclude=stem), name_case=entry_case(paths, f"{stem}.md"),
+                   resolver_project=resolver_project)
 
 
 def entry_case(paths: VedaPaths, filename: str) -> str:
@@ -925,10 +938,11 @@ def _locked_bodies(paths: VedaPaths, exclude: str) -> frozenset[str]:
     return frozenset(out)
 
 
-def change_validator(paths: VedaPaths) -> Callable[[str, bytes | None, bytes | None], tuple[list[Issue], list[Issue]]]:
+def change_validator(paths: VedaPaths, resolver_project: str | None = None
+                     ) -> Callable[[str, bytes | None, bytes | None], tuple[list[Issue], list[Issue]]]:
     """validator ของ rule ``agent`` ที่ pipeline เรียก (rel, เดิม, ใหม่) — อ่าน context ใหม่ทุกครั้ง."""
     def check(rel: str, old: bytes | None, new: bytes | None) -> tuple[list[Issue], list[Issue]]:
-        return validate_change(old, new, rel=rel, context=context_for(paths, rel))
+        return validate_change(old, new, rel=rel, context=context_for(paths, rel, resolver_project))
     return check
 
 
@@ -1194,7 +1208,8 @@ class AgentDeleteKind:
         return Proposal(None, [], errors, {"archive_to": archive})
 
 
-def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any],
+                resolver_project: str | None = None) -> dict[str, Any]:
     """``POST /api/agents/{name}/validate`` — ตรวจ draft ของฟอร์มด้วย :func:`validate_change` ตัวเดียวกัน (ไม่เขียน ไม่ออก token)."""
     if not isinstance(name, str) or not NAME_RE.fullmatch(name) or len(name) > MAX_NAME:
         return {"errors": [issue("agent_name_invalid", "name ต้องเป็นตัวพิมพ์เล็ก ตัวเลข และ - (kebab-case) ไม่เกิน 64 ตัว")],
@@ -1216,7 +1231,7 @@ def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any]) -> dict
     from bmad_studio.core.writes import _whitespace_errors
 
     more, warnings = validate_change(current.raw if current.exists else None, proposed, rel=rel,
-                                     context=context_for(paths, rel))
+                                     context=context_for(paths, rel, resolver_project))
     return {"errors": errors + _whitespace_errors(current, proposed) + more, "warnings": warnings,
             "exists": current.exists}
 
