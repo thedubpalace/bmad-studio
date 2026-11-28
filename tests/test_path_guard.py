@@ -29,7 +29,7 @@ def _forbidden(guard: PathGuard, path: str | Path) -> str:
     ("rel", "rule"),
     [
         (".claude/agents/developer.md", "agent"),
-        (".claude/agents/.backup/2026/developer.md", "agent-backup"),
+        (".veda/agent-backups/developer-20261128T095259Z-a1b2c3.md.bak", "agent-archive"),
         ("CLAUDE.md", "claude-md"),
         ("_bmad/custom/config.toml", "bmad-custom"),
         ("_bmad/custom/bmad-build.user.toml", "bmad-custom"),
@@ -58,12 +58,12 @@ def test_absolute_path_inside_root_allowed(guard: PathGuard) -> None:
         "_BMAD/Config.Toml",
         "_bmad/custom/customize.toml",
         ".claude/agents/customize.toml",
-        ".claude/agents/.backup/x/customize.toml",
+        ".veda/agent-backups/customize.toml",
         ".claude/skills/bmad-build/customize.toml",
         ".claude/skills/bmad-build/SKILL.md",
         ".claude/agents/SKILL.md",
         ".claude/agents/skill.md",
-        ".claude/agents/.backup/old/Skill.MD",
+        ".veda/agent-backups/Skill.MD",
     ],
 )
 def test_permanent_deny_wins(guard: PathGuard, rel: str) -> None:
@@ -115,7 +115,7 @@ def test_absolute_with_dotdot_back_into_root_rejected(guard: PathGuard) -> None:
         (".claude/agents/dev.md::$DATA", "bad_char"),
         ("CLAUDE.md.", "trailing_dot_space"),  # Windows ตัดจุดท้าย -> CLAUDE.md
         ("CLAUDE.md ", "trailing_dot_space"),
-        (".claude/agents/.backup/x/SKILL.md.", "trailing_dot_space"),
+        (".veda/agent-backups/x-20261128T095259Z-a1b2c3.md.bak.", "trailing_dot_space"),
         (".claude/agents/CON.md", "device_name"),
         (".claude/agents/nul.md", "device_name"),
         (".claude/agents/com1.md", "device_name"),
@@ -171,6 +171,13 @@ def test_non_string_input_is_path_forbidden(guard: PathGuard, value: object) -> 
         ".veda/projects/.hidden/flow.yaml",
         ".veda/projects/flow.yaml",
         ".claude/agents/.backup",
+        ".claude/agents/.backup/developer-20261128T095259Z-a1b2c3.md",  # ที่เก็บเดิม (ก่อน 2026-11-28) ไม่อยู่ใน allowlist แล้ว
+        ".veda/agent-backups",
+        ".veda/agent-backups/developer.md",
+        ".veda/agent-backups/developer-20261128T095259Z-a1b2c3.md",
+        ".veda/agent-backups/Dev_eloper-20261128T095259Z-a1b2c3.md.bak.md",
+        ".veda/agent-backups/x/developer-20261128T095259Z-a1b2c3.md.bak",
+        ".veda/agent-backups/developer-2026-a1b2c3.md.bak",
         ".git/config",
     ],
 )

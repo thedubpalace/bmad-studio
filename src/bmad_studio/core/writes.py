@@ -39,8 +39,13 @@ FileValidator = Callable[[bytes], list[dict[str, str]]]
 VALIDATED_RULES = FLOW_RULES | frozenset({"claude-md"})
 #: rule ที่ตรวจด้วย change validator (bytes เดิม, bytes ใหม่|None) ตัวเดียวทุก kind/op รวมลบและ revert (AD-14) —
 #: ไม่มี validator ลงทะเบียน = ปฏิเสธทั้งเขียนและลบ (fail closed). ``agent-backup`` ไม่มี validator โดยตั้งใจ:
-#: ไม่มีทางเขียนไฟล์ใน ``.claude/agents/.backup`` นอกจากการย้ายไฟล์ของ kind ``agent-delete``
-CHANGE_VALIDATED_RULES = frozenset({"agent", "agent-backup"})
+#: ไม่มีทางเขียนไฟล์ archive นอกจากการย้ายไฟล์ของ kind ``agent-delete``
+CHANGE_VALIDATED_RULES = frozenset({"agent", "agent-archive"})
+#: สำเนาของ agent ที่ลบ (``.veda/agent-backups/*.md.bak``) — เขียนได้เฉพาะ archive ของ agent-delete (create-only)
+#: และลบได้เฉพาะ revert ของรายการลบนั้น; kind ใดก็ตามที่เล็งไฟล์นี้ตรง ๆ = ปฏิเสธ (ไม่มี validator)
+ARCHIVE_RULE = "agent-archive"
+#: รายการเก่า (ก่อน 2026-11-28) ที่ย้ายไป .claude/agents/.backup — revert คืนไฟล์ได้ แต่ไม่แตะสำเนาเก่า (ไม่มีทางเขียนแล้ว)
+LEGACY_ARCHIVE_PREFIX = ".claude/agents/.backup/"
 #: change validator: (rel, bytes เดิม|None, bytes ใหม่|None = ลบ) → (errors, warnings)
 ChangeValidator = Callable[[str, bytes | None, bytes | None], tuple[list[dict[str, Any]], list[dict[str, Any]]]]
 #: rule ที่ลบได้โดยไม่ต้องมี delete validator (ลบ overlay = กลับไปใช้ default ที่ตรวจแล้ว)
@@ -54,7 +59,7 @@ ACK_OUTSIDE_TRIGGERS = frozenset({ACK_OUTSIDE, "override_advisory_failed", "over
 TOKEN_TTL_SECONDS = 10 * 60
 HISTORY_LIMIT = 500
 MAX_PREVIEWS = 200  # preview ที่ยังไม่หมดอายุทั้งระบบ (ผู้ใช้เดียว); เกิน = 429 ไม่ไล่ของเดิมทิ้ง
-HIGH_IMPACT_RULES = frozenset({"agent", "agent-backup", "claude-md", "flow-default", "flow-project"})
+HIGH_IMPACT_RULES = frozenset({"agent", "agent-archive", "claude-md", "flow-default", "flow-project"})
 _TOKEN_CONTEXT = b"bmad-studio confirm-token v1"
 
 
@@ -124,7 +129,7 @@ class RevertKind:
     name = "revert"
     #: diff ใหญ่เกินแสดงได้ยังคืนค่าได้ — ผลคือฉบับที่ระบบเคยเห็น/สำรองเอง และคืนกลับได้อีกจากประวัติ
     allow_truncated = True
-    rules = frozenset({"agent", "agent-backup", "claude-md", "bmad-custom", "flow-default", "flow-project"})
+    rules = frozenset({"agent", "claude-md", "bmad-custom", "flow-default", "flow-project"})
     check_whitespace = False
 
     def __init__(self, state: RuntimeState) -> None:
@@ -155,7 +160,21 @@ class RevertKind:
         if current.sha256 != entry.get("new_sha256"):
             warnings.append({"code": "changed_since", "error": "ไฟล์ถูกแก้ต่อหลังรายการนี้ — การคืนค่าจะทับการแก้เหล่านั้นด้วย"})
         errors: list[dict[str, str]] = []
-        extra = {"reverts": change_id}
+        extra: dict[str, Any] = {"reverts": change_id}
+        archived = entry.get("archived_to") or entry.get("archive_to")  # archive_to = รูปแบบรายการก่อน rework
+        if existed and entry.get("op") == "delete" and current.exists:
+            # คืน agent ที่ลบไปแล้วทับไฟล์ชื่อเดียวกันที่สร้างใหม่ = ไม่ทำ (AD-14: ปลายทางมีอยู่แล้ว = 409)
+            raise StudioError("conflict", "มีไฟล์ชื่อนี้อยู่แล้ว — คืนค่าการลบไม่ได้จนกว่าจะย้ายไฟล์นั้นออก", 409,
+                              {"current_sha256": current.sha256})
+        if existed and isinstance(archived, str) and entry.get("op") == "delete":
+            if archived.startswith(LEGACY_ARCHIVE_PREFIX):
+                warnings.append({"code": "legacy_archive_left",
+                                 "error": f"รายการนี้ย้ายไฟล์ไว้ที่ {archived[:120]} (รูปแบบเก่า) — แอปคืนไฟล์จากสำรองได้ "
+                                          "แต่ไม่ลบสำเนาเก่านั้น ลบเองนอกแอปถ้าไม่ต้องการ"})
+            else:
+                # คืนไฟล์ + ลบสำเนาใน .veda/agent-backups ใน op เดียวกัน (AD-14) — ตรวจ path guard ตอน commit ใต้ lock
+                extra["unarchive"] = archived
+                warnings.append({"code": "archive_removed", "error": f"สำเนาที่ {archived[:120]} จะถูกลบเมื่อคืนไฟล์"})
         if not existed:
             if not current.exists:
                 errors.append({"code": "no_change", "error": "ไฟล์นี้ไม่มีอยู่แล้ว ไม่มีอะไรต้องคืนค่า"})
@@ -556,7 +575,8 @@ class WritePipeline:
                 "base_sha256": meta["base_sha256"], "new_sha256": meta["proposed_sha256"],
                 "added": meta.get("added", 0), "removed": meta.get("removed", 0),
                 "backup": f".runtime/backups/{change_id}",
-                **{key: value for key, value in (meta.get("extra") or {}).items() if key in {"reverts", "archive_to"}},
+                "target": meta["rel"],
+                **{key: value for key, value in (meta.get("extra") or {}).items() if key == "reverts"},
             }
             if audit is not None:
                 try:
@@ -585,6 +605,7 @@ class WritePipeline:
             if delete and extra.get("archive_to"):
                 try:
                     archived = self._archive(str(extra["archive_to"]), original)
+                    record["archived_to"] = archived.rel
                 except StudioError:
                     outcome("failed", step="archive")  # ทุกความล้มเหลวมีบรรทัดผลใน audit (review blind-hunter)
                     raise
@@ -626,6 +647,11 @@ class WritePipeline:
                       "sha256": meta["proposed_sha256"], "backup": record["backup"], "at": record["at"]}
             if archived is not None:
                 result["archived_to"] = archived.rel
+            if not delete and extra.get("unarchive"):
+                left = self._unarchive(str(extra["unarchive"]), proposed)
+                if left is not None:
+                    result["archive_left"] = left
+                    outcome("archive_left", reason=left)
             try:
                 self.state.save_result(preview_id, result)
             except OSError:
@@ -633,21 +659,45 @@ class WritePipeline:
             return {**result, "replayed": False}
 
     def _archive(self, rel: str, original: bytes | None) -> GuardedPath:
-        """สำเนาไฟล์ที่กำลังลบไปที่ ``rel`` (story 7-3: ``.claude/agents/.backup/<name>-<เวลา>.md``) — ต้องผ่าน path guard
-        เป็น rule ``agent-backup`` และยังไม่มีไฟล์ (ไม่เขียนทับ); โฟลเดอร์ ``.backup`` สร้างเมื่อยังไม่มี แล้วตรวจ guard ซ้ำ."""
+        """สำเนาไฟล์ที่กำลังลบไปที่ ``rel`` (story 7-3) — ต้องผ่าน path guard
+        เป็น rule ``agent-archive`` (``.veda/agent-backups/*.md.bak``) และยังไม่มีไฟล์ (create-only); สร้างโฟลเดอร์เมื่อยังไม่มี."""
         if original is None:
             raise StudioError("no_change", "ไม่มีไฟล์ให้ย้าย", 422)
         target = self.guard.check_writable(rel)
-        if target.rule != "agent-backup":
+        if target.rule != ARCHIVE_RULE:
             raise StudioError("path_forbidden", "ไม่อนุญาตให้เขียนไฟล์นี้", 403, {"reason": "archive_rule"})
         parent = target.path.parent
         if not parent.is_dir():
             fs.make_dir(parent)
-            target = self.guard.check_writable(rel)  # โฟลเดอร์ที่เพิ่งสร้างต้องไม่ใช่ link
-        if os.path.lexists(os.fspath(target.path)):
-            raise StudioError("conflict", "มีไฟล์สำรองชื่อนี้อยู่แล้ว เปิดตัวอย่างใหม่", 409)
-        fs.write_bytes_atomic(target.path, original)
+            target = self.guard.check_writable(rel)  # โฟลเดอร์ที่เพิ่งสร้างต้องไม่ใช่ link/junction
+        try:
+            fs.write_new_file(target.path, original)  # create-only (O_EXCL) — ไม่ทับไฟล์/ลิงก์ที่โผล่มาหลังตรวจ
+        except FileExistsError:
+            raise StudioError("conflict", "มีไฟล์สำรองชื่อนี้อยู่แล้ว เปิดตัวอย่างใหม่", 409) from None
         return target
+
+    def _unarchive(self, rel: str, restored: bytes | None) -> str | None:
+        """ลบสำเนาใน ``.veda/agent-backups`` หลังคืนไฟล์ (revert ของ agent-delete) — เฉพาะเมื่อผ่าน path guard เป็น rule
+        archive และ bytes เท่าฉบับที่คืน (ถ้าคนแก้สำเนาไว้ ไม่ลบทิ้ง). คืนเหตุผลถ้าไม่ได้ลบ (None = ลบแล้ว)."""
+        try:
+            target = self.guard.check_writable(rel)
+        except StudioError:
+            return "path_forbidden"
+        if target.rule != ARCHIVE_RULE:
+            return "path_forbidden"
+        try:
+            current = fs.read_bytes(target.path, self.max_bytes)
+        except (StudioError, OSError):
+            return "unreadable"
+        if current is None:
+            return "missing"
+        if _sha(current) != _sha(restored):
+            return "changed"
+        try:
+            fs.remove_file(target.path)
+        except OSError:
+            return "remove_failed"
+        return None
 
     def _restore(self, guarded: GuardedPath, original: bytes | None) -> bool:
         try:

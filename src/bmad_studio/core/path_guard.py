@@ -45,7 +45,9 @@ ALLOW_RULES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(pattern, re.IGNORECASE | re.ASCII))
     for name, pattern in (
         ("agent", rf"\.claude/agents/{_SAFE_NAME}\.md"),
-        ("agent-backup", rf"\.claude/agents/\.backup/(?:{_SAFE_NAME}/)*{_SAFE_NAME}"),
+        # สำเนาของ agent ที่ลบ (AD-2/AD-14 amend 2026-11-28): นอก .claude/ และไม่ใช่ *.md — รูปชื่อตายตัว
+        # <name>-<YYYYMMDDTHHMMSSZ>-<rand6>.md.bak (allowlist ทั้งรูป ไม่ใช่แค่โฟลเดอร์)
+        ("agent-archive", r"\.veda/agent-backups/[a-z][a-z0-9]*(?:-[a-z0-9]+)*-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}\.md\.bak"),
         ("claude-md", r"CLAUDE\.md"),
         ("bmad-custom", rf"_bmad/custom/{_SAFE_NAME}\.toml"),
         (FLOW_DEFAULT_RULE, r"\.veda/flow\.default\.yaml"),

@@ -187,6 +187,24 @@ def write_bytes_atomic(path: Path | str, data: bytes) -> None:
         raise
 
 
+def write_new_file(path: Path | str, data: bytes) -> None:
+    """สร้างไฟล์ใหม่เท่านั้น (``O_EXCL`` — มีไฟล์/ลิงก์อยู่แล้ว = ``FileExistsError``) แล้ว fsync; ล้มกลางทาง = ลบไฟล์ที่สร้าง.
+    เรียกจาก :mod:`bmad_studio.core.writes` หลังผ่าน path guard เท่านั้น (archive ของ agent ที่ลบ)."""
+    target = os.fspath(path)
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        try:
+            os.unlink(target)
+        except OSError:
+            pass
+        raise
+
+
 def make_dir(path: Path | str) -> None:
     """สร้างโฟลเดอร์ (ชั้นเดียว, มีอยู่แล้วได้) — เรียกจาก :mod:`bmad_studio.core.writes` หลังผ่าน path guard เท่านั้น."""
     try:

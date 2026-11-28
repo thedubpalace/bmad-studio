@@ -538,7 +538,7 @@ export const th = {
   },
   agentDelete: {
     title: "ลบ agent",
-    lead: "ไฟล์จะถูกย้ายไป .claude/agents/.backup และสำรองไว้ให้คืนค่าได้จากหน้า /changes — ไม่ใช่การลบถาวร",
+    lead: "ไฟล์จะถูกย้ายไป .veda/agent-backups (นอก .claude/ จึงไม่ถูกโหลดเป็น agent) และสำรองไว้ให้คืนค่าได้จากหน้า /changes — ไม่ใช่การลบถาวร",
     action: "ลบ agent (ย้ายไปสำรอง)",
     referenced: (n: number) => `ลบไม่ได้: มี flow อ้าง agent นี้ ${n} จุด — แก้ flow เหล่านี้ก่อน`,
     unknown: "ลบไม่ได้: อ่าน flow บางไฟล์ไม่ได้ จึงตรวจไม่ได้ว่า agent นี้ถูกอ้างไหม",

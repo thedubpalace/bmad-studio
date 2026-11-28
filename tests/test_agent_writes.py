@@ -102,7 +102,8 @@ def test_confusable_new_name_is_refused(studio: Studio, name: str) -> None:
 
 
 @pytest.mark.parametrize("target", [".claude/agents/Helper.md", ".claude/agents/he_lper.md", ".claude/agents/a.b.md",
-                                    ".claude/agents/.backup/helper.md", ".claude/agents/README.md"])
+                                    ".claude/agents/.backup/helper.md", ".veda/agent-backups/helper-20261128T095259Z-a1b2c3.md.bak",
+                                    ".claude/agents/README.md"])
 def test_agent_kind_targets_only_kebab_files(studio: Studio, target: str) -> None:
     response = studio.post("/api/changes/preview", {"kind": "agent", "target": target,
                                                     "payload": {"fields": fields()}, "base_sha256": None})
@@ -453,7 +454,7 @@ def test_every_kind_that_can_write_agents_is_validated(studio: Studio) -> None:
     for name, handler in writes.kinds.items():
         if ag.RULE in handler.rules:
             assert ag.RULE in CHANGE_VALIDATED_RULES, name
-    assert "agent-backup" in CHANGE_VALIDATED_RULES and "agent-backup" not in writes.change_validators
+    assert "agent-archive" in CHANGE_VALIDATED_RULES and "agent-archive" not in writes.change_validators
 
 
 def test_validate_endpoint_matches_preview(studio: Studio) -> None:

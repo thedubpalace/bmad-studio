@@ -26,7 +26,8 @@ from bmad_studio.core.paths import VedaPaths
 Issue = dict[str, Any]
 
 RULE = "agent"
-BACKUP_RULE = "agent-backup"
+ARCHIVE_RULE = "agent-archive"
+ARCHIVE_DIR = ".veda/agent-backups"
 MAX_AGENT_BYTES = 256 * 1024
 MAX_DESCRIPTION = 1024
 MAX_NAME = 64
@@ -1098,7 +1099,7 @@ class AgentKind:
 
 class AgentDeleteKind:
     """``ChangeRequest{kind: "agent-delete", target: .claude/agents/<name>.md, payload: {}}`` — ย้ายไฟล์ไป
-    ``.claude/agents/.backup/<name>-<เวลา UTC>.md`` (story 7-3) และสำรองใน ``.runtime/backups`` ให้ revert คืนได้
+    ``.veda/agent-backups/<name>-<เวลา UTC>-<สุ่ม6>.md.bak`` (story 7-3, นอก ``.claude/``) และสำรองใน ``.runtime/backups`` ให้ revert คืนได้
     byte-for-byte. การตรวจ (flow ที่อ้าง, guard ที่ล็อกหาย) อยู่ใน :func:`validate_change` (new=None) เหมือนทุก kind."""
 
     name = "agent-delete"
@@ -1124,7 +1125,8 @@ class AgentDeleteKind:
             raise StudioError("invalid_request", "kind agent-delete ไม่รับ payload", 422)
         stem = stem_of(target.rel) or ""
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(self.clock()))
-        archive = f".claude/agents/.backup/{stem}-{stamp}-{uuid.uuid4().hex[:6]}.md"
+        # นอก .claude/ และนามสกุลไม่ใช่ .md — Claude Code/loader ใด ๆ ที่ glob *.md ไม่โหลดเป็น agent (AD-14 amend)
+        archive = f"{ARCHIVE_DIR}/{stem}-{stamp}-{uuid.uuid4().hex[:6]}.md.bak"
         errors = [] if current.exists else [issue("no_change", "ไม่มีไฟล์ agent นี้")]
         return Proposal(None, [], errors, {"archive_to": archive})
 
