@@ -105,4 +105,8 @@ def real_veda_hashes() -> dict[str, str | None]:
                 "_bmad/custom/config.user.toml", "CLAUDE.md"):
         path = REAL_VEDA / rel
         out[rel] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    agents = REAL_VEDA / ".claude" / "agents"  # Epic 7: ไฟล์ agent จริงต้องไม่เปลี่ยน (รวมไฟล์ใหม่ใน .backup)
+    for path in sorted(agents.rglob("*")) if agents.is_dir() else []:
+        if path.is_file() and ".git" not in path.parts:
+            out[path.relative_to(REAL_VEDA).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return out

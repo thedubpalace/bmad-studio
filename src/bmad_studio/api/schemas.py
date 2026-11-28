@@ -626,3 +626,66 @@ class SkillOverride(BaseModel):
 class SkillOverrideEnvelope(BaseModel):
     ok: Literal[True]
     data: SkillOverride
+
+
+# -- agent manager (REQ-042, Epic 7) — คำนวณใน core.agents ----------------------------------------------
+
+class AgentUse(BaseModel):
+    flow: str
+    kind: Literal["default", "project"] = "project"
+    track: str
+    stage: str
+    enabled: bool
+
+
+class AgentIssue(BaseModel):
+    code: str
+    error: str
+
+
+class AgentSummary(BaseModel):
+    name: str
+    path: str
+    description: str
+    model: str | None = None
+    tools: list[str] | None = None
+    references: list[AgentUse] = []
+    referenceCount: int = 0
+    #: False = อ่าน flow บางไฟล์ไม่ได้ — ห้ามแสดงว่า "ไม่ถูกอ้าง" และลบไม่ได้
+    referencesKnown: bool = True
+    #: None = อ่าน CLAUDE.md ไม่ได้
+    inDispatchTable: bool | None = None
+    descriptionIssues: list[AgentIssue] = []
+    issues: list[AgentIssue] = []
+    sha256: str | None = None
+
+
+class AgentList(BaseModel):
+    agents: list[AgentSummary]
+    unreadableFlows: list[FlowRef] = []
+    referencesKnown: bool = True
+    models: list[str]
+    tools: list[str]
+    template: str
+
+
+class AgentListEnvelope(BaseModel):
+    ok: Literal[True]
+    data: AgentList
+
+
+class AgentGuardUnit(BaseModel):
+    line: int
+    flag: Literal["locked", "design"]
+    text: str
+
+
+class AgentDetail(AgentSummary):
+    body: str | None = None
+    guards: list[AgentGuardUnit] = []
+    editable: bool = False
+
+
+class AgentDetailEnvelope(BaseModel):
+    ok: Literal[True]
+    data: AgentDetail
