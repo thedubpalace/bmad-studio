@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { useSession } from "./auth/SessionContext";
+import { AgentEditorPage } from "./agents/AgentEditorPage";
 import { AgentList } from "./agents/AgentList";
 import { ChangeReview } from "./changes/ChangeReview";
 import { ChangeDetail, ChangesPage } from "./changes/ChangesPage";
@@ -102,6 +103,22 @@ export function App() {
           element={
             <AppShell title={th.nav.agents}>
               <AgentList />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/agents/new"
+          element={
+            <AppShell title={th.nav.agents}>
+              <AgentEditorPage create />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/agents/:name"
+          element={
+            <AppShell title={th.nav.agents}>
+              <AgentEditorPage />
             </AppShell>
           }
         />

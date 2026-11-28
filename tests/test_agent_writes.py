@@ -126,6 +126,7 @@ def test_description_only_edit_is_a_single_line_diff(studio: Studio) -> None:
     ({"tools": ["Read", "Read"]}, "agent_tools_duplicate"), ({"tools": ["read"]}, "agent_tools_unknown"),
     ({"name": "other"}, "agent_name_mismatch"), ({"description": ""}, "agent_frontmatter_incomplete"),
     ({"model": "sonnet\ntools: Bash"}, "agent_field_multiline"),
+    ({"tools": []}, "agent_tools_empty"),
 ])
 def test_form_field_rules(studio: Studio, change: dict, code: str) -> None:
     data = edit(studio, "skill-scout", **change)
@@ -352,3 +353,10 @@ def test_validate_endpoint_matches_preview(studio: Studio) -> None:
     assert studio.post("/api/agents/skill-scout/validate", body, **{"X-CSRF-Token": "bad"}).status_code == 403
     bad = studio.post("/api/agents/Bad_Name/validate", {"fields": fields()})
     assert "agent_name_invalid" in codes(bad.json()["data"]["errors"])
+
+
+def test_tools_null_means_no_tools_line_and_is_explicit(studio: Studio) -> None:
+    data = edit(studio, "ba", tools=None)
+    assert data["errors"] == [] and data["diff"]["removed"] == 1 and data["diff"]["added"] == 0
+    assert studio.commit(data, typed="ba").status_code == 200
+    assert "tools" not in ag.parse(agent_path(studio, "ba").read_bytes()).fields

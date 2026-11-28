@@ -795,7 +795,10 @@ def _payload_fields(payload: Mapping[str, Any]) -> tuple[dict[str, str | None], 
         if _FIELD_EOL.search(joined):
             errors.append(issue("agent_field_multiline", "tools ต้องเป็นบรรทัดเดียว", key="tools"))
             joined = _FIELD_EOL.sub(" ", joined)
-        out["tools"] = joined if tools else None
+        if not tools:  # รายการว่าง ≠ ไม่จำกัด — ไม่มีบรรทัด tools: แปลว่าทุก tool ต้องส่ง null ชัด ๆ
+            errors.append(issue("agent_tools_empty", "เลือก tool อย่างน้อย 1 ตัว หรือเลือก 'ทุก tool' ชัด ๆ", key="tools"))
+            joined = "Read"
+        out["tools"] = joined
     body = raw.get("body", "")
     if not isinstance(body, str) or len(body) > MAX_AGENT_BYTES:
         raise StudioError("invalid_request", "fields.body ต้องเป็นข้อความ", 422)
