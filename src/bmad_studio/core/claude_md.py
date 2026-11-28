@@ -564,54 +564,15 @@ def _child_indent(line: str) -> str:
 
 
 def _scannable(lines: list[str]) -> list[bool]:
-    """บรรทัดที่ตรวจ guard ได้ — ผ่านครั้งเดียว (O(n), ไม่ recursive):
-    ไม่ใช่ frontmatter, code fence, indented code (เทียบกับ content indent ของ list ที่เปิดอยู่), blockquote
-    (รวม lazy continuation ของ quote) หรือแถวตาราง (review 5-2 N3)."""
-    ok = [True] * len(lines)
-    start = 0
+    """บรรทัดที่ตรวจ guard ได้: ข้อความปกติหรือ heading ตาม parser แบบ CommonMark ตัวเดียวกับ AD-14
+    (:func:`bmad_studio.core.agents.regions`) — ไม่ใช่ frontmatter, code fence (ปิดด้วยตัวเดียวกันยาว ≥ ตัวเปิด เยื้อง ≤ 3),
+    indented code, HTML comment/block, blockquote หรือแถวตาราง (review 5-2 N3, rework epic 7)."""
+    from bmad_studio.core.agents import regions
+
+    fm_end = None
     if lines and lines[0].strip() == "---":
-        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
-        if end is not None:
-            for i in range(end + 1):
-                ok[i] = False
-            start = end + 1
-    fence: str | None = None
-    items: list[int] = []  # content indent ของ list item ที่ยังเปิด
-    quote = False
-    previous_blank = True
-    for i in range(start, len(lines)):
-        line = lines[i]
-        stripped = line.strip()
-        if fence is not None:
-            ok[i] = False
-            if stripped.startswith(fence) and set(stripped) == {fence[0]}:
-                fence = None
-            previous_blank = False
-            continue
-        if not stripped:
-            quote = False
-            previous_blank = True
-            continue
-        width = _indent_width(line)
-        if previous_blank or _is_item(line):
-            while items and width < items[-1]:
-                items.pop()
-        base = items[-1] if items else 0
-        if previous_blank and width >= base + 4:
-            ok[i] = False  # indented code block (ขัดจังหวะย่อหน้าไม่ได้ จึงต้องตามบรรทัดว่าง)
-            continue
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            fence = stripped[:3]
-            ok[i] = False
-        elif stripped.startswith(">") or (quote and not previous_blank):
-            quote = True
-            ok[i] = False
-        elif stripped.startswith("|"):
-            ok[i] = False
-        if _is_item(line):
-            items.append(_content_indent(line))
-        previous_blank = False
-    return ok
+        fm_end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    return [tag in ("text", "heading") for tag in regions(lines, fm_end)]
 
 
 def _guard_unit(lines: list[str], index: int, scannable: list[bool]) -> list[int]:

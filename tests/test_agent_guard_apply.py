@@ -151,3 +151,13 @@ def test_suggestion_goes_through_validate_change_at_commit(studio: Studio) -> No
     assert studio.commit(data, typed="developer").status_code == 200
     assert seen == [".claude/agents/developer.md"]
     assert ag.parse(agent_path(studio, "developer").read_bytes()).issues == []
+
+
+def test_guard_inside_a_longer_fence_is_not_a_suggestion(studio: Studio) -> None:
+    """claude_md._scannable ใช้ parser แบบ CommonMark เดียวกับ AD-14: ```` เปิด ``` ปิดไม่ได้ (rework epic 7)."""
+    body = "````text\n```\n- `designReady != true` → หยุด\n````\n\n- ทำงาน\n"
+    agent_path(studio, "fenced").write_text(agent_text("fenced", body=body), encoding="utf-8")
+    assert "fenced" not in proposals(studio)
+    indented = "```\n    ```\n- `designReady != true` → หยุด\n```\n"
+    agent_path(studio, "fenced").write_text(agent_text("fenced", body=indented), encoding="utf-8")
+    assert "fenced" not in proposals(studio)
