@@ -35,6 +35,11 @@ GATED_SKILLS = frozenset({
     "bmad-agent-dev", "bmad-agent-architect", "bmad-agent-ux-designer",
 })
 GATE_FLAG = "requirementsReady"
+#: ค่าที่ flow/resolver ใช้เป็นความหมายพิเศษ (agent human ของ gate คน, ค่าของ ``gate``, ชื่อ track, id ของขั้น gate, ชื่อ flow
+#: เริ่มต้น) — **ห้ามเป็นชื่อ agent จริง**: resolver คืน ``next: {agent: "human"}`` ที่ gate แล้ว orchestrator อาจ dispatch
+#: subagent ชื่อนั้น (review 7-2 round 2 B2). แหล่งเดียว — agent manager อ่านจากที่นี่ (core.agents.RESERVED_NAMES)
+RESERVED_AGENT_NAMES = frozenset({HUMAN_AGENT, GATE_STAGE_ID, FULL, QUICK, "none", "human", "agent-confirm", "default",
+                                  "skipped", "gate"})
 QUICK_ENTRY_STATUSES = ("developing", "developed", "running", "deployed")
 QUICK_ENTRY_CONDITION = {"requirementsReady": True, "status": list(QUICK_ENTRY_STATUSES)}
 

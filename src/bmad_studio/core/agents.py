@@ -664,7 +664,17 @@ def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None) -> list[Issue
 # -- the single validator (AD-14) -----------------------------------------------------------------
 
 #: ชื่อที่ชนกับ route ของ web/API (``/agents/new``, ``/api/agents/names``)
-RESERVED_NAMES = frozenset({"new", "names"})
+def _reserved() -> frozenset[str]:
+    from bmad_studio.core.flow.policy import RESERVED_AGENT_NAMES
+    from bmad_studio.core.flow.schema import Gate
+
+    from typing import get_args
+
+    # ชื่อที่ชนกับ route ของแอป + ค่าพิเศษของ flow/resolver (แหล่งเดียวใน policy) + ค่าของ Gate ใน schema
+    return frozenset({"new", "names"}) | RESERVED_AGENT_NAMES | frozenset(get_args(Gate))
+
+
+RESERVED_NAMES = _reserved()
 
 
 def _name_skeleton(name: str) -> str:
@@ -709,6 +719,8 @@ class Context:
     others: frozenset[str] = frozenset()  # ชื่อ agent อื่นที่มีอยู่
     references: tuple[dict[str, Any], ...] = ()  # flow ที่อ้าง agent นี้
     references_known: bool = True
+    #: ชื่อไฟล์จริงเทียบกับชื่อที่ขอ: exact / missing / mismatch (มีแต่ตัวพิมพ์ต่าง เช่น README.md ⇔ readme.md)
+    name_case: str = "exact"
     #: body (normalize แล้ว) ของ agent ที่มีอยู่ซึ่งมี guard ล็อก — สร้างใหม่ที่ body ซ้ำคำต่อคำ = ปฏิเสธ (story 7-2 amend)
     locked_bodies: frozenset[str] = frozenset()
 
@@ -724,9 +736,15 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
     warnings: list[Issue] = []
     if stem is None or not NAME_RE.fullmatch(stem) or len(stem) > MAX_NAME:
         return [issue("agent_name_invalid", "ชื่อไฟล์ agent ต้องเป็น kebab-case ตัวพิมพ์เล็ก .md")], []
-    if old is None and stem in RESERVED_NAMES:
-        return [issue("agent_name_reserved", "ชื่อนี้สงวนไว้ (ชนกับ path ของแอป) — เลือกชื่ออื่น")], []
+    if old is None and (stem in RESERVED_NAMES or any(_names_confusable(stem, r) for r in RESERVED_NAMES)):
+        return [issue("agent_name_reserved", "ชื่อนี้สงวนไว้หรือหน้าตาเหมือนชื่อสงวน (human, ค่า gate, path ของแอป) — เลือกชื่ออื่น")], []
+    if context.name_case == "mismatch":
+        # Windows ไม่สนตัวพิมพ์: readme.md เปิด README.md — ชื่อต้องตรงกับไฟล์จริงทุกตัวอักษร (review 7-3 round 2 B1)
+        return [issue("agent_name_case", "ชื่อไม่ตรงกับไฟล์จริงแบบตัวพิมพ์ตรงกัน — เลือกไฟล์จากรายการ agent")], []
     old_doc = parse(old) if old is not None else None
+    if old_doc is not None and (old_doc.issues or old_doc.fields.get("name") != stem):
+        # ไฟล์เดิมต้องเป็น agent ที่ parse ได้และชื่อตรงไฟล์ — ไม่ลบ/เขียนทับไฟล์อื่น (README ฯลฯ) ผ่านทุก kind
+        return [issue("agent_not_an_agent", "ไฟล์เดิมไม่ใช่ไฟล์ agent ที่แอปอ่านได้ (frontmatter/ชื่อไม่ตรง) — แก้ด้วยมือนอกแอป")], []
     if new is None:
         if old_doc is None:
             return [issue("no_change", "ไม่มีไฟล์ให้ย้าย")], []
@@ -870,7 +888,22 @@ def context_for(paths: VedaPaths, rel: str) -> Context:
     stem = stem_of(rel) or ""
     usage = references(paths)
     return Context(frozenset(agent_files(paths)), tuple(refs_for(usage, stem)), bool(usage["known"]),
-                   _locked_bodies(paths, exclude=stem))
+                   locked_bodies=_locked_bodies(paths, exclude=stem), name_case=entry_case(paths, f"{stem}.md"))
+
+
+def entry_case(paths: VedaPaths, filename: str) -> str:
+    """ชื่อไฟล์ใน .claude/agents แบบตัวพิมพ์ตรงกัน: ``exact`` (มีชื่อนี้เป๊ะ), ``missing`` (ไม่มีชื่อที่ตรงแบบไม่สนตัวพิมพ์เลย),
+    ``mismatch`` (มีแต่ตัวพิมพ์ต่าง — บน NTFS จะเปิด/ลบไฟล์นั้นแทน). อ่านไม่ได้ = mismatch (fail closed)."""
+    try:
+        names = os.listdir(paths.agents_dir)
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "mismatch"
+    if filename in names:
+        return "exact"
+    folded = filename.casefold()
+    return "mismatch" if any(n.casefold() == folded for n in names) else "missing"
 
 
 def _normal_body(doc: AgentDoc) -> str:
@@ -1081,6 +1114,8 @@ class AgentKind:
         if target.rel.count("/") != 2 or stem is None or not NAME_RE.fullmatch(stem) or len(stem) > MAX_NAME:
             raise StudioError("path_forbidden", "kind agent เขียนได้เฉพาะ .claude/agents/<ชื่อ kebab-case>.md", 403,
                               {"reason": "kind_target"})
+        if entry_case(self.paths, f"{stem}.md") == "mismatch":
+            raise StudioError("path_forbidden", "ชื่อไม่ตรงกับไฟล์จริงแบบตัวพิมพ์ตรงกัน", 403, {"reason": "name_case"})
 
     def propose(self, target: Any, current: fs.TextDoc, payload: Mapping[str, Any]) -> Any:
         from bmad_studio.core.writes import Proposal
