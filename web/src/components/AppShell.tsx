@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 
 import { useSession } from "../auth/SessionContext";
+import { GitBadge } from "../changes/GitBadge";
 import { th } from "../i18n/th";
 import { Icon, type IconName } from "./Icon";
 import { CsrfBanner } from "./SessionDialogs";
@@ -79,6 +80,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           ))}
         </nav>
         <div className="sidenav__footer">
+          <GitBadge />
           <ReviewLink />
           <UserBlock />
         </div>
@@ -87,6 +89,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       <header className="topbar glass">
         <h1 className="topbar__title">{title}</h1>
         <div className="topbar__actions">
+          <GitBadge />
           <ReviewLink compact />
           <button type="button" className="icon-button" onClick={() => void logout()} aria-label={th.nav.logout}>
             <Icon name="logout" />

@@ -1,0 +1,297 @@
+/* GitBadge, GitStatusPanel และ CommitDialog (REQ-044, design.md UX-DR11) */
+
+.git-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-hairline);
+  background: var(--glass-fill);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.git-badge:hover {
+  background: var(--surface-solid-2);
+}
+
+.git-badge:active {
+  transform: scale(0.97);
+}
+
+.git-badge__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--skip);
+}
+
+.git-badge--clean .git-badge__dot {
+  background: var(--ok);
+}
+
+.git-badge--dirty .git-badge__dot,
+.git-badge--submodule .git-badge__dot {
+  background: var(--warn);
+}
+
+.git-badge--error .git-badge__dot {
+  background: var(--danger);
+}
+
+.git-badge--clean {
+  color: var(--ok);
+}
+
+.git-badge--dirty,
+.git-badge--submodule {
+  color: var(--warn);
+}
+
+.git-badge--error {
+  color: var(--danger);
+}
+
+.git-panel {
+  margin-bottom: 24px;
+}
+
+.git-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.git-panel__repos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.git-repo {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-solid);
+  border: 1px solid var(--glass-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.git-repo__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.git-repo__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.git-repo__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.git-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.git-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-solid-2);
+  min-height: 44px;
+}
+
+.git-file--other {
+  opacity: 0.62;
+  background: transparent;
+  border: 1px dashed var(--glass-hairline);
+}
+
+.git-file__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.git-file__check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.git-file__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.git-file__tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.git-repo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.git-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.git-banner--warn {
+  background: oklch(0.30 0.07 70 / 0.45);
+  border: 1px solid var(--warn);
+  color: var(--text);
+}
+
+.git-banner--ok {
+  background: oklch(0.28 0.06 150 / 0.45);
+  border: 1px solid var(--ok);
+  color: var(--text);
+}
+
+.git-banner__text {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* CommitDialog (modal / bottom sheet) */
+.commit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: oklch(0.10 0.02 255 / 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.commit-dialog {
+  width: 100%;
+  max-width: 600px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--surface-solid);
+  border: 1px solid var(--glass-hairline);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.commit-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.commit-dialog__title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.commit-dialog__step {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.commit-dialog__textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-solid-2);
+  border: 1px solid var(--glass-hairline);
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.commit-preview {
+  margin: 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--surface-solid-2);
+  border: 1px solid var(--glass-hairline);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.commit-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+@media (max-width: 639px) {
+  .commit-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .commit-dialog {
+    border-radius: 16px 16px 0 0;
+    max-height: 85vh;
+  }
+}

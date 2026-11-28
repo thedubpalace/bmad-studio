@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { api, ApiError } from "../api/client";
 import type { ChangeCommit, ChangePreview, ChangeRequestBody } from "../api/types";
+import { notifyGitChanged } from "./GitBadge";
 
 export type Outcome =
   | { kind: "idle" }
@@ -127,6 +128,7 @@ export function commitPending(typedConfirmation: string | null): Promise<void> {
         typed_confirmation: typedConfirmation,
       });
       if (pending === writing) emit({ ...current, outcome: { kind: "done", result } });
+      if (typeof window !== "undefined") notifyGitChanged();
     } catch (cause) {
       const error = cause instanceof ApiError ? cause : new ApiError(0, "network_error", String(cause));
       if (pending === writing) emit({ ...current, outcome: { kind: classify(error, previous), error } as Outcome });

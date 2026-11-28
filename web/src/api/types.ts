@@ -472,6 +472,85 @@ export interface FlowWarning {
   stage?: string | null;
 }
 
+export interface GitCommitBody {
+  preview_id: string;
+  confirm_token: string;
+}
+
+export interface GitCommitEnvelope {
+  ok: true;
+  data: GitCommitResult;
+}
+
+export interface GitCommitResult {
+  commit_sha?: string | null;
+  repo: "veda" | "agents";
+  files: Array<string>;
+  message: string;
+  committed_at: string;
+  noPush?: boolean;
+  submodulePointerChanged?: boolean;
+}
+
+export interface GitFile {
+  path: string;
+  status: "modified" | "added" | "deleted" | "renamed" | "untracked";
+  xy: string;
+  staged: boolean;
+  unstaged: boolean;
+  untracked: boolean;
+  studio: boolean;
+  isSubmodulePointer?: boolean;
+}
+
+export interface GitPreview {
+  preview_id: string;
+  kind: "git-commit";
+  repo: "veda" | "agents";
+  files: Array<string>;
+  message: string;
+  confirm_token: string;
+  expires_at: string;
+  noPush?: boolean;
+}
+
+export interface GitPreviewBody {
+  files: Array<string>;
+  message: string;
+}
+
+export interface GitPreviewEnvelope {
+  ok: true;
+  data: GitPreview;
+}
+
+export interface GitRepoStatus {
+  id: "veda" | "agents";
+  label: string;
+  available: boolean;
+  error?: string | null;
+  branch?: string | null;
+  ahead?: number | null;
+  behind?: number | null;
+  submodulePointerChanged?: boolean;
+  canCommit?: boolean;
+  blockedReason?: string | null;
+  studioFiles?: Array<GitFile>;
+  otherFiles?: Array<GitFile>;
+}
+
+export interface GitStatus {
+  badgeState: "clean" | "dirty" | "submodule" | "error";
+  studioDirtyCount?: number;
+  submodulePointerChanged?: boolean;
+  repos: Array<GitRepoStatus>;
+}
+
+export interface GitStatusEnvelope {
+  ok: true;
+  data: GitStatus;
+}
+
 export interface Inventory {
   version: string | null;
   skills: Array<SkillItem>;

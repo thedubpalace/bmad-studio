@@ -85,6 +85,9 @@ RULES: list[Rule] = [
     # agent manager (REQ-042, story 7-1) — อ่านอย่างเดียว; เขียนผ่าน kind ``agent``/``agent-delete`` ของ write pipeline
     *_rules(STUDIO_READ, "GET", "/api/agents", "/api/agents/{name}"),
     *_rules(STUDIO_READ, "POST", "/api/agents/{name}/validate"),
+    # git awareness และ confirmed commit โดยไม่ push (REQ-044, AD-11, epic 8)
+    *_rules(STUDIO_READ, "GET", "/api/git/status"),
+    *_rules(STUDIO_WRITE, "POST", "/api/git/{repo}/preview", "/api/git/{repo}/commit"),
     # SPA deep link (/p/..., /agents/...) ได้ shell เดียวกัน — ไม่รวม /api/* (ซึ่งต้องมี rule ของตัวเอง)
     Rule("GET", "/{path:path}", PUBLIC, exclude_prefixes=("/api/",)),
 ]

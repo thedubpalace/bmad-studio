@@ -27,12 +27,14 @@ from bmad_studio.api.routes import bmad as bmad_routes
 from bmad_studio.api.routes import changes as changes_routes
 from bmad_studio.api.routes import claude_md as claude_md_routes
 from bmad_studio.api.routes import flows as flows_routes
+from bmad_studio.api.routes import git as git_routes
 from bmad_studio.api.routes import projects as projects_routes
 from bmad_studio.api.routes import session as session_routes
 from bmad_studio.api.routes import web as web_routes
 from bmad_studio.core import agents, claude_md, config_model, override_model
 from bmad_studio.core.credentials import CredentialStore
 from bmad_studio.core.errors import StartupError, StudioError
+from bmad_studio.core.git_ops import GitService
 from bmad_studio.core.path_guard import PathGuard
 from bmad_studio.core.flow.editor import FlowKind
 from bmad_studio.core.flow.default_editor import FlowDefaultKind
@@ -129,6 +131,16 @@ def create_app(settings: Settings | None = None, *, check: bool = True) -> FastA
     app.state.audit = AuditLog(settings.runtime_dir)
     app.state.bmad = BmadScripts(VedaPaths(Path(settings.veda_root or ".")), settings.bmad_script_timeout_seconds)
     app.state.writes = _build_pipeline(settings, app.state.bmad) if check else None
+    if check:
+        root = Path(settings.veda_root or ".")
+        app.state.git = GitService(
+            VedaPaths(root),
+            PathGuard(root),
+            RuntimeState(settings.runtime_dir),
+            settings.session_secret_value(),
+        )
+    else:
+        app.state.git = None
     _install_error_handlers(app)
     access_guard.install(app)
     _install_body_limit(app)  # เพิ่มทีหลัง = ทำงานก่อน access guard
@@ -144,6 +156,7 @@ def create_app(settings: Settings | None = None, *, check: bool = True) -> FastA
     app.include_router(flows_routes.router)  # /api/agents/names ก่อน /api/agents/{name}
     app.include_router(agents_routes.router)
     app.include_router(claude_md_routes.router)
+    app.include_router(git_routes.router)
     web_routes.mount_assets(app, settings.web_dist)
     web_routes.install_shell(app)  # ต้องอยู่ท้ายสุด: catch-all ของ SPA shell
     return app

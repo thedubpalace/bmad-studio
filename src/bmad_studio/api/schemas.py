@@ -712,3 +712,72 @@ class AgentDraftCheck(BaseModel):
 class AgentDraftCheckEnvelope(BaseModel):
     ok: Literal[True]
     data: AgentDraftCheck
+
+
+class GitFile(BaseModel):
+    path: str
+    status: Literal["modified", "added", "deleted", "renamed", "untracked"]
+    xy: str
+    staged: bool
+    unstaged: bool
+    untracked: bool
+    studio: bool
+    isSubmodulePointer: bool = False
+
+
+class GitRepoStatus(BaseModel):
+    id: Literal["veda", "agents"]
+    label: str
+    available: bool
+    error: str | None = None
+    branch: str | None = None
+    ahead: int | None = None
+    behind: int | None = None
+    submodulePointerChanged: bool = False
+    canCommit: bool = False
+    blockedReason: str | None = None
+    studioFiles: list[GitFile] = []
+    otherFiles: list[GitFile] = []
+
+
+class GitStatus(BaseModel):
+    badgeState: Literal["clean", "dirty", "submodule", "error"]
+    studioDirtyCount: int = 0
+    submodulePointerChanged: bool = False
+    repos: list[GitRepoStatus]
+
+
+class GitStatusEnvelope(BaseModel):
+    ok: Literal[True]
+    data: GitStatus
+
+
+class GitPreview(BaseModel):
+    preview_id: str
+    kind: Literal["git-commit"]
+    repo: Literal["veda", "agents"]
+    files: list[str]
+    message: str
+    confirm_token: str
+    expires_at: str
+    noPush: bool = True
+
+
+class GitPreviewEnvelope(BaseModel):
+    ok: Literal[True]
+    data: GitPreview
+
+
+class GitCommitResult(BaseModel):
+    commit_sha: str | None = None
+    repo: Literal["veda", "agents"]
+    files: list[str]
+    message: str
+    committed_at: str
+    noPush: bool = True
+    submodulePointerChanged: bool = False
+
+
+class GitCommitEnvelope(BaseModel):
+    ok: Literal[True]
+    data: GitCommitResult

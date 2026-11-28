@@ -33,11 +33,13 @@ describe("ChangesPage", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
-    // ส่วนข้อเสนอ CLAUDE.md (story 5-2) โหลดของตัวเอง — test ในไฟล์นี้ตรวจเฉพาะประวัติ (ดู ClaudeMdProposals.test.tsx)
+    // ส่วนข้อเสนอ CLAUDE.md (story 5-2) และ GitStatusPanel (story 8-1) โหลดของตัวเอง — test ในไฟล์นี้ตรวจเฉพาะประวัติ
     vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
       url === "/api/claude-md/proposals"
         ? Promise.resolve(json(200, { ok: true, data: { path: "CLAUDE.md", exists: true, base_sha256: null, issues: [], blocks: [], agentGuards: [], command: "" } }))
-        : fetchMock(url, init),
+        : url === "/api/git/status"
+          ? Promise.resolve(json(200, { ok: true, data: { badgeState: "clean", studioDirtyCount: 0, submodulePointerChanged: false, repos: [] } }))
+          : fetchMock(url, init),
     );
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
     fetchMock.mockReset();

@@ -9,6 +9,7 @@ import "./styles/app.css";
 import "./styles/flow-editor.css";
 import "./styles/bmad.css";
 import "./styles/agents.css";
+import "./styles/git.css";
 
 const root = document.getElementById("root");
 if (root) {

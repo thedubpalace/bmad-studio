@@ -10,6 +10,7 @@ import { th } from "../i18n/th";
 import { startChange } from "./changeStore";
 import { ClaudeMdProposals } from "./ClaudeMdProposals";
 import { DiffView, type DiffMode } from "./DiffView";
+import { GitStatusPanel } from "./GitStatusPanel";
 
 export function typeLabel(entry: Pick<ChangeEntry, "kind" | "op">): string {
   if (entry.kind === "revert") return th.changes.typeRevert;
@@ -139,6 +140,7 @@ function ChangeHistory() {
 export function ChangesPage() {
   return (
     <>
+      <GitStatusPanel />
       <ClaudeMdProposals />
       <ChangeHistory />
     </>

@@ -23,6 +23,8 @@ const PATHS = {
   up: "M12 19V5m0 0-6 6m6-6 6 6",
   down: "M12 5v14m0 0-6-6m6 6 6-6",
   reset: "M4 4v6h6M4.6 15a8 8 0 1 0 1.9-8.4L4 10",
+  git: "M6 3v12m0 0a3 3 0 1 0 3 3m-3-3a3 3 0 0 1 3-3h6a3 3 0 0 0 3-3V6m0 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3Z",
+  link: "M10 13a5 5 0 0 0 7.5.5l2.5-2.5a5 5 0 0 0-7.1-7.1L11.5 5.3M14 11a5 5 0 0 0-7.5-.5L4 13a5 5 0 0 0 7.1 7.1l1.4-1.4",
 } as const;
 
 export type IconName = keyof typeof PATHS;
