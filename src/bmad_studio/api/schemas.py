@@ -688,6 +688,10 @@ class AgentDetail(AgentSummary):
     body: str | None = None
     guards: list[AgentGuardUnit] = []
     editable: bool = False
+    #: ไฟล์มี guard ของ requirementsReady/planReady — body แก้ผ่านแอปไม่ได้ (AD-14 frozen)
+    bodyLocked: bool = False
+    #: description อ้าง gate — แก้ผ่านแอปไม่ได้ (agent_description_gate_locked)
+    descriptionLocked: bool = False
 
 
 class AgentDetailEnvelope(BaseModel):

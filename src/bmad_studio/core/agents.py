@@ -709,6 +709,8 @@ class Context:
     others: frozenset[str] = frozenset()  # ชื่อ agent อื่นที่มีอยู่
     references: tuple[dict[str, Any], ...] = ()  # flow ที่อ้าง agent นี้
     references_known: bool = True
+    #: body (normalize แล้ว) ของ agent ที่มีอยู่ซึ่งมี guard ล็อก — สร้างใหม่ที่ body ซ้ำคำต่อคำ = ปฏิเสธ (story 7-2 amend)
+    locked_bodies: frozenset[str] = frozenset()
 
 
 def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
@@ -753,6 +755,9 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
     if "description" in new_doc.fields:
         errors += semantic_issues(old_description, new_doc.fields["description"],
                                   [o for o in context.others if o != stem])
+    if old_doc is None and _normal_body(new_doc) and _normal_body(new_doc) in context.locked_bodies:
+        errors.append(issue("agent_copy_of_locked", "body ซ้ำกับ agent ที่มี guard ล็อกคำต่อคำ — สำเนาของ agent ที่มี gate "
+                            "สร้างผ่านแอปไม่ได้ (ทำผ่าน git นอกแอป)"))
     if old_doc is None:
         clash = sorted(o for o in context.others if o != stem and _names_confusable(stem, o))
         if clash:
@@ -864,7 +869,27 @@ def refs_for(usage: Mapping[str, Any], name: str) -> list[dict[str, Any]]:
 def context_for(paths: VedaPaths, rel: str) -> Context:
     stem = stem_of(rel) or ""
     usage = references(paths)
-    return Context(frozenset(agent_files(paths)), tuple(refs_for(usage, stem)), bool(usage["known"]))
+    return Context(frozenset(agent_files(paths)), tuple(refs_for(usage, stem)), bool(usage["known"]),
+                   _locked_bodies(paths, exclude=stem))
+
+
+def _normal_body(doc: AgentDoc) -> str:
+    """body สำหรับเทียบ "ซ้ำคำต่อคำ": LF, ตัดช่องว่างท้ายบรรทัดและบรรทัดว่างหัว/ท้าย."""
+    return "\n".join(line.rstrip() for line in fs.to_lf(doc.body).split("\n")).strip()
+
+
+def _locked_bodies(paths: VedaPaths, exclude: str) -> frozenset[str]:
+    out = set()
+    for name in agent_files(paths):
+        if name == exclude:
+            continue
+        raw, problem = _read_agent(paths, name)
+        if raw is None or problem is not None:
+            continue
+        doc = parse(raw)
+        if any(u.flag == "locked" for u in guard_units(doc)):
+            out.add(_normal_body(doc))
+    return frozenset(out)
 
 
 def change_validator(paths: VedaPaths) -> Callable[[str, bytes | None, bytes | None], tuple[list[Issue], list[Issue]]]:
@@ -941,6 +966,9 @@ def agent_detail(paths: VedaPaths, name: str) -> dict[str, Any]:
     out["guards"] = [] if doc is None else [{"line": u.line, "flag": u.flag, "text": u.text.strip()[:300]}
                                             for u in guard_units(doc)]
     out["editable"] = doc is not None and not doc.issues and problem is None
+    # AD-14 frozen (2026-11-28): UI แสดง body/description เป็นอ่านอย่างเดียวพร้อมเหตุผล — server บังคับใน validate_change
+    out["bodyLocked"] = doc is not None and any(u.flag == "locked" for u in guard_units(doc))
+    out["descriptionLocked"] = doc is not None and ANY_FLAG.search(skeleton(doc.fields.get("description", ""))) is not None
     return out
 
 

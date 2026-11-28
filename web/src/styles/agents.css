@@ -227,3 +227,7 @@
   align-items: center;
   min-height: var(--target);
 }
+
+.agent-frozen {
+  color: var(--warn);
+}

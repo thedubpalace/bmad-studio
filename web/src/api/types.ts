@@ -16,6 +16,8 @@ export interface AgentDetail {
   body?: string | null;
   guards?: Array<AgentGuardUnit>;
   editable?: boolean;
+  bodyLocked?: boolean;
+  descriptionLocked?: boolean;
 }
 
 export interface AgentDetailEnvelope {

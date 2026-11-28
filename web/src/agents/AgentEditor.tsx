@@ -147,6 +147,9 @@ export function AgentEditor({ name }: { name: string | null }) {
   if (!draft) return null;
   const { list, detail } = state.data;
   const editable = create || Boolean(detail?.editable);
+  // AD-14 frozen: ช่องที่ server ไม่ยอมให้แก้แสดงเป็นอ่านอย่างเดียวพร้อมเหตุผลตั้งแต่แรก
+  const bodyLocked = !create && Boolean(detail?.bodyLocked);
+  const descriptionLocked = !create && Boolean(detail?.descriptionLocked);
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const serverErrors = (check?.errors ?? []) as Issue[];
   const warnings = (check?.warnings ?? []) as Issue[];
@@ -196,9 +199,11 @@ export function AgentEditor({ name }: { name: string | null }) {
         <div className="field">
           <label className="field__label" htmlFor={ids.description}>{th.agentEditor.description}</label>
           <textarea id={ids.description} className="input agent-editor__description" value={draft.description} rows={3}
-                    disabled={!editable} onChange={(e) => set({ description: e.target.value })}
+                    disabled={!editable} readOnly={descriptionLocked} onChange={(e) => set({ description: e.target.value })}
                     aria-describedby={`${ids.description}-hint`} />
-          <p id={`${ids.description}-hint`} className="hint">{th.agentEditor.descriptionHint(draft.description.length)}</p>
+          <p id={`${ids.description}-hint`} className={descriptionLocked ? "hint agent-frozen" : "hint"}>
+            {descriptionLocked ? th.agentEditor.descriptionLocked : th.agentEditor.descriptionHint(draft.description.length)}
+          </p>
         </div>
 
         <div className="field">
@@ -239,8 +244,10 @@ export function AgentEditor({ name }: { name: string | null }) {
 
         <div className="field">
           <label className="field__label" htmlFor={ids.body}>{th.agentEditor.body}</label>
-          <BodyEditor id={ids.body} value={draft.body} onChange={(body) => set({ body })} readOnly={!editable} />
-          <p className="hint">{th.agentEditor.bodyCount(draft.body.split("\n").length, draft.body.length)}</p>
+          <BodyEditor id={ids.body} value={draft.body} onChange={(body) => set({ body })} readOnly={!editable || bodyLocked} />
+          <p className={bodyLocked ? "hint agent-frozen" : "hint"}>
+            {bodyLocked ? th.agentEditor.bodyLocked : th.agentEditor.bodyCount(draft.body.split("\n").length, draft.body.length)}
+          </p>
         </div>
 
         {lockedGuards.length ? (

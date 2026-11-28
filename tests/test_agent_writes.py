@@ -471,3 +471,31 @@ def test_tools_null_means_no_tools_line_and_is_explicit(studio: Studio) -> None:
     assert data["errors"] == [] and data["diff"]["removed"] == 1 and data["diff"]["added"] == 0
     assert studio.commit(data, typed="ba").status_code == 200
     assert "tools" not in ag.parse(agent_path(studio, "ba").read_bytes()).fields
+
+
+# -- rework round 1 (2026-11-28): frozen fields exposed + verbatim copies refused ---------------------------
+
+def test_detail_marks_frozen_fields(studio: Studio) -> None:
+    def flags(name: str) -> tuple[bool, bool]:
+        data = studio.client.get(f"/api/agents/{name}").json()["data"]
+        return data["bodyLocked"], data["descriptionLocked"]
+
+    assert flags("developer") == (True, True)
+    assert flags("ba") == (True, False)
+    assert flags("skill-scout") == (False, False)
+
+
+@pytest.mark.parametrize("source", ["ba", "developer", "reviewer"])
+def test_verbatim_copy_of_a_locked_agent_is_refused(studio: Studio, source: str) -> None:
+    body = current_fields(studio, source)["body"]
+    data = preview(studio, "gate-copy", {"fields": fields(name="gate-copy", body=body), "create": True}, None).json()["data"]
+    assert "agent_copy_of_locked" in codes(data["errors"]), source
+    spaced = preview(studio, "gate-copy", {"fields": fields(name="gate-copy", body="\n\n" + body.replace("\n", "  \n") + "\n"),
+                                           "create": True}, None).json()["data"]
+    assert "agent_copy_of_locked" in codes(spaced["errors"]), source
+
+
+def test_copy_of_an_unlocked_agent_is_allowed(studio: Studio) -> None:
+    body = current_fields(studio, "skill-scout")["body"]
+    data = preview(studio, "scout-two", {"fields": fields(name="scout-two", body=body), "create": True}, None).json()["data"]
+    assert "agent_copy_of_locked" not in codes(data["errors"])

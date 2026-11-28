@@ -164,4 +164,15 @@ describe("AgentEditor", () => {
     await render("developer");
     expect(description().value).toBe("dev");
   });
+
+  it("shows a locked body and gate description as read-only with the reason", async () => {
+    route((url) => (url.endsWith("/api/agents") ? json(list) : url.includes("/validate")
+      ? json({ errors: [], warnings: [], exists: true }) : json({ ...detail, bodyLocked: true, descriptionLocked: true })));
+    await render("developer");
+    expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);
+    expect(container.querySelector<HTMLTextAreaElement>(".agent-editor__description")!.readOnly).toBe(true);
+    expect(container.textContent).toContain("แก้ body ผ่าน git/editor นอกแอป");
+    expect(container.textContent).toContain("description นี้อ้าง gate");
+    expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(false);
+  });
 });

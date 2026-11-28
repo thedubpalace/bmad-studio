@@ -528,6 +528,8 @@ export const th = {
     toolsNone: "ยังไม่ได้เลือก tool — เลือกอย่างน้อย 1 ตัว หรือเลือก 'ทุก tool'",
     toolSearch: "ค้นหา tool",
     body: "body (คำสั่งของ agent)",
+    bodyLocked: "อ่านอย่างเดียว: agent นี้มี guard ที่อ้าง requirementsReady/planReady — แก้ body ผ่าน git/editor นอกแอป (ข้อเสนอ designReady ใช้ได้ที่ /changes)",
+    descriptionLocked: "อ่านอย่างเดียว: description นี้อ้าง gate — แก้ผ่าน git/editor นอกแอป",
     bodyCount: (lines: number, chars: number) => `${lines} บรรทัด · ${chars} ตัวอักษร`,
     lineN: (n: number) => `บรรทัด ${n}:`,
     lockedTitle: "guard ที่อ้าง requirementsReady/planReady — แก้ ลบ หรือย้ายผ่านแอปไม่ได้",
