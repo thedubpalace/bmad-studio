@@ -37,6 +37,12 @@ FileValidator = Callable[[bytes], list[dict[str, str]]]
 #: rule ที่ต้องมี validator — ไม่มี = ปฏิเสธการเขียน (fail closed, AD-8/AD-9); ลบไฟล์ของ rule เหล่านี้ต้องมี
 #: delete validator (ไม่มี = ปฏิเสธ) — CLAUDE.md ลบผ่านแอปไม่ได้เลย
 VALIDATED_RULES = FLOW_RULES | frozenset({"claude-md"})
+#: rule ที่ตรวจด้วย change validator (bytes เดิม, bytes ใหม่|None) ตัวเดียวทุก kind/op รวมลบและ revert (AD-14) —
+#: ไม่มี validator ลงทะเบียน = ปฏิเสธทั้งเขียนและลบ (fail closed). ``agent-backup`` ไม่มี validator โดยตั้งใจ:
+#: ไม่มีทางเขียนไฟล์ใน ``.claude/agents/.backup`` นอกจากการย้ายไฟล์ของ kind ``agent-delete``
+CHANGE_VALIDATED_RULES = frozenset({"agent", "agent-backup"})
+#: change validator: (rel, bytes เดิม|None, bytes ใหม่|None = ลบ) → (errors, warnings)
+ChangeValidator = Callable[[str, bytes | None, bytes | None], tuple[list[dict[str, Any]], list[dict[str, Any]]]]
 #: rule ที่ลบได้โดยไม่ต้องมี delete validator (ลบ overlay = กลับไปใช้ default ที่ตรวจแล้ว)
 DELETE_WITHOUT_VALIDATOR = frozenset({"flow-project"})
 
@@ -221,7 +227,8 @@ class WritePipeline:
                  impact_rules: Mapping[str, Callable[[str, bytes | None, bytes | None],
                                                      tuple[str, list[dict[str, Any]]]]] | None = None,
                  path_validators: Mapping[str, Callable[[str, bytes], list[dict[str, Any]]]] | None = None,
-                 rule_max_bytes: Mapping[str, int] | None = None) -> None:
+                 rule_max_bytes: Mapping[str, int] | None = None,
+                 change_validators: Mapping[str, ChangeValidator] | None = None) -> None:
         if len(secret) < 32:
             raise ValueError("secret ต้องยาวอย่างน้อย 32 ตัวอักษร")
         self.guard = guard
@@ -239,6 +246,8 @@ class WritePipeline:
         self.path_validators = dict(path_validators or {})
         #: เพดานขนาดต่อ rule (ไฟล์เดิมและผลลัพธ์) ตรวจก่อน diff/validator ทุก kind — กัน DoS (rework review, _bmad/custom)
         self.rule_max_bytes = dict(rule_max_bytes or {})
+        #: validator ที่เห็นทั้งฉบับเดิมและฉบับใหม่ (AD-14: ไฟล์ agent) — แทน validator/delete validator ของ rule นั้น
+        self.change_validators = dict(change_validators or {})
         self.clock = clock
         self.max_bytes = max_bytes
         self._key = hmac.new(secret.encode(), _TOKEN_CONTEXT, hashlib.sha256).digest()
@@ -292,6 +301,16 @@ class WritePipeline:
         if rule in VALIDATED_RULES:
             return [{"code": "validator_missing", "error": "ตรวจไฟล์นี้ไม่ได้ จึงบันทึกไม่ได้"}]
         return []
+
+    def _validate_change(self, rule: str, rel: str, current: bytes | None,
+                         proposed: bytes | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """rule ใน :data:`CHANGE_VALIDATED_RULES`: validator ตัวเดียวทุก kind/op; ไม่มี = ปฏิเสธ (fail closed)."""
+        check = self.change_validators.get(rule)
+        if check is None:
+            code = "delete_forbidden" if proposed is None else "validator_missing"
+            return [{"code": code, "error": "ตรวจไฟล์นี้ไม่ได้ จึงบันทึกไม่ได้"}], []
+        errors, warnings = check(rel, current, proposed)
+        return list(errors), list(warnings)
 
     def _validate_delete(self, rule: str) -> list[dict[str, str]]:
         """การลบ (ย้ายไป backup) ของ rule นี้ — rule ที่ต้องตรวจแต่ไม่มี delete validator = ปฏิเสธ (fail closed)."""
@@ -356,6 +375,10 @@ class WritePipeline:
                                 {"max_bytes": cap})
         if cap is not None and current.exists and len(current.raw) > cap:
             raise too_large
+        duplicate = getattr(handler, "duplicate_code", None)
+        if duplicate and request.base_sha256 is None and current.exists:
+            # สร้างไฟล์ใหม่ทับชื่อที่มีอยู่ (เช่น agent ชื่อซ้ำ, REQ-042 b) — บอกเหตุผลตรง ๆ แทน conflict ทั่วไป
+            raise StudioError(duplicate, "มีไฟล์ชื่อนี้อยู่แล้ว — เลือกชื่ออื่น", 409, {"current_sha256": current.sha256})
         if request.base_sha256 != current.sha256:
             raise StudioError("conflict", "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน", 409,
                               {"current_sha256": current.sha256})
@@ -372,7 +395,12 @@ class WritePipeline:
             errors.append({"code": "parent_missing", "error": "ไม่มีโฟลเดอร์ปลายทาง"})
         if not delete and getattr(handler, "check_whitespace", True):
             errors.extend(_whitespace_errors(current, proposal.proposed))
-        if not delete:
+        change_warnings: list[dict[str, Any]] = []
+        if guarded.rule in CHANGE_VALIDATED_RULES:
+            change_errors, change_warnings = self._validate_change(
+                guarded.rule, guarded.rel, current.raw if current.exists else None, proposal.proposed)
+            errors.extend(change_errors)
+        elif not delete:
             errors.extend(self._validate(guarded.rule, proposal.proposed, guarded.rel))
         else:
             errors.extend(self._validate_delete(guarded.rule))
@@ -395,7 +423,7 @@ class WritePipeline:
                 errors.append({"code": ACK_OUTSIDE_UNCONFIRMED,
                                "error": "มี key นอกพื้นผิวที่ปรับได้ (customize.toml) — ยืนยันคำเตือนก่อนบันทึก"})
         errors = _dedupe(errors)
-        warnings = _dedupe(list(proposal.warnings) + advice + impact_warnings)
+        warnings = _dedupe(list(proposal.warnings) + change_warnings + advice + impact_warnings)
         if diff.get("truncated"):
             if getattr(handler, "allow_truncated", False):
                 warnings.append({"code": "diff_summary_only",
@@ -471,7 +499,16 @@ class WritePipeline:
                 raise StudioError("parent_missing", "ไม่มีโฟลเดอร์ปลายทาง", 422)
             # ตรวจซ้ำใต้ lock: default/catalog/overlay ของโปรเจกต์อาจเปลี่ยนระหว่าง preview กับ commit (TTL 10 นาที).
             # การลบตรวจด้วย delete validator ของ rule (ลบ flow เริ่มต้น); ลบ overlay = กลับไปใช้ default ที่ตรวจแล้ว
-            if not delete:
+            if guarded.rule in CHANGE_VALIDATED_RULES:
+                late, late_warnings = self._validate_change(guarded.rule, guarded.rel, original,
+                                                            None if delete else proposed)
+                shown = {w.get("code") for w in meta.get("warnings") or []}
+                grown = sorted({str(w.get("code")) for w in late_warnings} - shown)
+                if not late and grown:
+                    # คำเตือนที่ผู้ใช้ไม่ได้เห็นใน preview (เช่น guard ถูกผ่อนเพราะไฟล์/flow เปลี่ยน) — ไม่เขียน
+                    raise StudioError("warnings_changed", "ผลการตรวจเปลี่ยนไปหลังตัวอย่าง — ไม่มีอะไรถูกเขียน "
+                                      "เปิดตัวอย่างใหม่", 409, {"warnings": grown})
+            elif not delete:
                 late = self._validate(guarded.rule, proposed, guarded.rel)
             else:
                 late = self._validate_delete(guarded.rule)

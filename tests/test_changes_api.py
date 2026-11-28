@@ -72,6 +72,9 @@ def generic_studio(settings: Settings) -> Studio:
     studio.app.state.writes.impact_rules.clear()
     studio.app.state.writes.path_validators.clear()
     studio.app.state.writes.rule_max_bytes.clear()  # เพดาน 128 KiB ของ _bmad/custom (rework) — test ของตัวเองแยก
+    # ไฟล์ agent เป็นเป้าธรรมดาของ test กลไก pipeline: แทน validator ของ AD-14 (test ของตัวเองใน test_agent_writes.py)
+    # ด้วยตัวที่ผ่านทุกอย่าง — ลงทะเบียนชัด ๆ (ไม่ลบ: rule agent ที่ไม่มี validator = ปฏิเสธ)
+    studio.app.state.writes.change_validators["agent"] = lambda _rel, _old, _new: ([], [])
     return studio
 
 

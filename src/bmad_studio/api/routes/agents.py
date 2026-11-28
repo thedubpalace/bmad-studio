@@ -5,13 +5,16 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from bmad_studio.api.envelope import ok
-from bmad_studio.api.schemas import ERRORS, AgentDetailEnvelope, AgentListEnvelope
-from bmad_studio.core.agents import agent_detail, list_agents
+from bmad_studio.api.schemas import ERRORS, AgentDetailEnvelope, AgentDraftCheckEnvelope, AgentListEnvelope
+from bmad_studio.core.agents import agent_detail, check_draft, list_agents
 
 router = APIRouter()
 
@@ -24,3 +27,15 @@ async def agents(request: Request) -> JSONResponse:
 @router.get("/api/agents/{name}", response_model=AgentDetailEnvelope, responses={**ERRORS, 404: ERRORS[401]})
 async def agent(name: str, request: Request) -> JSONResponse:
     return ok(await run_in_threadpool(agent_detail, request.app.state.bmad.paths, name))
+
+
+class AgentDraftBody(BaseModel):
+    fields: dict[str, Any]
+    create: bool = False
+
+
+@router.post("/api/agents/{name}/validate", response_model=AgentDraftCheckEnvelope, responses=ERRORS)
+async def validate_draft(name: str, body: AgentDraftBody, request: Request) -> JSONResponse:
+    """ตรวจ draft ของฟอร์ม agent ทันที (REQ-042 b, story 7-2) ด้วย validator ตัวเดียวกับ pipeline — ไม่เขียนไฟล์."""
+    payload = {"fields": body.fields, "create": body.create}
+    return ok(await run_in_threadpool(check_draft, request.app.state.bmad.paths, name, payload))

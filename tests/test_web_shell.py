@@ -52,7 +52,10 @@ def test_asset_traversal_never_leaves_dist_assets(client: TestClient, path: str)
 
 
 def test_api_paths_never_get_the_shell(client: TestClient) -> None:
-    for path in ("/api/unknown", "/api/agents/x"):
+    # /api/agents/x มี rule แล้ว (story 7-1) — ไม่มี session = 401 (JSON) ไม่ใช่ shell
+    response = client.get("/api/agents/x")
+    assert response.status_code == 401 and response.json()["ok"] is False
+    for path in ("/api/unknown", "/api/agents/x/unknown"):
         response = client.get(path)
         assert response.status_code == 403 and response.json()["code"] == "not_allowed"
 

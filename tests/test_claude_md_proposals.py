@@ -126,10 +126,13 @@ def test_guard_scan_skips_unreadable_and_huge_agents(studio: Studio) -> None:
 
 
 def test_no_write_path_into_agents(studio: Studio) -> None:
-    """AD-2 อนุญาต .claude/agents แต่แอปยังไม่มี kind ที่เขียน agent (Epic 7) — มีแค่ revert ของรายการที่แอปเขียนเอง."""
+    """Epic 7: ทางเขียน agent มีเฉพาะ kind ``agent`` และ ``revert`` และทั้งคู่ผ่าน validator เดียวของ AD-14."""
+    from bmad_studio.core import agents as ag
+
     kinds = studio.app.state.writes.kinds
     writers = {name for name, handler in kinds.items() if "agent" in handler.rules}
-    assert writers == {"revert"}  # text ปิดเป็นค่าเริ่มต้น
+    assert writers <= {"revert", "agent", "agent-delete"}  # text ปิดเป็นค่าเริ่มต้น
+    assert "agent" in studio.app.state.writes.change_validators and ag.RULE == "agent"
     response = studio.post("/api/changes/preview", {"kind": "agent-guard", "target": ".claude/agents/developer.md",
                                                     "payload": {}, "base_sha256": None})
     assert response.status_code == 422 and response.json()["code"] == "unknown_kind"

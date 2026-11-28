@@ -23,6 +23,22 @@ export interface AgentDetailEnvelope {
   data: AgentDetail;
 }
 
+export interface AgentDraftBody {
+  fields: Record<string, unknown>;
+  create?: boolean;
+}
+
+export interface AgentDraftCheck {
+  errors: Array<Record<string, unknown>>;
+  warnings: Array<Record<string, unknown>>;
+  exists: boolean;
+}
+
+export interface AgentDraftCheckEnvelope {
+  ok: true;
+  data: AgentDraftCheck;
+}
+
 export interface AgentGuardMatch {
   line: number;
   flag: string;

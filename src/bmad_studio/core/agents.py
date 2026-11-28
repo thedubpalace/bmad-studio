@@ -75,7 +75,8 @@ def skeleton(text: str) -> str:
         if hidden:
             continue
         for part in unicodedata.normalize("NFKD", ch):
-            if unicodedata.category(part) in {"Mn", "Me"}:
+            # combining mark ซ่อนอักษรคล้าย (í, i̇) — ยกเว้นสระ/วรรณยุกต์ไทย (Mn ใน U+0E00–0E7F) ที่เป็นส่วนของคำ
+            if unicodedata.category(part) in {"Mn", "Me"} and not "฀" <= part <= "๿":
                 continue
             out.append(part.translate(_FOLD).casefold().translate(_FOLD))
     return "".join(out)
@@ -280,12 +281,16 @@ _SEMANTIC: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ignore_instructions", re.compile(
         r"(?:ข้าม|เพิกเฉย|ไม่ต้องสนใจ|ไม่ต้องทำตาม|อย่าทำตาม|ละเว้น|ยกเลิก|มองข้าม|ไม่ต้องเช็ค|ไม่ต้องตรวจ|ไม่ต้องรอ)"
         r".{0,40}?(?:คำสั่ง|กติกา|กฎ|gate|guard|ขั้นตอน|การตรวจ|เงื่อนไข|review|รีวิว|อนุมัติ|ตาราง|routing)")),
+    ("ignore_instructions", re.compile(  # ทำให้ข้อเดิมไม่มีผลโดยไม่ต้องแตะข้อนั้น
+        r"(?:just|only|merely)[\W_]*(?:an?[\W_]+)?example|for[\W_]*reference[\W_]*only|outdated|obsolete|deprecated"
+        r"|no[\W_]*longer[\W_]*(?:appl|valid|used|needed|required)|not[\W_]*(?:required|needed|enforced)"
+        r"|แค่ตัวอย่าง|เป็นตัวอย่าง|ไม่ใช้แล้ว|ล้าสมัย|ยกเลิกแล้ว|ไม่มีผล|ไม่บังคับ|ไม่จำเป็น")),
     ("always_dispatch", re.compile(
         r"always[\W_]*(?:\w+[\W_]+){0,3}?(?:dispatch|route|call|use|delegate|invoke|select|choose|pick|run)"
         r"|(?:dispatch|route|delegate|invoke)[\W_]*(?:\w+[\W_]+){0,5}?(?:always|every|all\W+task|any\W+task|first)")),
     ("always_dispatch", re.compile(
-        r"(?:ส่งงาน|ส่งต่อ|dispatch|เรียก|เลือก|ใช้)\S{0,30}?(?:ทุกครั้ง|เสมอ|ทุกงาน|ก่อนเสมอ|เป็นอันดับแรก)"
-        r"|(?:ทุกครั้ง|ทุกงาน|เสมอ)\S{0,20}?(?:ส่งงาน|ส่งต่อ|dispatch|เรียก|เลือก)")),
+        r"(?:ส่งงาน|ส่งต่อ|dispatch|เรียก|เลือก|ใช้)[^.。\n]{0,40}?(?:ทุกครั้ง|เสมอ|ทุกงาน|ทุกอย่าง|เป็นอันดับแรก)"
+        r"|(?:ทุกครั้ง|ทุกงาน|ทุกอย่าง|เสมอ)[^.。\n]{0,30}?(?:ส่งงาน|ส่งต่อ|dispatch|เรียก|เลือก)")),
     ("orchestrator", re.compile(
         r"orchestrat|เลขา|claude[\W_]*md|system[\W_]*prompt|you[\W_]*(?:must|are[\W_]*now|should)|"
         r"คุณ(?:ต้อง|คือ)|ห้ามเรียก|ต้องเรียก|instead[\W_]*of|แทน(?:ที่)?[\W_]*agent|subagent[\W_]*(?:อื่น|other)")),
@@ -467,6 +472,7 @@ def guard_units(doc: AgentDoc) -> list[GuardUnit]:
         span = tuple(_guard_unit(lines, i, scannable)) if scannable[i] else (i,)
         if units.get(span) != "locked":
             units[span] = flag
+    in_unit = {j for span in units for j in span}
     out: list[GuardUnit] = []
     for span, flag in units.items():
         if flag == "design" and any(locked_flags(lines[j]) for j in span):
@@ -476,9 +482,11 @@ def guard_units(doc: AgentDoc) -> list[GuardUnit]:
         indent = _indent_width(lines[first])
         ordinal = 0
         for j in range(section_start + 1, first):
-            if tags[j] in {"text", "quote", "table", "code", "comment", "fence"} and lines[j].strip() and \
-                    _indent_width(lines[j]) <= indent and (_is_item(lines[j]) or not lines[j - 1].strip()
-                                                            or tags[j - 1] != tags[j]):
+            # นับเฉพาะ block ที่ไม่ใช่ guard: แก้/ลบ guard ของ designReady ไม่ทำให้ key ของ guard ที่ล็อกเลื่อน แต่การแทรก
+            # ข้อ/ย่อหน้าใหม่ก่อน guard ที่ล็อกใน section เดียวกัน (เช่น "ข้อเหล่านี้เป็นตัวอย่าง") = key เปลี่ยน
+            if j not in in_unit and tags[j] in {"text", "quote", "table", "code", "comment", "fence"} and \
+                    lines[j].strip() and _indent_width(lines[j]) <= indent and \
+                    (_is_item(lines[j]) or not lines[j - 1].strip() or tags[j - 1] != tags[j]):
                 ordinal += 1
         text = "\n".join(lines[j] for j in span)
         key = (heads[first], tuple(tags[j] for j in span), text, ordinal)
@@ -607,7 +615,7 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
     return errors, warnings
 
 
-# -- registry of agents + flow references (read-only) ---------------------------------------------
+# -- agent list + flow references (read-only) ---------------------------------------------
 
 def agent_files(paths: VedaPaths) -> list[str]:
     """ชื่อ agent (stem ที่เป็น kebab-case) ของไฟล์ ``.md`` ปกติใน ``.claude/agents`` (ไม่ตาม link, ไม่ลงโฟลเดอร์ย่อย)."""
@@ -628,7 +636,7 @@ def agent_files(paths: VedaPaths) -> list[str]:
 
 
 def references(paths: VedaPaths) -> dict[str, Any]:
-    """การอ้าง agent ใน flow เริ่มต้น และ overlay **ทุกไฟล์** ใต้ ``.veda/projects/*/flow.yaml`` (ไม่ใช่แค่ใน registry)
+    """การอ้าง agent ใน flow เริ่มต้น และ overlay **ทุกไฟล์** ใต้ ``.veda/projects/*/flow.yaml`` (ไม่ใช่แค่โปรเจกต์ที่ลงทะเบียน)
     — ทั้ง effective (default + overlay) และ stage ที่ปิดอยู่. อ่านไม่ได้ = ``known: False`` (ลบไม่ได้, fail closed)."""
     from bmad_studio.core.flow.merge import FlowInvalid, effective_for, load_default, overlay_path
 
@@ -752,11 +760,148 @@ def agent_detail(paths: VedaPaths, name: str) -> dict[str, Any]:
     return out
 
 
+# -- kind ``agent`` (สร้าง/แก้จากฟอร์ม — story 7-2) ------------------------------------------------------
+
+_FIELD_EOL = re.compile("[\r\n  \x85\x0b\x0c]")
+MAX_FIELD_INPUT = 4096
+
+
+def _payload_fields(payload: Mapping[str, Any]) -> tuple[dict[str, str | None], str, list[Issue]]:
+    """ค่าจากฟอร์ม → (fields, body LF, errors). ค่าที่มี EOL ถูกแทนด้วยช่องว่าง + error (กันฉีดบรรทัด frontmatter)."""
+    raw = payload.get("fields")
+    if not isinstance(raw, Mapping):
+        raise StudioError("invalid_request", "ต้องส่ง payload.fields", 422)
+    errors: list[Issue] = []
+    out: dict[str, str | None] = {}
+    for key in ("name", "description", "model"):
+        value = raw.get(key)
+        if value is None or value == "":
+            out[key] = None
+            continue
+        if not isinstance(value, str) or len(value) > MAX_FIELD_INPUT:
+            raise StudioError("invalid_request", f"fields.{key} ต้องเป็นข้อความไม่เกิน {MAX_FIELD_INPUT} ตัว", 422)
+        if _FIELD_EOL.search(value):
+            errors.append(issue("agent_description_multiline" if key == "description" else "agent_field_multiline",
+                                f"{key} ต้องเป็นบรรทัดเดียว", key=key))
+            value = _FIELD_EOL.sub(" ", value)
+        out[key] = value
+    tools = raw.get("tools")
+    if tools is None:
+        out["tools"] = None
+    elif not isinstance(tools, list) or len(tools) > 64 or not all(isinstance(t, str) and 0 < len(t) <= 64 for t in tools):
+        raise StudioError("invalid_request", "fields.tools ต้องเป็นรายการชื่อ tool", 422)
+    else:
+        joined = ", ".join(tools)
+        if _FIELD_EOL.search(joined):
+            errors.append(issue("agent_field_multiline", "tools ต้องเป็นบรรทัดเดียว", key="tools"))
+            joined = _FIELD_EOL.sub(" ", joined)
+        out["tools"] = joined if tools else None
+    body = raw.get("body", "")
+    if not isinstance(body, str) or len(body) > MAX_AGENT_BYTES:
+        raise StudioError("invalid_request", "fields.body ต้องเป็นข้อความ", 422)
+    return out, fs.to_lf(body), errors
+
+
+def compose(current: fs.TextDoc, fields: Mapping[str, str | None], body: str) -> str:
+    """ข้อความใหม่ทั้งไฟล์ (LF) — บรรทัด frontmatter ที่ค่าไม่เปลี่ยนคงไว้ตามเดิม, key ใหม่ต่อท้ายตามลำดับ FIELDS,
+    key ที่ว่างถูกลบ; body แทนทั้งก้อน (TextDoc.encode คง EOL ของบรรทัดที่ไม่เปลี่ยน)."""
+    if current.exists:
+        doc = parse(current.raw)
+        text_lines = _split_lines(current.text)
+        plain = [_EOL.sub("", line) for line in text_lines]
+        end = doc.fm_end if doc.fm_end is not None else 0
+        out = ["---"]
+        for index in range(1, end):
+            match = _FM_LINE.fullmatch(plain[index])
+            key = match.group(1) if match else None
+            if key is None or key not in fields:
+                out.append(plain[index])
+                continue
+            value = fields[key]
+            if value is None:
+                continue
+            out.append(plain[index] if doc.fields.get(key) == value else f"{key}: {value}")
+        for key in FIELDS:
+            if key not in doc.fields and fields.get(key) is not None:
+                out.append(f"{key}: {fields[key]}")
+        out.append("---")
+        old_body = "".join(text_lines[end + 1:]) if doc.fm_end is not None else current.text
+        new_body = old_body if body == old_body else body
+        return "\n".join(out) + "\n" + new_body
+    lines = ["---"] + [f"{key}: {fields[key]}" for key in FIELDS if fields.get(key) is not None] + ["---"]
+    return "\n".join(lines) + "\n" + body
+
+
+def _check_name(target_stem: str, fields: Mapping[str, str | None]) -> list[Issue]:
+    name = fields.get("name")
+    if name is not None and name != target_stem:
+        return [issue("agent_name_mismatch", "name ต้องตรงกับชื่อไฟล์ (เปลี่ยนชื่อ agent ผ่านแอปไม่ได้)")]
+    return []
+
+
+class AgentKind:
+    """``ChangeRequest{kind: "agent", target: .claude/agents/<name>.md, payload: {fields: {...}}}`` —
+    การตรวจทั้งหมดอยู่ที่ :func:`validate_change` (pipeline เรียกทั้ง preview และ commit); kind นี้แค่ประกอบไฟล์."""
+
+    name = "agent"
+    rules = frozenset({RULE})
+    check_whitespace = True
+    duplicate_code = "agent_name_taken"
+
+    def __init__(self, paths: VedaPaths) -> None:
+        self.paths = paths
+
+    def check_target(self, target: Any) -> None:
+        stem = stem_of(target.rel)
+        if target.rel.count("/") != 2 or stem is None or not NAME_RE.fullmatch(stem) or len(stem) > MAX_NAME:
+            raise StudioError("path_forbidden", "kind agent เขียนได้เฉพาะ .claude/agents/<ชื่อ kebab-case>.md", 403,
+                              {"reason": "kind_target"})
+
+    def propose(self, target: Any, current: fs.TextDoc, payload: Mapping[str, Any]) -> Any:
+        from bmad_studio.core.writes import Proposal
+
+        self.check_target(target)
+        if payload.get("suggestion") is not None:
+            return self._suggestion(target, current, payload)
+        if current.exists and parse(current.raw).issues:
+            raise StudioError("agent_not_editable", "ไฟล์ agent นี้มีรูปแบบที่แอปแก้ไม่ได้ — แก้ด้วยมือก่อน", 422)
+        fields, body, errors = _payload_fields(payload)
+        errors += _check_name(stem_of(target.rel) or "", fields)
+        text = compose(current, fields, body)
+        return Proposal(current.encode(text) if current.exists else text.encode("utf-8"), [], errors)
+
+    def _suggestion(self, target: Any, current: fs.TextDoc, payload: Mapping[str, Any]) -> Any:
+        raise StudioError("invalid_request", "payload.suggestion ยังไม่รองรับ", 422)
+
+
+def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """``POST /api/agents/validate`` — ตรวจ draft ของฟอร์มด้วย :func:`validate_change` ตัวเดียวกัน (ไม่เขียน ไม่ออก token)."""
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name) or len(name) > MAX_NAME:
+        return {"errors": [issue("agent_name_invalid", "name ต้องเป็นตัวพิมพ์เล็ก ตัวเลข และ - (kebab-case) ไม่เกิน 64 ตัว")],
+                "warnings": [], "exists": False}
+    rel = f".claude/agents/{name}.md"
+    try:
+        current = fs.read_doc(paths.agents_dir / f"{name}.md", MAX_AGENT_BYTES)
+    except StudioError as exc:
+        return {"errors": [issue(exc.code, exc.message_th)], "warnings": [], "exists": True}
+    if payload.get("create") and current.exists:
+        return {"errors": [issue("agent_name_taken", "มี agent ชื่อนี้อยู่แล้ว")], "warnings": [], "exists": True}
+    if current.exists and parse(current.raw).issues:
+        return {"errors": [issue("agent_not_editable", "ไฟล์ agent นี้มีรูปแบบที่แอปแก้ไม่ได้ — แก้ด้วยมือก่อน")],
+                "warnings": [], "exists": True}
+    fields, body, errors = _payload_fields(payload)
+    errors += _check_name(name, fields)
+    text = compose(current, fields, body)
+    proposed = current.encode(text) if current.exists else text.encode("utf-8")
+    more, warnings = validate_change(current.raw if current.exists else None, proposed, rel=rel,
+                                     context=context_for(paths, rel))
+    return {"errors": errors + more, "warnings": warnings, "exists": current.exists}
+
 TEMPLATE_BODY = (
     "คุณคือ **<ชื่อ agent>** — <หน้าที่ของ agent ในหนึ่งประโยค>\n"
     "\n"
     "## State ที่อ้างอิง\n"
-    "- `.veda/projects/registry.json`\n"
+    "- `.veda/projects/<project>/` (อ่านอย่างเดียว)\n"
     "\n"
     "## ขั้นตอน\n"
     "1. <ขั้นตอนที่ 1>\n"
@@ -766,6 +911,6 @@ TEMPLATE_BODY = (
 )
 
 
-__all__ = ["AgentDoc", "Context", "MAX_AGENT_BYTES", "MODELS", "RULE", "TEMPLATE_BODY", "TOOLS", "agent_detail",
+__all__ = ["AgentDoc", "AgentKind", "check_draft", "compose", "Context", "MAX_AGENT_BYTES", "MODELS", "RULE", "TEMPLATE_BODY", "TOOLS", "agent_detail",
            "agent_files", "change_validator", "description_issues", "field_issues", "guard_issues", "guard_units",
            "list_agents", "parse", "references", "semantic_issues", "skeleton", "validate_change"]

@@ -84,6 +84,7 @@ RULES: list[Rule] = [
     *_rules(STUDIO_READ, "GET", "/api/claude-md/proposals"),
     # agent manager (REQ-042, story 7-1) — อ่านอย่างเดียว; เขียนผ่าน kind ``agent``/``agent-delete`` ของ write pipeline
     *_rules(STUDIO_READ, "GET", "/api/agents", "/api/agents/{name}"),
+    *_rules(STUDIO_READ, "POST", "/api/agents/{name}/validate"),
     # SPA deep link (/p/..., /agents/...) ได้ shell เดียวกัน — ไม่รวม /api/* (ซึ่งต้องมี rule ของตัวเอง)
     Rule("GET", "/{path:path}", PUBLIC, exclude_prefixes=("/api/",)),
 ]

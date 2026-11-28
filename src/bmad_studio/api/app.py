@@ -30,7 +30,7 @@ from bmad_studio.api.routes import flows as flows_routes
 from bmad_studio.api.routes import projects as projects_routes
 from bmad_studio.api.routes import session as session_routes
 from bmad_studio.api.routes import web as web_routes
-from bmad_studio.core import claude_md, config_model, override_model
+from bmad_studio.core import agents, claude_md, config_model, override_model
 from bmad_studio.core.credentials import CredentialStore
 from bmad_studio.core.errors import StartupError, StudioError
 from bmad_studio.core.path_guard import PathGuard
@@ -100,7 +100,8 @@ def _build_pipeline(settings: Settings, scripts: BmadScripts) -> WritePipeline:
     paths = VedaPaths(root)
     kinds: dict = {"revert": RevertKind(state), "flow": FlowKind(paths), "flow-default": FlowDefaultKind(paths),
                    "claude-md": claude_md.ClaudeMdKind(paths, settings.resolver_project),
-                   "config": config_model.ConfigKind(scripts), "override": override_model.OverrideKind(scripts)}
+                   "config": config_model.ConfigKind(scripts), "override": override_model.OverrideKind(scripts),
+                   "agent": agents.AgentKind(paths)}
     if settings.enable_text_kind:
         kinds["text"] = TextKind()
     return WritePipeline(PathGuard(root), state, settings.session_secret_value(), kinds,
@@ -110,7 +111,10 @@ def _build_pipeline(settings: Settings, scripts: BmadScripts) -> WritePipeline:
                          advisories=override_model.compose_advisories(advisories(paths), override_model.advisory(scripts)),
                          impact_rules=config_model.impact_rules(),
                          path_validators=override_model.path_validators(scripts),
-                         rule_max_bytes={config_model.RULE: config_model.MAX_CUSTOM_BYTES})
+                         rule_max_bytes={config_model.RULE: config_model.MAX_CUSTOM_BYTES,
+                                         agents.RULE: agents.MAX_AGENT_BYTES},
+                         # AD-14: validator เดียวของไฟล์ agent ทุก kind/op (สร้าง/แก้/ลบ/revert) — agent-backup ไม่มี = ปฏิเสธ
+                         change_validators={agents.RULE: agents.change_validator(paths)})
 
 
 def create_app(settings: Settings | None = None, *, check: bool = True) -> FastAPI:

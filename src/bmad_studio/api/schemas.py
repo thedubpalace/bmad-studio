@@ -689,3 +689,14 @@ class AgentDetail(AgentSummary):
 class AgentDetailEnvelope(BaseModel):
     ok: Literal[True]
     data: AgentDetail
+
+
+class AgentDraftCheck(BaseModel):
+    errors: list[dict[str, Any]]
+    warnings: list[dict[str, Any]]
+    exists: bool
+
+
+class AgentDraftCheckEnvelope(BaseModel):
+    ok: Literal[True]
+    data: AgentDraftCheck
