@@ -137,6 +137,20 @@ function useFocusTrap(ref: React.RefObject<HTMLElement | null>, active: boolean,
     function onFocusIn(event: FocusEvent) {
       if (isTop() && event.target instanceof Node && !node!.contains(event.target)) initialTarget(node!)?.focus();
     }
+    // focus หลุดไป body (blur/mouseup ของคลิกจริง) ไม่มี focusin ให้ดัก — ตรวจซ้ำในเฟรมถัดไปทุกครั้งที่ focus ออกจาก
+    // dialog ไม่ใช่แค่ช่วงเปิด (เดิมพึ่ง timer 120ms ตอนเปิด: ใต้ load timer หมดก่อน blur แล้ว focus ค้างที่ body)
+    const pending = new Set<number>();
+    function onFocusOut(event: FocusEvent) {
+      if (!isTop()) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && node!.contains(next)) return;
+      const id = window.requestAnimationFrame(() => {
+        pending.delete(id);
+        pullIn();
+      });
+      pending.add(id);
+    }
+    node.addEventListener("focusout", onFocusOut);
     function onKey(event: KeyboardEvent) {
       if (!isTop()) return;
       if (event.key === "Escape" && escape.current) {
@@ -167,6 +181,8 @@ function useFocusTrap(ref: React.RefObject<HTMLElement | null>, active: boolean,
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(late);
+      pending.forEach((id) => window.cancelAnimationFrame(id));
+      node.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("focusin", onFocusIn, true);
       const at = trapStack.lastIndexOf(node);

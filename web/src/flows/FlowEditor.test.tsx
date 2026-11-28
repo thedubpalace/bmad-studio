@@ -329,6 +329,8 @@ describe("FlowEditor (story 4-2)", () => {
     });
     expect(dialog0.contains(document.activeElement)).toBe(true);
     // focus หลุดไป body โดยไม่มี focusin/Tab (เช่น mouseup ของคลิกจริง) → re-check ในเฟรมถัดไปดึงกลับ
+    // รอให้พ้น timer ตอนเปิด dialog ก่อน (สาเหตุของ flaky ใต้ load: เดิมผ่านเพราะ timer นั้นยังไม่หมดเท่านั้น)
+    await settle(250);
     await act(async () => {
       (document.activeElement as HTMLElement).blur();
     });
