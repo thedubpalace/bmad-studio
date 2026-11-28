@@ -511,6 +511,8 @@ class WritePipeline:
         if delete:
             if proposed != b"" or meta.get("proposed_sha256") is not None:
                 raise invalid
+            if meta.get("rule") == "agent" and not (meta.get("extra") or {}).get("archive_to"):
+                raise invalid  # ลบไฟล์ agent ต้องมีสำเนาเสมอ (preview เก่าก่อน rework ใช้ไม่ได้ — เปิดใหม่)
         elif _sha(proposed) != meta.get("proposed_sha256"):
             raise invalid  # ไฟล์ preview บนดิสก์ถูกแก้ — ไม่เขียนสิ่งที่ผู้ใช้ไม่ได้เห็น
 
@@ -649,19 +651,21 @@ class WritePipeline:
             try:
                 self.state.append_change(record)
             except OSError:
-                if archived is not None:
-                    try:
-                        fs.remove_file(archived.path)  # ไม่ทิ้งสำเนาที่ไม่มีรายการในประวัติ (review edge-case)
-                    except OSError:
-                        pass
                 if self._restore(guarded, original):
+                    if archived is not None:
+                        try:
+                            fs.remove_file(archived.path)  # คืนไฟล์ได้แล้ว — ไม่ทิ้งสำเนาที่ไม่มีรายการในประวัติ
+                        except OSError:
+                            pass
                     outcome("rolled_back", step="changelog")
                     raise StudioError("write_failed", "บันทึกประวัติไม่ได้ คืนไฟล์เดิมแล้ว", 503,
                                       {"step": "changelog"}) from None
                 outcome("restore_failed", step="changelog")
+                # คืนไฟล์ไม่ได้ = เก็บสำเนาใน .veda/agent-backups ไว้ (lens 4 F2) และบอกที่อยู่
                 raise StudioError("restore_failed",
                                   "บันทึกประวัติไม่ได้และคืนไฟล์เดิมไม่สำเร็จ — ไฟล์เดิมอยู่ในสำรองตาม change_id", 500,
-                                  {"change_id": change_id}) from None
+                                  {"change_id": change_id,
+                                   **({"archived_to": archived.rel} if archived is not None else {})}) from None
             outcome("committed", sha256=meta["proposed_sha256"])
             result = {"change_id": change_id, "path": meta["rel"], "op": meta["op"],
                       "sha256": meta["proposed_sha256"], "backup": record["backup"], "at": record["at"]}

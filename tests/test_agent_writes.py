@@ -516,3 +516,45 @@ def test_ungated_clone_of_developer_cannot_run_before_a_plan() -> None:
     stage(ok, "develop")["agent"] = "dev-free"
     _, issues = validate_data(ok)
     assert "plan_gate_missing" not in {i["code"] for i in issues}
+
+
+def _plan_codes(data) -> set[str]:
+    from bmad_studio.core.flow.validate import validate_data
+
+    return {i["code"] for i in validate_data(data)[1]}
+
+
+PLAN_CLAIMS = {
+    "developer-claims-plan": lambda d: d["tracks"]["full"]["stages"].append(
+        {"id": "x", "agent": "developer", "skill": "bmad-build", "after": ["requirements-review"], "produces": ["planReady"]}),
+    "new-agent-claims-plan": lambda d: d["tracks"]["full"]["stages"].append(
+        {"id": "x", "agent": "my-dev", "after": ["requirements-review"], "produces": ["planReady"]}),
+    "ba-claims-plan": lambda d: d["tracks"]["full"]["stages"].append(
+        {"id": "x", "agent": "ba", "after": ["requirements-review"], "produces": ["planReady"]}),
+    "devops-claims-plan": lambda d: d["tracks"]["full"]["stages"].append(
+        {"id": "x", "agent": "devops", "after": ["requirements-review"], "produces": ["planReady"]}),
+    "architecture-agent-swapped": lambda d: _stage(d, "architecture").update({"agent": "builder", "skill": "bmad-build"}),
+    "architect-build-skill": lambda d: _stage(d, "architecture").update({"skill": "bmad-build"}),
+}
+
+
+def _stage(data, stage_id):
+    from .flowkit import stage
+
+    return stage(data, stage_id)
+
+
+@pytest.mark.parametrize("case", sorted(PLAN_CLAIMS))
+def test_only_the_architect_can_produce_planready(case: str) -> None:
+    """lens 4 B1: ขั้นใดก็ประกาศ produces planReady แล้วพ้น plan gate + นับเป็นแผนของขั้นถัดไปได้ — ตอนนี้เป็น flag สงวน."""
+    from .flowkit import default_data
+
+    data = default_data()
+    PLAN_CLAIMS[case](data)
+    assert "locked_gate_violation" in _plan_codes(data) or "plan_gate_missing" in _plan_codes(data), case
+
+
+def test_packaged_default_still_passes_the_reserved_producers() -> None:
+    from .flowkit import default_data
+
+    assert _plan_codes(default_data()) == set()

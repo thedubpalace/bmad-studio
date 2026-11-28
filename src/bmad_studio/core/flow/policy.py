@@ -142,9 +142,25 @@ def pre_gate_allowed(stage: Stage) -> bool:
     return stage.agent in PRE_GATE_AGENTS and (stage.skill is None or stage.skill not in GATED_SKILLS)
 
 
+#: flag ที่ผลิตได้เฉพาะ agent/skill ที่กำหนด (allowlist — rework epic 7, lens 4 B1): ขั้นใดก็ตามที่ประกาศ produces
+#: planReady เคยได้รับยกเว้นจาก plan gate และถูกนับเป็น "แผน" ของขั้นถัดไป — ตอนนี้ต้องเป็นผู้วางแผนจริงเท่านั้น
+#: agent ที่ผลิต flag ได้ — skill ใดก็ได้ยกเว้น skill ที่สร้างโค้ด (BUILD_SKILLS); agent เหล่านี้มี guard ล็อกจึงแก้ body ผ่านแอปไม่ได้
+RESERVED_PRODUCERS: dict[str, str] = {"planReady": "architect"}  # designReady: ปิด/เปลี่ยน ux มีทาง warning+ack ของตัวเอง (ux_guard)
+
+
+def legal_producer(stage: Stage, flag: str) -> bool:
+    from bmad_studio.core.flow.validate import BUILD_SKILLS
+
+    return stage.agent == RESERVED_PRODUCERS[flag] and stage.skill not in BUILD_SKILLS
+
+
 def _check_reserved(track_name: str, track: Track, gate_id: str | None) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     for stage in track.stages:
+        for flag, agent in RESERVED_PRODUCERS.items():
+            if flag in stage.produces and not legal_producer(stage, flag):
+                issues.append(issue(LOCKED, f"ขั้น {stage.id}: {flag} ผลิตได้เฉพาะขั้นของ agent {agent} ที่ไม่ใช้ skill สร้างโค้ด",
+                                    track=track_name, stage=stage.id, field="produces"))
         if stage.id == gate_id:
             continue
         if GATE_FLAG in stage.produces:

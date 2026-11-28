@@ -194,8 +194,8 @@ PRE_PLAN_AGENTS = frozenset({"project-bootstrapper", "ba", "human", "ux-designer
 
 
 def needs_plan(stage: Stage) -> bool:
-    if "planReady" in stage.produces:
-        return False  # ขั้นวางแผนเอง
+    if policy.legal_producer(stage, "planReady"):
+        return False  # ผู้วางแผนจริง (architect + skill วางแผน) — ประกาศ produces planReady เฉย ๆ ไม่ได้รับยกเว้น
     return stage.agent not in PRE_PLAN_AGENTS or (stage.skill is not None and stage.skill in BUILD_SKILLS)
 
 
@@ -215,7 +215,8 @@ def _plan_gate_issues(name: str, track: Track) -> list[dict[str, str]]:
         before = policy.ancestors(track.stages, stage.id)
         # ขั้นวางแผนที่มี condition นับได้เฉพาะเมื่อขั้นสร้างมี condition เดียวกัน (ถูกข้าม/ทำพร้อมกันเสมอ)
         if not any(a in by_id and by_id[a].enabled and by_id[a].condition in (None, stage.condition)
-                   and "planReady" in by_id[a].produces for a in before):
+                   and "planReady" in by_id[a].produces and policy.legal_producer(by_id[a], "planReady")
+                   for a in before):
             issues.append(issue("plan_gate_missing",
                                 f"ขั้น {stage.id} ({stage.agent}{', ' + stage.skill if stage.skill else ''}) ต้องมาหลังขั้นวางแผน"
                                 " ที่ produces planReady ซึ่งเปิดอยู่และไม่มี condition", track=name, stage=stage.id))
