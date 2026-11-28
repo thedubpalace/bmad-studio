@@ -605,3 +605,15 @@ def test_hex_literal_with_same_value_classifies_without_error() -> None:
     from bmad_studio.core import config_model as cfg
 
     assert cfg.classify(TEAM, b"x = 1\n", b"x = 0x1\n")[0] in {"normal", "high"}
+
+
+@pytest.mark.parametrize("value", [
+    " " * 63 + "file:../../x", "\t" * 80 + "file:x", "\u200b" * 70 + "file:x", '"file:x"', "'file:x'", "(file:x)", "[file:x]",
+    "<file:x>", "-file:x", "*file:x", "file%3Ax", "file&#58;x", "file&colon;x", "\ua730ile:x", "f\u1d09le:x", "fi\u029fe:x",
+    "fil\u1d07:x", "f!le:x", "file\u0903x", "file\u1361x", "file\u205dx",
+])
+def test_file_prefix_resists_padding_wrappers_and_encodings(value: str) -> None:
+    """review lens 2 B8 (epic 7): ช่องว่างนำหน้ายาว, ตัวห่อ, โคลอนแบบ encode และอักษรคล้ายที่ตารางเดิมไม่มี."""
+    from bmad_studio.core import config_model as cfg
+
+    assert cfg.file_prefix_rest(value) is not None, repr(value)

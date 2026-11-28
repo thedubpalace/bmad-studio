@@ -326,9 +326,14 @@ _PREFIX_FOLD = str.maketrans({
     "е": "e", "ε": "e", "ҽ": "e", "ꬲ": "e", "ℯ": "e", "ɛ": "e", "ɘ": "e", "ә": "e", "ё": "e", "є": "e",  # e
     "꞉": ":", "∶": ":", "˸": ":", "։": ":", "׃": ":", "︰": ":", "⁚": ":", "ː": ":", "ꓽ": ":",
     "܃": ":", "܄": ":", "᛬": ":", "︓": ":", "﹕": ":", "：": ":",
+    # review lens 2 B8 (epic 7): small caps/IPA/Cyrillic เพิ่ม + โคลอนคล้ายของอักษรอื่น
+    "ꜰ": "f", "ᵮ": "f", "ғ": "f", "ᴉ": "i", "!": "i", "¡": "i", "ʟ": "l", "ᴇ": "e", "ə": "e",
+    "ः": ":", "፡": ":", "⁝": ":", "᠃": ":", "᠉": ":", "༔": ":", "⦂": ":", "⁏": ":",
 })
+#: ตัวห่อที่อาจอยู่หน้า prefix (``"file:``, ``(file:``, ``- file:``) — ข้ามก่อนตรวจ ไม่นับในหน้าต่าง 64 ตัว
+_PREFIX_WRAPPERS = frozenset("\"'`([{<*-_~>«‹“‘„")
 _PRE_NFKC = str.maketrans({"ſ": "f", "ẛ": "f"})
-_FACT_SKELETON = re.compile(r"\s*f\s*[il]\s*[il]\s*e\s*:")  # I/l/1/| หน้าตาเหมือนกันในหลายฟอนต์
+_FACT_SKELETON = re.compile(r"\s*f\s*[il]\s*[il]\s*e\s*(?::|%3a|&#0*58;|&#x0*3a;|&colon;)")  # I/l/1/| หน้าตาเหมือนกันในหลายฟอนต์
 
 
 def file_prefix_rest(value: str) -> str | None:
@@ -340,7 +345,12 @@ def file_prefix_rest(value: str) -> str | None:
     skeleton: list[str] = []
     origin: list[int] = []
     previous = ""
-    for index, ch in enumerate(norm[:64]):
+    start = 0
+    # ช่องว่าง/อักขระซ่อน/ตัวห่อด้านหน้าไม่จำกัดจำนวน (63 ช่องว่างเคยดันให้ prefix หลุดหน้าต่าง — review lens 2 B8)
+    while start < len(norm) and (norm[start].isspace() or _hidden(norm[start]) or norm[start] in _PREFIX_WRAPPERS):
+        start += 1
+    for index in range(start, min(len(norm), start + 64)):
+        ch = norm[index]
         hidden, previous = _hidden(ch, previous), ch
         if hidden:
             continue
