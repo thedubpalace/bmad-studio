@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import { App } from "./App";
+import { getBasePath } from "./api/client";
 import { SessionProvider } from "./auth/SessionContext";
 import "./styles/tokens.css";
 import "./styles/app.css";
@@ -15,7 +16,7 @@ const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <BrowserRouter>
+      <BrowserRouter basename={getBasePath() || undefined}>
         <SessionProvider>
           <App />
         </SessionProvider>

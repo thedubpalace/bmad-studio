@@ -4,6 +4,13 @@ import type { ErrorEnvelope } from "./types";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+export function getBasePath(): string {
+  if (typeof document === "undefined") return "";
+  const raw = document.querySelector('meta[name="bmad-base"]')?.getAttribute("content")?.trim() ?? "";
+  if (!raw || raw === "/") return "";
+  return raw.endsWith("/") ? raw.slice(0, -1) : raw;
+}
+
 export type AuthProblem = "expired" | "csrf";
 
 export class ApiError extends Error {
@@ -57,9 +64,11 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (!SAFE_METHODS.has(upper) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
+  const base = getBasePath();
+  const url = base && path.startsWith("/") ? `${base}${path}` : path;
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(url, {
       method: upper,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

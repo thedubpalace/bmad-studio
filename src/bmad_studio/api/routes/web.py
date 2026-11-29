@@ -4,6 +4,7 @@ shell ไม่มีข้อมูล — หน้าจอขอ ``/api/sess
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -11,6 +12,17 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from bmad_studio.api.envelope import error_response
+
+_SAFE_PREFIX = re.compile(r"^/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*$")
+
+
+def _forwarded_prefix(request: Request) -> str:
+    """อ่าน X-Forwarded-Prefix เฉพาะเมื่อ peer อยู่ใน trusted_proxies และตรง allowlist (กัน HTML injection)."""
+    peer = request.client.host if request.client else ""
+    if peer not in request.app.state.settings.trusted_proxy_hosts():
+        return ""
+    raw = request.headers.get("x-forwarded-prefix", "").strip().rstrip("/")
+    return raw if _SAFE_PREFIX.fullmatch(raw) else ""
 
 
 NOT_BUILT = """<!doctype html><html lang="th"><meta charset="utf-8"><title>bmad-studio</title>
@@ -30,6 +42,16 @@ def shell(path: str, request: Request) -> Response:
     index = Path(request.app.state.settings.web_dist) / "index.html"
     if not index.is_file():
         return HTMLResponse(NOT_BUILT, status_code=503, headers={"Cache-Control": "no-store"})
+    prefix = _forwarded_prefix(request)
+    if prefix:
+        html = index.read_text(encoding="utf-8")
+        meta = f'<meta name="bmad-base" content="{prefix}" />'
+        if "<head>" in html:
+            html = html.replace("<head>", f"<head>\n    {meta}", 1)
+        else:
+            html = meta + html
+        html = html.replace('"/assets/', f'"{prefix}/assets/')
+        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
     return FileResponse(index, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 

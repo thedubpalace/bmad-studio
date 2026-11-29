@@ -17,5 +17,6 @@ if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'web/dist/index.html')
 }
 
 # "python -m uvicorn" == "uvicorn": the uvicorn.exe shim in .venv is blocked by Windows Application Control here.
-& uv run python -m uvicorn bmad_studio.api.app:app --host 127.0.0.1 --port 5024 --workers 1
+# --no-proxy-headers keeps request.client.host as the real TCP peer so bmad-studio's BMAD_STUDIO_TRUSTED_PROXIES handles X-Forwarded-*.
+& uv run python -m uvicorn bmad_studio.api.app:app --host 127.0.0.1 --port 5024 --workers 1 --no-proxy-headers
 exit $LASTEXITCODE
