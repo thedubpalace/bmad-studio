@@ -65,7 +65,7 @@ class Catalog:
 def parse_flow(data: Any) -> tuple[Flow | None, list[dict[str, str]]]:
     """object ของ YAML → :class:`Flow` หรือ issue ``schema_invalid`` ต่อจุด (ไม่เดา)."""
     if not isinstance(data, Mapping):
-        return None, [issue("schema_invalid", "flow ต้องเป็น mapping ที่มี version และ tracks")]
+        return None, [issue("schema_invalid", "Flow must be a mapping with version and tracks")]
     try:
         return Flow.model_validate(dict(data)), []
     except ValidationError as exc:
@@ -77,28 +77,28 @@ def schema_issues(exc: ValidationError) -> list[dict[str, str]]:
     errors = exc.errors()
     for err in errors[:MAX_SCHEMA_ISSUES]:
         loc = ".".join(str(part) for part in err.get("loc", ()))
-        out.append(issue("schema_invalid", f"ผิด schema ที่ {loc or '(ราก)'}: {_schema_reason(err)}", field=loc or None))
+        out.append(issue("schema_invalid", f"Schema error at {loc or '(root)'}: {_schema_reason(err)}", field=loc or None))
     if len(errors) > MAX_SCHEMA_ISSUES:
         out.append(issue("schema_invalid",
-                         f"และผิด schema อีก {len(errors) - MAX_SCHEMA_ISSUES} จุด (แสดง {MAX_SCHEMA_ISSUES} จุดแรก)"))
+                         f"and {len(errors) - MAX_SCHEMA_ISSUES} more schema error(s) (showing first {MAX_SCHEMA_ISSUES})"))
     return out
 
 
 def _schema_reason(err: Mapping[str, Any]) -> str:
     kind = str(err.get("type", ""))
     return {
-        "extra_forbidden": "ไม่รู้จัก key นี้",
-        "missing": "ขาด field ที่ต้องมี",
-        "string_pattern_mismatch": "ต้องเป็นตัวพิมพ์เล็ก ASCII แบบ kebab-case",
-        "literal_error": "ค่าไม่อยู่ในรายการที่อนุญาต",
-        "bool_type": "ต้องเป็น true/false",
-        "string_type": "ต้องเป็นข้อความ",
-        "list_type": "ต้องเป็นรายการ",
-        "dict_type": "ต้องเป็น mapping",
-        "too_long": "ยาว/มากเกินกำหนด",
-        "too_short": "ต้องมีอย่างน้อยหนึ่งรายการ",
-        "string_too_long": "ยาวเกินกำหนด",
-    }.get(kind, "ค่าไม่ถูกต้อง")
+        "extra_forbidden": "unknown key",
+        "missing": "missing required field",
+        "string_pattern_mismatch": "must be lowercase ASCII kebab-case",
+        "literal_error": "value not in allowed list",
+        "bool_type": "must be true/false",
+        "string_type": "must be a string",
+        "list_type": "must be a list",
+        "dict_type": "must be a mapping",
+        "too_long": "too long or too many items",
+        "too_short": "must have at least one item",
+        "string_too_long": "exceeds maximum length",
+    }.get(kind, "invalid value")
 
 
 def _topo_issues(name: str, track: Track) -> list[dict[str, str]]:
@@ -106,27 +106,27 @@ def _topo_issues(name: str, track: Track) -> list[dict[str, str]]:
     seen: set[str] = set()
     for stage in track.stages:
         if stage.id in seen:
-            issues.append(issue("duplicate_stage", f"มีขั้น id {stage.id} ซ้ำ", track=name, stage=stage.id))
+            issues.append(issue("duplicate_stage", f"Duplicate stage id {stage.id}", track=name, stage=stage.id))
         seen.add(stage.id)
     by_id = {s.id: s for s in track.stages}
     for stage in track.stages:
         if len(set(stage.after)) != len(stage.after):
-            issues.append(issue("duplicate_after", f"ขั้น {stage.id}: after มีค่าซ้ำ", track=name, stage=stage.id))
+            issues.append(issue("duplicate_after", f"Stage {stage.id}: duplicate entry in after", track=name, stage=stage.id))
         for dep in stage.after:
             if dep == stage.id:
-                issues.append(issue("cycle", f"ขั้น {stage.id} อ้างตัวเองใน after", track=name, stage=stage.id))
+                issues.append(issue("cycle", f"Stage {stage.id} references itself in after", track=name, stage=stage.id))
             elif dep not in by_id:
-                issues.append(issue("unknown_after", f"ขั้น {stage.id}: after อ้างขั้น {dep} ที่ไม่มี",
+                issues.append(issue("unknown_after", f"Stage {stage.id}: after references unknown stage {dep}",
                                     track=name, stage=stage.id))
     roots = [s for s in track.stages if not s.after]
     if not roots:
-        issues.append(issue("no_predecessor", "ไม่มีขั้นเริ่มต้น (ทุกขั้นมี after) — เกิด cycle", track=name))
+        issues.append(issue("no_predecessor", "No starting stage (every stage has after) — cycle detected", track=name))
     for extra in roots[1:]:
-        issues.append(issue("no_predecessor", f"ขั้น {extra.id} ไม่มีขั้นก่อนหน้า (มีขั้นเริ่มต้นได้ขั้นเดียว: {roots[0].id})",
+        issues.append(issue("no_predecessor", f"Stage {extra.id} has no predecessor (only one starting stage allowed: {roots[0].id})",
                             track=name, stage=extra.id))
     cycle = find_cycle(track.stages)
     if cycle:
-        issues.append(issue("cycle", f"ลำดับขั้นวนกลับ: {' → '.join(cycle)}", track=name, stage=cycle[0]))
+        issues.append(issue("cycle", f"Stage cycle detected: {' → '.join(cycle)}", track=name, stage=cycle[0]))
     elif roots:
         reach = {roots[0].id}
         children: dict[str, list[str]] = {}
@@ -141,7 +141,7 @@ def _topo_issues(name: str, track: Track) -> list[dict[str, str]]:
                     todo.append(child)
         for stage in track.stages:
             if stage.id not in reach and stage not in roots[1:]:
-                issues.append(issue("unreachable", f"ขั้น {stage.id} ไปไม่ถึงจากขั้นเริ่มต้น {roots[0].id}",
+                issues.append(issue("unreachable", f"Stage {stage.id} is unreachable from starting stage {roots[0].id}",
                                     track=name, stage=stage.id))
     return issues
 
@@ -180,10 +180,10 @@ def _catalog_issues(name: str, track: Track, catalog: Catalog) -> list[dict[str,
     issues = []
     for stage in track.stages:
         if stage.agent != policy.HUMAN_AGENT and stage.agent not in catalog.agents:
-            issues.append(issue("unknown_agent", f"ขั้น {stage.id}: ไม่มี agent {stage.agent} ใน .claude/agents",
+            issues.append(issue("unknown_agent", f"Stage {stage.id}: agent {stage.agent} not found in .claude/agents",
                                 track=name, stage=stage.id, field="agent"))
         if stage.skill is not None and stage.skill not in catalog.skills:
-            issues.append(issue("unknown_skill", f"ขั้น {stage.id}: ไม่มี skill {stage.skill} ใน .claude/skills",
+            issues.append(issue("unknown_skill", f"Stage {stage.id}: skill {stage.skill} not found in .claude/skills",
                                 track=name, stage=stage.id, field="skill"))
     return issues
 
@@ -228,8 +228,8 @@ def _plan_gate_issues(name: str, track: Track, guarded: frozenset[str] | None = 
                    and "planReady" in by_id[a].produces and policy.legal_producer(by_id[a], "planReady")
                    for a in before):
             issues.append(issue("plan_gate_missing",
-                                f"ขั้น {stage.id} ({stage.agent}{', ' + stage.skill if stage.skill else ''}) ต้องมาหลังขั้นวางแผน"
-                                " ที่ produces planReady ซึ่งเปิดอยู่และไม่มี condition", track=name, stage=stage.id))
+                                f"Stage {stage.id} ({stage.agent}{', ' + stage.skill if stage.skill else ''}) must follow an enabled, "
+                                "unconditional planning stage that produces planReady", track=name, stage=stage.id))
     return issues
 
 
@@ -253,7 +253,7 @@ def validate_data(data: Any, catalog: Catalog | None = None) -> tuple[Flow | Non
 
 
 def yaml_issue(exc: FlowYamlError) -> dict[str, str]:
-    where = f" (บรรทัด {exc.line})" if exc.line else ""
+    where = f" (line {exc.line})" if exc.line else ""
     return {**issue("yaml_invalid", f"{exc.message_th}{where}"), "reason": exc.code}
 
 
@@ -270,6 +270,6 @@ def load_packaged_default() -> Flow:
     """default template ที่มากับแพ็กเกจ — ต้องผ่าน schema และ policy เสมอ (test ยืนยัน)."""
     flow, issues = validate_flow_bytes(DEFAULT_TEMPLATE.read_bytes())
     if flow is None:
-        raise RuntimeError(f"packaged default flow ผิดกฎ: {issues}")
+        raise RuntimeError(f"Packaged default flow is invalid: {issues}")
     return flow
 

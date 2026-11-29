@@ -101,7 +101,7 @@ describe("ConfigEditor", () => {
     await render();
     const rows = container.querySelectorAll(".config-row");
     expect(rows).toHaveLength(3);
-    expect(rows[0].textContent).toContain("จาก installer — แก้ไม่ได้");
+    expect(rows[0].textContent).toContain("Installer-managed — read-only");
     expect(rows[0].querySelector(".config-cell--effective")?.textContent).toContain("English");
     expect((rows[0].querySelector("input") as HTMLInputElement).value).toBe("English");
     expect(rows[2].querySelector("input")).toBeNull(); // array ของ table = โหมดข้อความ
@@ -112,8 +112,8 @@ describe("ConfigEditor", () => {
     fetchMock.mockResolvedValueOnce(json(view)).mockResolvedValueOnce(json(preview));
     await render();
     type(inputs()[1], "5");
-    act(() => button(container, "ลบ override").click());
-    await act(async () => button(container, "ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    act(() => button(container, "Remove override").click());
+    await act(async () => button(container, "Validate & review changes").click());
     await flush();
     const body = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(body).toEqual({
@@ -128,9 +128,9 @@ describe("ConfigEditor", () => {
     fetchMock.mockResolvedValueOnce(json(view)).mockResolvedValueOnce(json(preview));
     await render();
     act(() => button(container, "personal", true).click());
-    act(() => button(container, "แก้เป็นข้อความ TOML").click());
+    act(() => button(container, "Raw TOML").click());
     type(container.querySelector("textarea")!, '[core]\nuser_name = "me"\n');
-    await act(async () => button(container, "ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button(container, "Validate & review changes").click());
     await flush();
     const body = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(body).toEqual({ kind: "config", target: "_bmad/custom/config.user.toml", base_sha256: null,
@@ -140,9 +140,9 @@ describe("ConfigEditor", () => {
   it("does not submit without changes and keeps the draft per layer after coming back", async () => {
     fetchMock.mockResolvedValueOnce(json(view));
     await render();
-    await act(async () => button(container, "ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button(container, "Validate & review changes").click());
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain("ยังไม่ได้แก้ค่าใด");
+    expect(container.textContent).toContain("No values changed");
     type(inputs()[0], "Lao");
     act(() => button(container, "personal", true).click());
     expect(inputs()[0].value).toBe("");
@@ -183,11 +183,11 @@ describe("ConfigEditor", () => {
     type(inputs()[1], "1.");
     expect(inputs()[1].value).toBe("1."); // ไม่เด้งกลับเป็น 1 ระหว่างพิมพ์
     type(inputs()[1], "1e");
-    await act(async () => button(container, "ตรวจสอบและดูการเปลี่ยนแปลง").click());
-    expect(container.textContent).toContain("ต้องเป็นตัวเลข");
+    await act(async () => button(container, "Validate & review changes").click());
+    expect(container.textContent).toContain("must be a number");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     type(inputs()[1], "1.5");
-    await act(async () => button(container, "ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button(container, "Validate & review changes").click());
     await flush();
     const body = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(body.payload.set).toEqual([{ path: ["core", "strict"], value: false }, { path: ["core", "max_rounds"], value: 1.5 }]);
@@ -197,11 +197,11 @@ describe("ConfigEditor", () => {
     fetchMock.mockResolvedValueOnce(json(view));
     await render();
     type(inputs()[0], "Lao");
-    act(() => button(container, "แก้เป็นข้อความ TOML").click());
+    act(() => button(container, "Raw TOML").click());
     expect(container.querySelector("textarea")).toBeNull();
-    expect(container.textContent).toContain("ก่อนสลับวิธีแก้");
-    act(() => button(container, "ทิ้งการแก้").click());
-    act(() => button(container, "แก้เป็นข้อความ TOML").click());
+    expect(container.textContent).toContain("before switching edit mode");
+    act(() => button(container, "Discard changes").click());
+    act(() => button(container, "Raw TOML").click());
     expect(container.querySelector("textarea")?.value).toBe(view.layers.team.text);
   });
 
@@ -213,8 +213,8 @@ describe("ConfigEditor", () => {
     fetchMock.mockResolvedValueOnce(json(broken));
     await render();
     expect(container.querySelector("textarea")).not.toBeNull();
-    expect(button(container, "ฟอร์ม").getAttribute("aria-disabled")).toBe("true");
-    act(() => button(container, "ฟอร์ม").click());
+    expect(button(container, "Form").getAttribute("aria-disabled")).toBe("true");
+    act(() => button(container, "Form").click());
     expect(container.querySelector("textarea")).not.toBeNull();
   });
 });

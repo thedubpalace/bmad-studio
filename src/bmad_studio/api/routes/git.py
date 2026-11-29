@@ -39,7 +39,7 @@ class GitCommitBody(BaseModel):
 def _git(request: Request):
     service = request.app.state.git
     if service is None:
-        raise StudioError("git_unavailable", "ระบบตรวจสอบสถานะ git ไม่พร้อม", 503)
+        raise StudioError("git_unavailable", "Git status service is unavailable", 503)
     return service
 
 

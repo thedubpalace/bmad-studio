@@ -56,7 +56,7 @@ def test_unknown_agent_and_skill() -> None:
     issues = check(mutate)
     assert {"stage": "devops", "code": "unknown_agent"}.items() <= next(i for i in issues if i["code"] == "unknown_agent").items()
     assert any(i["code"] == "unknown_skill" and i["stage"] == "review" for i in issues)
-    assert all("ขั้น" in i["error"] for i in issues)  # ข้อความไทยระบุขั้น
+    assert all("Stage" in i["error"] for i in issues)  # English message identifies the stage
 
 
 def test_unknown_after_and_second_root_and_unreachable() -> None:

@@ -48,22 +48,22 @@ def _extract(text: str) -> dict[str, str]:
 def read_credentials(path: Path | None) -> Credentials:
     """อ่าน credential จาก ``path``; raise :class:`CredentialsUnavailable` เมื่อใช้ไม่ได้."""
     if path is None:
-        raise CredentialsUnavailable("ไม่ได้ตั้ง BMAD_STUDIO_CREDENTIALS_ENV_FILE")
+        raise CredentialsUnavailable("BMAD_STUDIO_CREDENTIALS_ENV_FILE is not set")
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except FileNotFoundError:
-        raise CredentialsUnavailable("ไม่พบไฟล์ที่ BMAD_STUDIO_CREDENTIALS_ENV_FILE ชี้ไว้") from None
+        raise CredentialsUnavailable("File pointed to by BMAD_STUDIO_CREDENTIALS_ENV_FILE was not found") from None
     except (OSError, UnicodeDecodeError):
-        raise CredentialsUnavailable("อ่านไฟล์ที่ BMAD_STUDIO_CREDENTIALS_ENV_FILE ชี้ไว้ไม่ได้") from None
+        raise CredentialsUnavailable("Cannot read file pointed to by BMAD_STUDIO_CREDENTIALS_ENV_FILE") from None
     values = _extract(text)
     del text
     password = values.get(PASSWORD_KEY, "")
     if not password:
-        raise CredentialsUnavailable(f"{PASSWORD_KEY} ว่างหรือไม่มีในไฟล์ credential")
+        raise CredentialsUnavailable(f"{PASSWORD_KEY} is empty or missing from credentials file")
     username = values.get(USERNAME_KEY, "").strip() or DEFAULT_USERNAME
     if "|" in username:
         # "|" คั่น field ใน cookie ของ session — username แบบนี้ login ได้แต่ session จะใช้ไม่ได้เลย
-        raise CredentialsUnavailable(f"{USERNAME_KEY} มีอักขระ | ซึ่งใช้เป็นชื่อผู้ใช้ของ bmad-studio ไม่ได้")
+        raise CredentialsUnavailable(f"{USERNAME_KEY} contains '|' which is not allowed in a bmad-studio username")
     return Credentials(username=username, password=password)
 
 
@@ -83,12 +83,12 @@ class CredentialStore:
 
     def current(self) -> Credentials:
         if self._path is None:
-            raise CredentialsUnavailable("ไม่ได้ตั้ง BMAD_STUDIO_CREDENTIALS_ENV_FILE")
+            raise CredentialsUnavailable("BMAD_STUDIO_CREDENTIALS_ENV_FILE is not set")
         try:
             stat = self._path.stat()
         except OSError:
             self._stamp, self._cached = None, None
-            raise CredentialsUnavailable("ไม่พบไฟล์ที่ BMAD_STUDIO_CREDENTIALS_ENV_FILE ชี้ไว้") from None
+            raise CredentialsUnavailable("File pointed to by BMAD_STUDIO_CREDENTIALS_ENV_FILE was not found") from None
         stamp = (stat.st_mtime_ns, stat.st_size)
         if self._cached is None or stamp != self._stamp:
             self._stamp, self._cached = None, None

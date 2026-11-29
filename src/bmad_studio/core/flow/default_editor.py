@@ -64,8 +64,8 @@ def baseline_default(paths: VedaPaths, catalog: Catalog | None) -> Flow:
 
 
 def _summary(name: str, issues: FlowIssues) -> str:
-    more = f" (และอีก {len(issues) - 1} ข้อ)" if len(issues) > 1 else ""
-    return f"โปรเจกต์ {name}: {issues[0]['error']}{more}"
+    more = f" (and {len(issues) - 1} more)" if len(issues) > 1 else ""
+    return f"Project {name}: {issues[0]['error']}{more}"
 
 
 def check_projects(paths: VedaPaths, new_default: Flow, catalog: Catalog | None,
@@ -78,7 +78,7 @@ def check_projects(paths: VedaPaths, new_default: Flow, catalog: Catalog | None,
         entries = read_registry(paths)  # ชื่อผ่าน valid_project_name แล้ว
     except StudioError as exc:
         # อ่านรายชื่อโปรเจกต์ไม่ได้ = ตรวจไม่ได้ = บล็อก (fail closed) แต่เป็นผลตรวจที่อ่านได้ ไม่ใช่ 503
-        return [issue("registry_unreadable", f"ตรวจ flow ของโปรเจกต์ไม่ได้: {exc.message_th}")], []
+        return [issue("registry_unreadable", f"Cannot validate project flows: {exc.message_th}")], []
     for entry in entries:
         name = str(entry["name"])
         rel = project_rel(name)
@@ -102,7 +102,7 @@ def check_projects(paths: VedaPaths, new_default: Flow, catalog: Catalog | None,
         if merge(baseline, overlay, catalog)[1]:
             warnings.append({**issue(ALREADY_BROKEN, _summary(name, new_issues)), **item})
         else:
-            errors.append({**issue(BROKEN, _summary(name, new_issues) + " — default ใหม่จะทำให้โปรเจกต์นี้ใช้ไม่ได้"), **item})
+            errors.append({**issue(BROKEN, _summary(name, new_issues) + " — new default would break this project"), **item})
     return errors, warnings
 
 
@@ -125,7 +125,7 @@ def validate_default_delete(paths: VedaPaths) -> FlowIssues:
     packaged = load_packaged_default()
     issues = validate_flow(packaged, catalog)
     if issues:
-        return [issue("default_invalid", "default ที่มากับแอปใช้กับ catalog นี้ไม่ได้ — ลบไฟล์ flow เริ่มต้นไม่ได้")] + issues
+        return [issue("default_invalid", "Packaged default flow is incompatible with this catalog — cannot remove default flow file")] + issues
     return check_projects(paths, packaged, catalog)[0]
 
 
@@ -162,7 +162,7 @@ def default_view(paths: VedaPaths) -> dict[str, Any]:
         overrides = count_overrides(to_overlay(flow, packaged))
     except FlowInvalid:
         overrides = 0
-    disk, editable, reason = disk_state(default_path(paths), raw, load_error, "flow เริ่มต้น")
+    disk, editable, reason = disk_state(default_path(paths), raw, load_error, "default flow")
     # โปรเจกต์ที่ใช้ไม่ได้กับ default ปัจจุบันอยู่แล้ว — บอกตั้งแต่เปิดหน้า ไม่ต้องรอแก้
     warnings: FlowIssues = []
     if not load_error and not issues:
@@ -278,7 +278,7 @@ def _fresh(data: Mapping[str, Any]) -> str:
     yaml.width = 4096
     yaml.indent(mapping=2, sequence=4, offset=2)
     doc = _commented(data)
-    doc.yaml_set_start_comment("flow เริ่มต้นของ Veda — แก้ผ่าน bmad-studio (/flow/default); ขั้นที่ล็อกถูกบังคับในโค้ด (AD-8)")
+    doc.yaml_set_start_comment("Veda default flow — edit via bmad-studio (/flow/default); locked stages are enforced in code (AD-8)")
     out = io.StringIO()
     yaml.dump(doc, out)
     return out.getvalue()
@@ -295,13 +295,13 @@ def render_default(flow: Flow, current: fs.TextDoc) -> tuple[str, FlowIssues]:
         if text is not None and _same_flow(text, flow):
             lost = lost_comments(current.text, text)
             if lost:
-                warnings.append(issue("comments_dropped", f"comment ในไฟล์เดิม {lost} บรรทัดจะหายไป — ตรวจใน diff ก่อนบันทึก"))
+                warnings.append(issue("comments_dropped", f"{lost} existing comment line(s) will be removed — review the diff before saving"))
             return text, warnings
     text = _fresh(data)
     if not _same_flow(text, flow):
-        raise StudioError("flow_render_failed", "สร้างไฟล์ flow เริ่มต้นไม่ได้ (ค่าบางค่าเขียนเป็น YAML ไม่ได้)", 422)
+        raise StudioError("flow_render_failed", "Failed to render default flow file (some values cannot be serialized to YAML)", 422)
     if current.exists:
-        warnings.append(issue("format_rewritten", "รักษารูปแบบไฟล์เดิมไม่ได้ — ไฟล์จะถูกเขียนใหม่ทั้งไฟล์และ comment เดิมจะหาย"))
+        warnings.append(issue("format_rewritten", "Could not preserve original formatting — file will be rewritten and existing comments removed"))
     return text, warnings
 
 
@@ -320,7 +320,7 @@ class FlowDefaultKind:
 
     def propose(self, target: GuardedPath, current: fs.TextDoc, payload: Mapping[str, Any]) -> Proposal:
         if target.rel != DEFAULT_REL:
-            raise StudioError("path_forbidden", "ไม่อนุญาตให้เขียนไฟล์นี้", 403, {"reason": "kind_rule"})
+            raise StudioError("path_forbidden", "Writing to this file is not allowed", 403, {"reason": "kind_rule"})
         from bmad_studio.core.flow.editor import ACK_CODES, MAX_ACKS
         from bmad_studio.core.flow.ux_guard import ack_errors, advisories, parse_acknowledged
 
@@ -328,23 +328,23 @@ class FlowDefaultKind:
         advise = advisories(self.paths)[FLOW_DEFAULT_RULE]
         data = payload.get("flow")
         if not isinstance(data, Mapping):
-            raise StudioError("invalid_request", "ต้องส่ง payload.flow เป็น flow เต็มที่แก้แล้ว", 422)
+            raise StudioError("invalid_request", "payload.flow must be the full edited flow", 422)
         catalog = Catalog.scan(self.paths)
         flow, issues = parse_flow(data)
         if flow is None:
-            raise StudioError("flow_invalid", "flow ที่แก้ผิด schema — ตรวจรายการปัญหา", 422, {"issues": issues})
+            raise StudioError("flow_invalid", "Edited flow failed schema validation — check reported issues", 422, {"issues": issues})
         errors = validate_flow(flow, catalog)
         packaged = load_packaged_default()
         try:
             same_as_packaged = to_overlay(flow, packaged) == {"extends": "default"}
         except FlowInvalid as exc:
-            raise StudioError("flow_invalid", "flow ที่แก้ไม่ตรงกับ track/ขั้นของ default ของแอป (ลบขั้นไม่ได้ — ปิดด้วย"
-                              " enabled: false; เพิ่ม track ใหม่ไม่ได้) — ดูรายการปัญหา", 422, {"issues": exc.issues}) from None
+            raise StudioError("flow_invalid", "Edited flow does not match packaged tracks/stages (cannot delete stages — disable with "
+                              "enabled: false; cannot add new tracks) — check reported issues", 422, {"issues": exc.issues}) from None
         broken, already = check_projects(self.paths, flow, catalog) if not errors else ([], [])
         errors.extend(broken)  # pipeline ตรวจซ้ำด้วย validator ตัวเดียวกันแล้วตัดรายการซ้ำ
         if same_as_packaged:
             if not current.exists:
-                errors.append(issue("no_change", "ใช้ default ที่มากับแอปอยู่แล้ว — ไม่มีอะไรต้องบันทึก"))
+                errors.append(issue("no_change", "Already using the packaged default — nothing to save"))
             # คำเตือน ux ต่อโปรเจกต์มาจาก advisory ของ pipeline (ตัวเดียวกับ revert/ลบ); ที่นี่ตัดสินว่าขาดการยืนยันไหม
             if not current.exists:
                 return Proposal(None, list(already), errors)

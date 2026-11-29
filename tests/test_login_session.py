@@ -68,7 +68,7 @@ def test_wrong_password_is_401_with_thai_message(settings: Settings) -> None:
     assert response.status_code == 401
     body = response.json()
     assert body["ok"] is False and body["code"] == "invalid_credentials"
-    assert body["error"] == "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
+    assert body["error"] == "Invalid username or password"
     assert "set-cookie" not in response.headers
 
 

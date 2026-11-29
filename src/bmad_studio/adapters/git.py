@@ -135,22 +135,22 @@ def parse_porcelain_v2_z(output: str) -> tuple[str | None, int | None, int | Non
 def repo_status(repo_dir: Path, *, timeout: float = DEFAULT_GIT_TIMEOUT) -> RepoStatus:
     """อ่านสถานะของ git repository หนึ่งตัว (อ่านอย่างเดียว)."""
     if not repo_dir.is_dir():
-        return RepoStatus(available=False, error="ไม่พบโฟลเดอร์ repository")
+        return RepoStatus(available=False, error="Repository directory not found")
     if not (repo_dir / ".git").exists():
-        return RepoStatus(available=False, error="โฟลเดอร์นี้ไม่ใช่ git repository แยก (ไม่พบ .git)")
+        return RepoStatus(available=False, error="Directory is not a separate git repository (.git not found)")
     try:
         proc = _run_git(repo_dir, ["status", "--porcelain=v2", "--branch", "-uall", "-z"], timeout=timeout)
     except FileNotFoundError:
-        return RepoStatus(available=False, error="ไม่พบคำสั่ง git ในระบบ")
+        return RepoStatus(available=False, error="git command not found on system")
     except subprocess.TimeoutExpired:
-        return RepoStatus(available=False, error="คำสั่ง git ใช้เวลานานเกินกำหนด")
+        return RepoStatus(available=False, error="git command timed out")
     except OSError:
-        return RepoStatus(available=False, error="เรียกคำสั่ง git ไม่ได้")
+        return RepoStatus(available=False, error="Failed to execute git command")
 
     if proc.returncode != 0:
-        return RepoStatus(available=False, error="โฟลเดอร์นี้ไม่ใช่ git repository หรืออ่านสถานะไม่ได้")
+        return RepoStatus(available=False, error="Directory is not a git repository or status could not be read")
     if len(proc.stdout.encode("utf-8", "replace")) > MAX_STATUS_BYTES:
-        return RepoStatus(available=False, error="ผลลัพธ์สถานะ git ใหญ่เกินกำหนด")
+        return RepoStatus(available=False, error="git status output exceeded size limit")
 
     branch, ahead, behind, entries = parse_porcelain_v2_z(proc.stdout)
     return RepoStatus(
@@ -180,7 +180,7 @@ def commit_selected(
         if untracked_paths:
             add_proc = _run_git(repo_dir, ["add", "-N", "--", *untracked_paths], timeout=timeout)
             if add_proc.returncode != 0:
-                return None, "เตรียมไฟล์ใหม่สำหรับ commit ไม่สำเร็จ"
+                return None, "Failed to stage new files for commit"
             added_intent = list(untracked_paths)
 
         commit_proc = _run_git(
@@ -194,20 +194,20 @@ def commit_selected(
                 _run_git(repo_dir, ["reset", "--", *added_intent], timeout=timeout)
             detail = (commit_proc.stderr or commit_proc.stdout or "").strip()
             if "nothing to commit" in detail.lower() or "no changes added" in detail.lower():
-                return None, "ไม่มีการเปลี่ยนแปลงในไฟล์ที่เลือกสำหรับ commit"
-            return None, "git commit ไม่สำเร็จ (ตรวจสอบการตั้งค่า user.name/user.email หรือ hook)"
+                return None, "No changes in selected files to commit"
+            return None, "git commit failed (check user.name/user.email configuration or hooks)"
 
         sha_proc = _run_git(repo_dir, ["rev-parse", "--short=7", "HEAD"], timeout=timeout)
         sha = sha_proc.stdout.strip() if sha_proc.returncode == 0 and sha_proc.stdout.strip() else None
         return sha, None
     except FileNotFoundError:
-        return None, "ไม่พบคำสั่ง git ในระบบ"
+        return None, "git command not found on system"
     except subprocess.TimeoutExpired:
         if added_intent:
             try:
                 _run_git(repo_dir, ["reset", "--", *added_intent], timeout=timeout)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-        return None, "คำสั่ง git commit ใช้เวลานานเกินกำหนด"
+        return None, "git commit command timed out"
     except OSError:
-        return None, "เรียกคำสั่ง git ไม่ได้"
+        return None, "Failed to execute git command"

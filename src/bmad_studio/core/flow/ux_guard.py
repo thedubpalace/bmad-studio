@@ -39,7 +39,7 @@ Advisory = Callable[[str, "bytes | None"], FlowIssues]
 
 
 def _tagged(project: str, issues: FlowIssues) -> FlowIssues:
-    return [{**i, "project": project, "error": f"โปรเจกต์ {project}: {i['error']}"} for i in issues]
+    return [{**i, "project": project, "error": f"Project {project}: {i['error']}"} for i in issues]
 
 
 def _effective(default: Flow, overlay_raw: bytes | None, catalog: Catalog | None) -> Flow | None:
@@ -130,7 +130,7 @@ def safe(advisory: Advisory) -> Advisory:
         try:
             return list(advisory(rel, proposed))
         except Exception:  # noqa: BLE001 — validator ของ rule รายงานความผิดของไฟล์แยกอยู่แล้ว
-            return [{"code": "ux_check_failed", "error": "ตรวจไม่ได้ว่าการแก้นี้ปิดขั้นออกแบบ UI ของโปรเจกต์ใดไหม — ตรวจ diff ให้ดี"}]
+            return [{"code": "ux_check_failed", "error": "Could not verify whether this change disables UI design for any project — review the diff carefully"}]
     return run
 
 
@@ -156,7 +156,7 @@ def ack_errors(warnings: FlowIssues, acknowledged: list[str]) -> FlowIssues:
     """kind ที่ผู้ใช้แก้เอง (flow / flow-default): คำเตือน ux ต้องยืนยันใน ``payload.acknowledged``."""
     if any(w["code"] == ACK_UX for w in warnings) and ACK_UX not in acknowledged:
         return [{"code": "ux_disable_unconfirmed", "track": "full",
-                 "error": "ปิดขั้นออกแบบ UI ของโปรเจกต์ที่มี frontend ต้องยืนยันแยกก่อน"}]
+                 "error": "Disabling UI design for a frontend project requires explicit confirmation"}]
     return []
 
 
@@ -164,7 +164,7 @@ def parse_acknowledged(payload: Any, allowed: frozenset[str], limit: int) -> lis
     value = payload.get("acknowledged")
     value = [] if value is None else value
     if not isinstance(value, list) or len(value) > limit or not all(isinstance(c, str) and c in allowed for c in value):
-        raise StudioError("invalid_request", "payload.acknowledged ต้องเป็นรายการ code ของคำเตือนที่รู้จัก", 422)
+        raise StudioError("invalid_request", "payload.acknowledged must be a list of recognized warning codes", 422)
     return value
 
 

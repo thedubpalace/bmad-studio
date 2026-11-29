@@ -149,7 +149,7 @@ describe("ChangeReview", () => {
     await render();
     const box = container.querySelector("#review-outside")!.closest("section")!;
     expect(box.textContent).toContain("workflow.extra");
-    const ack = Array.from(box.querySelectorAll("button")).find((b) => b.textContent?.includes("ยืนยัน key"))!;
+    const ack = Array.from(box.querySelectorAll("button")).find((b) => b.textContent?.includes("Confirm these keys"))!;
     await act(async () => ack.click());
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -167,10 +167,10 @@ describe("ChangeReview", () => {
     }));
     await render();
     const panel = container.querySelector(".effective-panel")!;
-    expect(panel.textContent).toContain("ค่าที่ใช้จริงเปลี่ยน 3 คีย์");
+    expect(panel.textContent).toContain("Effective values changed for 3 keys");
     expect(panel.textContent).toContain("Thai");
-    expect(panel.textContent).toContain("(ถูกลบ)");
-    expect(panel.textContent).toContain("และอีก 1 คีย์");
+    expect(panel.textContent).toContain("(removed)");
+    expect(panel.textContent).toContain("and 1 more keys");
     expect(panel.textContent).toContain("personal override");
     expect(Array.from(container.querySelectorAll(".issue-keys__key")).map((k) => k.textContent)).toEqual(["core.document_output_language"]);
   });
@@ -178,32 +178,32 @@ describe("ChangeReview", () => {
   it("effective panel says the before state is unknown instead of listing everything", async () => {
     pend(preview({ view: { changed: [], changedTotal: 0, beforeAvailable: false } }));
     await render();
-    expect(container.querySelector(".effective-panel")?.textContent).toContain("อ่านค่าที่ใช้อยู่ตอนนี้ไม่ได้");
+    expect(container.querySelector(".effective-panel")?.textContent).toContain("Current effective values unavailable");
   });
 
   it("shows the empty state without a pending change", async () => {
     await render();
-    expect(text()).toContain("ไม่มีการเปลี่ยนแปลงที่รอตรวจ");
+    expect(text()).toContain("No pending change to review");
   });
 
   it("review step shows path, stats, impact badge, gutter signs and word highlight", async () => {
     pend(preview());
     await render();
-    expect(text()).toContain("ตรวจการเปลี่ยนแปลงก่อนบันทึก");
+    expect(text()).toContain("Review changes before saving");
     expect(container.querySelector(".path")?.textContent).toBe(".claude/agents/developer.md");
-    expect(text()).toContain("+1 −1 บรรทัด");
-    expect(text()).toContain("ผลสูง: มีผลต่อการสั่งงาน agent");
-    expect(text()).toContain("… 146 บรรทัดที่ไม่เปลี่ยน");
+    expect(text()).toContain("+1 −1 lines");
+    expect(text()).toContain("High impact: affects agent instructions");
+    expect(text()).toContain("… 146 unchanged lines");
     expect(container.querySelectorAll("mark.diff__word--add")[0]?.textContent).toBe("edited");
-    expect(text()).toContain("เพิ่ม"); // ป้ายสำหรับโปรแกรมอ่านจอ ไม่ใช่สีอย่างเดียว
-    expect(document.activeElement?.textContent).toBe("ตรวจการเปลี่ยนแปลงก่อนบันทึก");
+    expect(text()).toContain("Added"); // ป้ายสำหรับโปรแกรมอ่านจอ ไม่ใช่สีอย่างเดียว
+    expect(document.activeElement?.textContent).toBe("Review changes before saving");
   });
 
   it("uses side-by-side on wide screens and unified only on narrow (360px) screens", async () => {
     pend(preview());
     await render();
     expect(container.querySelector(".diff--split")).toBeTruthy();
-    await click(button("รวม"));
+    await click(button("Unified"));
     expect(container.querySelector(".diff--unified")).toBeTruthy();
 
     act(() => root.unmount());
@@ -212,8 +212,8 @@ describe("ChangeReview", () => {
     pend(preview());
     await render();
     expect(container.querySelector(".diff--unified")).toBeTruthy();
-    expect(button("เทียบสองฝั่ง")?.getAttribute("aria-disabled")).toBe("true");
-    await click(button("เทียบสองฝั่ง"));
+    expect(button("Side-by-side")?.getAttribute("aria-disabled")).toBe("true");
+    await click(button("Side-by-side"));
     expect(container.querySelector(".diff--split")).toBeNull();
   });
 
@@ -228,43 +228,43 @@ describe("ChangeReview", () => {
   it("blocks the next step with a visible reason when there are errors", async () => {
     pend(preview({ errors: [{ code: "eol_only_change", error: "การแก้นี้เปลี่ยนแค่ line ending/BOM ของทั้งไฟล์" }] }));
     await render();
-    expect(text()).toContain("diff นี้เปลี่ยน line ending ทั้งไฟล์ — ไม่ใช่ที่ตั้งใจ");
-    const next = button("ถัดไป: ยืนยัน")!;
+    expect(text()).toContain("This diff only changes line endings across the entire file — not intended");
+    const next = button("Next: Confirm")!;
     expect(next.getAttribute("aria-disabled")).toBe("true");
     const reason = document.getElementById(next.getAttribute("aria-describedby")!);
-    expect(reason?.textContent).toContain("ต้องแก้ก่อนบันทึก");
+    expect(reason?.textContent).toContain("Must fix before saving");
     await click(next);
     expect(location).toBe("/changes/review?step=review");
     // แม้เปิด URL step=confirm ตรง ๆ ก็ยังอยู่ขั้นตรวจ
     act(() => root.unmount());
     root = createRoot(container);
     await render("/changes/review?step=confirm");
-    expect(text()).toContain("ตรวจการเปลี่ยนแปลงก่อนบันทึก");
+    expect(text()).toContain("Review changes before saving");
   });
 
   it("high impact: write is blocked until the phrase is typed, then commits once with the phrase", async () => {
     pend(preview());
     await render();
-    await click(button("ถัดไป: ยืนยัน"));
+    await click(button("Next: Confirm"));
     expect(location).toBe("/changes/review?step=confirm");
-    expect(text()).toContain("ยืนยันการเขียนไฟล์");
-    expect(document.activeElement?.textContent).toBe("ยืนยันการเขียนไฟล์");
-    expect(text()).toContain("จะสำรองไฟล์เดิมไว้ย้อนกลับได้");
-    expect(text()).toContain("หรือกดค้างที่ปุ่ม");
+    expect(text()).toContain("Confirm file write");
+    expect(document.activeElement?.textContent).toBe("Confirm file write");
+    expect(text()).toContain("Original file will be backed up for revert");
+    expect(text()).toContain("Or press and hold");
 
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     expect(fetchMock).not.toHaveBeenCalled();
 
     const input = container.querySelector<HTMLInputElement>(".confirm-field input")!;
     await type(input, "Developer");
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     expect(fetchMock).not.toHaveBeenCalled();
 
     let resolve!: (r: Response) => void;
     fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
     await type(input, "developer");
-    await click(button("เขียนไฟล์"));
-    await click(button("กำลังเขียนไฟล์"));
+    await click(button("Write file"));
+    await click(button("Writing file"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/changes/commit");
@@ -275,7 +275,7 @@ describe("ChangeReview", () => {
       resolve(json(200, { ok: true, data: { change_id: "d".repeat(32), path: ".claude/agents/developer.md", op: "modify", sha256: "e".repeat(64), backup: ".runtime/backups/ddd", at: "2026-11-24T12:00:00Z", replayed: false } }));
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(text()).toContain("บันทึกแล้ว · สำรองไว้ที่ .runtime/backups/ddd · ยังไม่ commit");
+    expect(text()).toContain("Saved · Backed up at .runtime/backups/ddd · Not committed");
     expect(container.querySelector('a[href="/changes"]')).toBeTruthy();
     expect(getPending()?.outcome.kind).toBe("done");
   });
@@ -284,17 +284,17 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null, path: "_bmad/custom/config.toml" }));
     await render("/changes/review?step=confirm");
     fetchMock.mockResolvedValue(json(200, { ok: true, data: { change_id: "d".repeat(32), path: "_bmad/custom/config.toml", op: "modify", sha256: "e".repeat(64), backup: ".runtime/backups/x", at: "t", replayed: false } }));
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
     root = createRoot(container);
     await render("/changes/review?step=review");
-    expect(text()).toContain("บันทึกแล้ว");
-    expect(button("ถัดไป: ยืนยัน")).toBeUndefined();
+    expect(text()).toContain("Saved");
+    expect(button("Next: Confirm")).toBeUndefined();
     act(() => root.unmount());
     root = createRoot(container);
     await render("/changes/review?step=confirm");
-    expect(button("เขียนไฟล์")).toBeUndefined();
+    expect(button("Write file")).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -303,7 +303,7 @@ describe("ChangeReview", () => {
     await render("/changes/review?step=confirm");
     expect(container.querySelector(".confirm-field")).toBeNull();
     fetchMock.mockResolvedValue(json(200, { ok: true, data: { change_id: "d".repeat(32), path: "p", op: "modify", sha256: "e".repeat(64), backup: "b", at: "t", replayed: false } }));
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).typed_confirmation).toBeNull();
   });
 
@@ -313,8 +313,8 @@ describe("ChangeReview", () => {
                  returnTo: "/agents/skill-scout", outcome: { kind: "idle" } });
     await render("/changes/review?step=confirm");
     const labels = Array.from(container.querySelectorAll("button")).map((b) => b.textContent ?? "");
-    expect(labels.some((t) => t.includes("ลบ agent (ย้ายไปสำรอง)"))).toBe(true);
-    expect(labels.some((t) => t.trim() === "เขียนไฟล์")).toBe(false);
+    expect(labels.some((t) => t.includes("Delete agent (move to backup)"))).toBe(true);
+    expect(labels.some((t) => t.trim() === "Write file")).toBe(false);
   });
 
   it("reduced motion: no hold ring, typed confirmation only", async () => {
@@ -322,8 +322,8 @@ describe("ChangeReview", () => {
     pend(preview());
     await render("/changes/review?step=confirm");
     expect(container.querySelector(".hold-button")).toBeNull();
-    expect(text()).not.toContain("หรือกดค้าง");
-    expect(text()).toContain("พิมพ์ข้อความยืนยันให้ตรงก่อน");
+    expect(text()).not.toContain("Or press and hold");
+    expect(text()).toContain("Type the confirmation phrase first");
   });
 
   it("hold for 800ms confirms without typing", async () => {
@@ -363,15 +363,15 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }), "my draft");
     await render("/changes/review?step=confirm");
     fetchMock.mockResolvedValue(json(409, { ok: false, code: "conflict", error: "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน" }));
-    await click(button("เขียนไฟล์"));
-    expect(text()).toContain("ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้");
-    expect(button("เขียนไฟล์")).toBeUndefined();
-    expect([...container.querySelectorAll("button")].some((b) => b.textContent?.includes("เขียนทับ"))).toBe(false);
+    await click(button("Write file"));
+    expect(text()).toContain("File was modified externally while you were editing");
+    expect(button("Write file")).toBeUndefined();
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent?.toLowerCase().includes("overwrite"))).toBe(false);
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    await click(button("คัดลอก draft"));
+    await click(button("Copy draft"));
     expect(writeText).toHaveBeenCalledWith("my draft");
-    await click(button("โหลดใหม่"));
+    await click(button("Reload"));
     expect(location).toBe("/agents/developer");
     expect(getPending()).toBeNull();
   });
@@ -380,10 +380,10 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
     fetchMock.mockResolvedValueOnce(json(503, { ok: false, code: "audit_unavailable", error: "ระบบบันทึกไม่ได้ ไม่มีการเปลี่ยนแปลง" }));
-    await click(button("เขียนไฟล์"));
-    expect(text()).toContain("เขียนไฟล์ไม่สำเร็จ");
-    expect(text()).toContain("ไม่มีอะไรถูกเปลี่ยน");
-    expect(button("เขียนไฟล์")).toBeTruthy();
+    await click(button("Write file"));
+    expect(text()).toContain("Failed to write file");
+    expect(text()).toContain("Nothing was changed");
+    expect(button("Write file")).toBeTruthy();
   });
 
   it("expired token offers a fresh preview from the same request", async () => {
@@ -392,9 +392,9 @@ describe("ChangeReview", () => {
     fetchMock
       .mockResolvedValueOnce(json(403, { ok: false, code: "confirm_expired", error: "หมดอายุ" }))
       .mockResolvedValueOnce(json(200, { ok: true, data: preview({ preview_id: "f".repeat(32), impact: "normal", confirm_phrase: null }) }));
-    await click(button("เขียนไฟล์"));
-    expect(text()).toContain("การยืนยันหมดอายุ");
-    await click(button("เปิดตัวอย่างใหม่"));
+    await click(button("Write file"));
+    expect(text()).toContain("Confirmation expired");
+    await click(button("Refresh preview"));
     expect(fetchMock.mock.calls[1][0]).toBe("/api/changes/preview");
     expect(getPending()?.preview.preview_id).toBe("f".repeat(32));
     expect(location).toBe("/changes/review?step=review");
@@ -407,13 +407,13 @@ describe("ChangeReview", () => {
       .mockResolvedValueOnce(json(409, { ok: false, code: "ux_ack_stale", error: "เปลี่ยน",
         details: { projects: ["late-ui", "<b>x</b>", "*unchecked*"] } }))
       .mockResolvedValueOnce(json(200, { ok: true, data: preview({ preview_id: "e".repeat(32), impact: "normal", confirm_phrase: null }) }));
-    await click(button("เขียนไฟล์"));
-    expect(text()).toContain("รายชื่อโปรเจกต์ที่จะถูกปิดขั้นออกแบบ UI เปลี่ยนไปหลังตัวอย่าง");
-    expect(text()).toContain("โปรเจกต์ที่เพิ่มมา: late-ui, <b>x</b>");
+    await click(button("Write file"));
+    expect(text()).toContain("Projects affected by disabling UI design changed after preview");
+    expect(text()).toContain("Added projects: late-ui, <b>x</b>");
     expect(text()).not.toContain("*unchecked*");
     expect(container.querySelector("b")).toBeNull();
-    expect(text()).not.toContain("ไฟล์ถูกแก้จากภายนอก");
-    await click(button("เปิดตัวอย่างใหม่"));
+    expect(text()).not.toContain("File was modified externally");
+    await click(button("Refresh preview"));
     expect(fetchMock.mock.calls[1][0]).toBe("/api/changes/preview");
     expect(getPending()?.preview.preview_id).toBe("e".repeat(32));
     expect(location).toBe("/changes/review?step=review");
@@ -426,7 +426,7 @@ describe("ChangeReview", () => {
     await render();
     expect(container.querySelectorAll(".diff__row").length).toBeLessThan(200);
     expect(container.querySelector<HTMLInputElement>(".check input")?.disabled).toBe(true);
-    expect(text()).toContain("ปิดตัดบรรทัดเมื่อ diff ยาวเกิน 2,000 บรรทัด");
+    expect(text()).toContain("Line wrap is disabled for diffs over 2,000 lines");
 
     act(() => root.unmount());
     root = createRoot(container);
@@ -442,10 +442,10 @@ describe("ChangeReview", () => {
       errors: [{ code: "diff_too_large", error: "การเปลี่ยนแปลงใหญ่เกินกว่าจะแสดงให้ตรวจได้ — แบ่งแก้เป็นส่วนเล็กลง" }],
     }));
     await render();
-    expect(text()).toContain("diff นี้ใหญ่เกินกว่าจะแสดงรายบรรทัด");
-    expect(text()).toContain("+1048566 −200 บรรทัด");
+    expect(text()).toContain("Diff is too large to display line by line");
+    expect(text()).toContain("+1048566 −200 lines");
     expect(container.querySelectorAll(".diff__row").length).toBe(0);
-    expect(button("ถัดไป: ยืนยัน")?.getAttribute("aria-disabled")).toBe("true");
+    expect(button("Next: Confirm")?.getAttribute("aria-disabled")).toBe("true");
   });
 
   it.each([
@@ -462,10 +462,10 @@ describe("ChangeReview", () => {
         ? json(503, { ok: false, ...body, error: "x" })
         : new Response("<html>503 Service Unavailable</html>", { status: 503, headers: { "Content-Type": "text/html" } }),
     );
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     expect(getPending()?.outcome.kind).toBe(kind);
-    if (kind === "unknown") expect(text()).not.toContain("ไม่มีอะไรถูกเปลี่ยน");
-    else expect(text()).toContain("ไม่มีอะไรถูกเปลี่ยน");
+    if (kind === "unknown") expect(text()).not.toContain("Nothing was changed");
+    else expect(text()).toContain("Nothing was changed");
   });
 
   it("hold does not start with a non-primary button and a lost pointer cancels it", async () => {
@@ -513,9 +513,9 @@ describe("ChangeReview", () => {
   it("high impact without a server phrase cannot be written", async () => {
     pend(preview({ confirm_phrase: null }));
     await render("/changes/review?step=confirm");
-    expect(text()).toContain("ไม่มีชื่อสำหรับยืนยัน");
+    expect(text()).toContain("missing a confirmation phrase");
     expect(container.querySelector(".confirm-field")).toBeNull();
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -525,10 +525,10 @@ describe("ChangeReview", () => {
     fetchMock
       .mockResolvedValueOnce(json(503, { ok: false, code: "write_failed", error: "เขียนไฟล์ไม่ได้ ไม่มีอะไรถูกเปลี่ยน" }))
       .mockResolvedValueOnce(json(200, { ok: true, data: { change_id: "d".repeat(32), path: "p", op: "modify", sha256: "e".repeat(64), backup: "bk", at: "t", replayed: false } }));
-    await click(button("เขียนไฟล์"));
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
+    await click(button("Write file"));
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(text()).toContain("สำรองไว้ที่ bk");
+    expect(text()).toContain("Backed up at bk");
   });
 
   it.each([
@@ -539,10 +539,10 @@ describe("ChangeReview", () => {
     await render("/changes/review?step=confirm");
     if (status === 0) fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     else fetchMock.mockResolvedValueOnce(json(status, { ok: false, code, error: "บันทึกประวัติไม่ได้และคืนไฟล์เดิมไม่สำเร็จ" }));
-    await click(button("เขียนไฟล์"));
-    expect(text()).toContain("ไม่แน่ใจว่าไฟล์ถูกเขียนแล้วหรือยัง");
-    expect(text()).not.toContain("ไม่มีอะไรถูกเปลี่ยน");
-    expect(button("เขียนไฟล์")).toBeUndefined();
+    await click(button("Write file"));
+    expect(text()).toContain("Uncertain whether the file was written");
+    expect(text()).not.toContain("Nothing was changed");
+    expect(button("Write file")).toBeUndefined();
   });
 
   it("confirm_invalid also offers a fresh preview; a failed refresh shows its error", async () => {
@@ -551,11 +551,11 @@ describe("ChangeReview", () => {
     fetchMock
       .mockResolvedValueOnce(json(403, { ok: false, code: "confirm_invalid", error: "ไม่ถูกต้อง" }))
       .mockResolvedValueOnce(json(409, { ok: false, code: "conflict", error: "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน" }));
-    await click(button("เขียนไฟล์"));
-    expect(text()).toContain("การยืนยันหมดอายุ");
-    await click(button("เปิดตัวอย่างใหม่"));
+    await click(button("Write file"));
+    expect(text()).toContain("Confirmation expired");
+    await click(button("Refresh preview"));
     expect(text()).toContain("โหลดใหม่ก่อน");
-    expect(button("เปิดตัวอย่างใหม่")).toBeTruthy();
+    expect(button("Refresh preview")).toBeTruthy();
   });
 
   it("a late commit result does not overwrite a newer pending change", async () => {
@@ -563,7 +563,7 @@ describe("ChangeReview", () => {
     await render("/changes/review?step=confirm");
     let resolve!: (r: Response) => void;
     fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
-    await click(button("เขียนไฟล์"));
+    await click(button("Write file"));
     act(() => pend(preview({ preview_id: "9".repeat(32), impact: "normal", confirm_phrase: null })));
     await act(async () => {
       resolve(json(200, { ok: true, data: { change_id: "d".repeat(32), path: "p", op: "modify", sha256: "e".repeat(64), backup: "b", at: "t", replayed: false } }));
@@ -576,15 +576,15 @@ describe("ChangeReview", () => {
   it("shows warnings without blocking, and end-of-file newline labels", async () => {
     pend(preview({ warnings: [{ code: "outside_surface", error: "key นี้ไม่อยู่ใน customize surface" }], diff: { ...smallDiff(), old_eof_newline: true, new_eof_newline: false } }));
     await render();
-    expect(text()).toContain("คำเตือน");
+    expect(text()).toContain("Warnings");
     expect(text()).toContain("key นี้ไม่อยู่ใน customize surface");
-    expect(button("ถัดไป: ยืนยัน")?.getAttribute("aria-disabled")).toBe("false");
-    expect(text()).toContain("ไม่มี newline ท้ายไฟล์");
+    expect(button("Next: Confirm")?.getAttribute("aria-disabled")).toBe("false");
+    expect(text()).toContain("Removed trailing newline");
     act(() => root.unmount());
     root = createRoot(container);
     pend(preview({ diff: { ...smallDiff(), old_eof_newline: false, new_eof_newline: true } }));
     await render();
-    expect(text()).toContain("เพิ่ม newline ท้ายไฟล์");
+    expect(text()).toContain("Added trailing newline");
   });
 
   it("virtualized diff renders later rows after scrolling", async () => {

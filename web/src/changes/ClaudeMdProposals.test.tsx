@@ -109,51 +109,51 @@ describe("ClaudeMdProposals (/changes)", () => {
 
   it("shows each block with its state and the untouched-text note", async () => {
     await render();
-    expect(text()).toContain("ข้อเสนอผูก flow กับ CLAUDE.md");
-    expect(text()).toContain("ข้อความนอก marker จะไม่ถูกแตะ");
-    expect(text()).toContain("กติกา resolver");
-    expect(text()).toContain("ยังไม่ใช้");
-    expect(text()).toContain("ใช้แล้ว");
-    expect(text()).toContain("ยังไม่มีการแก้ไข"); // ส่วนประวัติยังอยู่ (ว่าง)
+    expect(text()).toContain("CLAUDE.md Flow Binding Proposals");
+    expect(text()).toContain("Content outside markers");
+    expect(text()).toContain("Resolver rule");
+    expect(text()).toContain("Not applied");
+    expect(text()).toContain("Applied");
+    expect(text()).toContain("No changes yet"); // ส่วนประวัติยังอยู่ (ว่าง)
   });
 
   it("an applied block's button is disabled with a visible reason and makes no request", async () => {
     await render();
-    const applied = buttons("ดู diff")[1];
+    const applied = buttons("View diff")[1];
     expect(applied.getAttribute("aria-disabled")).toBe("true");
     const reason = document.getElementById(applied.getAttribute("aria-describedby") ?? "");
-    expect(reason?.textContent).toContain("ตรงกับที่แอปสร้างอยู่แล้ว");
+    expect(reason?.textContent).toContain("Block already matches what bmad-studio generates");
     await click(applied);
     expect(calls.some((c) => c.url === "/api/changes/preview")).toBe(false);
   });
 
-  it("ดู diff opens a claude-md preview (block only, no text) and the high-impact review", async () => {
+  it("View diff opens a claude-md preview (block only, no text) and the high-impact review", async () => {
     await render();
-    await click(buttons("ดู diff")[0]);
+    await click(buttons("View diff")[0]);
     const sent = calls.find((c) => c.url === "/api/changes/preview");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       kind: "claude-md", target: "CLAUDE.md", payload: { block: "flow-resolver-rule" }, base_sha256: "c".repeat(64),
     });
     expect(location).toBe("/changes/review?step=review");
     expect(getPending()?.preview.impact).toBe("high");
-    expect(text()).toContain("ข้อความนอก marker จะไม่ถูกแตะ");
-    expect(text()).toContain("ผลสูง");
+    expect(text()).toContain("Content outside markers");
+    expect(text()).toContain("High impact");
   });
 
   it("stale and invalid states", async () => {
     proposals = { ...data, issues: [{ code: "claude_md_marker_duplicate", error: "บรรทัด 3: block dispatch-table ซ้ำ" }],
       blocks: [{ block: "flow-resolver-rule", state: "invalid" }, { block: "dispatch-table", state: "invalid" }] };
     await render();
-    expect(text()).toContain("marker ผิดรูป");
+    expect(text()).toContain("Invalid markers");
     expect(text()).toContain("บรรทัด 3: block dispatch-table ซ้ำ");
-    expect(buttons("ดู diff").slice(0, 2).every((b) => b.getAttribute("aria-disabled") === "true")).toBe(true);
+    expect(buttons("View diff").slice(0, 2).every((b) => b.getAttribute("aria-disabled") === "true")).toBe(true);
     act(() => root.unmount());
     root = createRoot(container);
     proposals = { ...data, blocks: [{ block: "flow-resolver-rule", state: "stale" }, { block: "dispatch-table", state: "missing" }] };
     await render();
-    expect(text()).toContain("ล้าสมัย");
-    expect(text()).toContain("ทะเบียน agent เปลี่ยน");
-    expect(buttons("ดู diff")[0].getAttribute("aria-disabled")).toBe("false");
+    expect(text()).toContain("Out of date");
+    expect(text()).toContain("agent list changed");
+    expect(buttons("View diff")[0].getAttribute("aria-disabled")).toBe("false");
   });
 
   it("a guard mixed with another gate shows the manual-split state and no diff", async () => {
@@ -161,17 +161,17 @@ describe("ClaudeMdProposals (/changes)", () => {
       guards: [{ line: 4, flag: "designReady", stage: "ux-design", text: "- `planReady != true` และ designReady != true", applied: false,
         manual: true, otherGates: ["planReady"] }] }] };
     await render();
-    expect(text()).toContain("ต้องแยกเงื่อนไขเอง");
-    expect(text()).toContain("gate อื่นปนอยู่ (planReady)");
-    expect(buttons("ดู diff")).toHaveLength(2); // เฉพาะสอง block ของ CLAUDE.md
+    expect(text()).toContain("Manual split required");
+    expect(text()).toContain("guards other gates (planReady)");
+    expect(buttons("View diff")).toHaveLength(2); // เฉพาะสอง block ของ CLAUDE.md
   });
 
   it("agent guard suggestion opens an agent ChangeRequest (story 7-4) and only sends the sha it saw", async () => {
     await render();
-    expect(text()).toContain("ข้อเสนอแก้ guard ของ agent");
-    expect(text()).toContain("บรรทัด 22");
-    expect(text()).toContain("ผ่อนเฉพาะเงื่อนไข designReady");
-    await click(buttons("ดู diff")[2]);
+    expect(text()).toContain("Agent Guard Suggestions");
+    expect(text()).toContain("Line 22");
+    expect(text()).toContain("relaxes only designReady");
+    await click(buttons("View diff")[2]);
     const posted = calls.filter((c) => c.init?.method === "POST");
     expect(posted).toHaveLength(1);
     expect(JSON.parse(String(posted[0].init?.body))).toEqual({
@@ -187,17 +187,17 @@ describe("ClaudeMdProposals (/changes)", () => {
       otherGates: ["planReady"] }] }] };
     await render();
     expect(container.querySelector('a[href="/agents/mixed"]')).not.toBeNull();
-    expect(buttons("ดู diff")).toHaveLength(2);
+    expect(buttons("View diff")).toHaveLength(2);
   });
 
   it("a 409 marks the suggestion stale and offers a reload", async () => {
     previewStale = true;
     await render();
-    await click(buttons("ดู diff")[2]);
-    expect(text()).toContain("ล้าสมัย — ไฟล์ agent เปลี่ยนหลังสร้างข้อเสนอ");
-    expect(buttons("ดู diff")).toHaveLength(2);
+    await click(buttons("View diff")[2]);
+    expect(text()).toContain("Stale — agent file changed after this suggestion was generated");
+    expect(buttons("View diff")).toHaveLength(2);
     const before = calls.filter((c) => c.url === "/api/claude-md/proposals").length;
-    await click(buttons("โหลดข้อเสนอใหม่")[0]);
+    await click(buttons("Reload proposals")[0]);
     expect(calls.filter((c) => c.url === "/api/claude-md/proposals").length).toBe(before + 1);
     expect(location).toBe("/changes");
   });

@@ -62,32 +62,32 @@ def _sign_token(
 
 def _clean_message(message: object) -> str:
     if not isinstance(message, str):
-        raise StudioError("git_message_invalid", "ข้อความ commit ต้องเป็นข้อความ", 422)
+        raise StudioError("git_message_invalid", "Commit message must be a string", 422)
     if "\r" in message and "\r\n" not in message:
-        raise StudioError("git_message_invalid", "ข้อความ commit มี CR เดี่ยว", 422)
+        raise StudioError("git_message_invalid", "Commit message contains a lone CR character", 422)
     normalized = message.replace("\r\n", "\n")
     if "\r" in normalized or _CTRL_RE.search(normalized):
-        raise StudioError("git_message_invalid", "ข้อความ commit มีอักขระควบคุมที่ไม่อนุญาต", 422)
+        raise StudioError("git_message_invalid", "Commit message contains disallowed control characters", 422)
     trimmed = normalized.strip()
     if not trimmed:
-        raise StudioError("git_message_empty", "กรุณาระบุข้อความ commit", 422)
+        raise StudioError("git_message_empty", "Please enter a commit message", 422)
     if len(trimmed) > MAX_COMMIT_MESSAGE:
-        raise StudioError("git_message_too_long", f"ข้อความ commit ยาวเกิน {MAX_COMMIT_MESSAGE} ตัวอักษร", 422)
+        raise StudioError("git_message_too_long", f"Commit message exceeds {MAX_COMMIT_MESSAGE} characters", 422)
     return trimmed
 
 
 def _clean_files(files: object) -> list[str]:
     if not isinstance(files, list) or not files:
-        raise StudioError("git_files_empty", "กรุณาเลือกไฟล์อย่างน้อย 1 ไฟล์", 422)
+        raise StudioError("git_files_empty", "Please select at least 1 file", 422)
     if len(files) > MAX_COMMIT_FILES:
-        raise StudioError("git_files_too_many", f"เลือกได้ไม่เกิน {MAX_COMMIT_FILES} ไฟล์ต่อครั้ง", 422)
+        raise StudioError("git_files_too_many", f"Cannot select more than {MAX_COMMIT_FILES} files at once", 422)
     seen: set[str] = set()
     out: list[str] = []
     for item in files:
         if not isinstance(item, str) or not item or item.startswith("-") or "\\" in item or "\0" in item:
-            raise StudioError("git_file_invalid", "ชื่อไฟล์ที่เลือกไม่ถูกต้อง", 422)
+            raise StudioError("git_file_invalid", "Invalid file path selected", 422)
         if _CTRL_RE.search(item) or item.startswith("/") or ".." in item.split("/"):
-            raise StudioError("git_file_invalid", "ชื่อไฟล์ที่เลือกไม่ถูกต้อง", 422)
+            raise StudioError("git_file_invalid", "Invalid file path selected", 422)
         if item not in seen:
             seen.add(item)
             out.append(item)
@@ -132,7 +132,7 @@ class GitService:
             return self.paths.root
         if repo == "agents":
             return self.paths.agents_dir
-        raise StudioError("git_unknown_repo", "ไม่รู้จัก repository ที่ระบุ", 404)
+        raise StudioError("git_unknown_repo", "Unknown repository", 404)
 
     def _studio_managed_paths(self) -> tuple[set[str], set[str], bool]:
         """(ไฟล์ที่แอปเขียนใน veda, ไฟล์ที่แอปเขียนใน .claude/agents, แอปเคยเขียนใน .claude/agents ไหม)."""
@@ -206,12 +206,12 @@ class GitService:
 
         if not agents_raw.available:
             can_commit_veda = False
-            veda_blocked_reason: str | None = "อ่านสถานะ submodule .claude/agents ไม่ได้ — ป้องกันการ commit veda ก่อนตรวจสอบ"
+            veda_blocked_reason: str | None = "Cannot read .claude/agents submodule status — commit to veda is blocked until resolved"
         elif agents_studio:
             can_commit_veda = False
             veda_blocked_reason = (
-                f"submodule .claude/agents มีไฟล์ของแอปค้างอยู่ {len(agents_studio)} ไฟล์ — "
-                "ต้อง commit ใน .claude/agents ก่อน"
+                f"Submodule .claude/agents has {len(agents_studio)} uncommitted Studio file(s) — "
+                "commit .claude/agents first"
             )
         else:
             can_commit_veda = True
@@ -269,13 +269,13 @@ class GitService:
         snapshot = self.status()
         repo_info = next((r for r in snapshot["repos"] if r["id"] == repo), None)
         if repo_info is None:
-            raise StudioError("git_unknown_repo", "ไม่รู้จัก repository ที่ระบุ", 404)
+            raise StudioError("git_unknown_repo", "Unknown repository", 404)
         if not repo_info["available"]:
-            raise StudioError("git_unavailable", repo_info["error"] or "อ่านสถานะ git ไม่ได้", 503)
+            raise StudioError("git_unavailable", repo_info["error"] or "Cannot read git status", 503)
         if repo == "veda" and not repo_info["canCommit"]:
             raise StudioError(
                 "git_submodule_dirty",
-                repo_info["blockedReason"] or "submodule .claude/agents มีไฟล์ของแอปค้างอยู่ — ต้อง commit ก่อน",
+                repo_info["blockedReason"] or "Submodule .claude/agents has uncommitted Studio files — commit it first",
                 409,
             )
         allowed = {f["path"]: f for f in repo_info["studioFiles"]}
@@ -283,7 +283,7 @@ class GitService:
         if rejected:
             raise StudioError(
                 "git_file_not_allowed",
-                "มีไฟล์ที่ไม่ได้แก้ผ่านแอปนี้หรือไม่มีการเปลี่ยนแปลงค้างอยู่ — เลือก commit ได้เฉพาะไฟล์ของแอปที่ยัง dirty",
+                "Some selected files were not edited in Studio or have no pending changes — only dirty Studio files can be committed",
                 422,
                 {"files": rejected[:20]},
             )
@@ -307,7 +307,7 @@ class GitService:
         now = self.clock()
         self.state.sweep_previews(TOKEN_TTL_SECONDS, now)
         if self.state.count_previews() >= MAX_PREVIEWS:
-            raise StudioError("too_many_previews", "มีตัวอย่างที่รอยืนยันมากเกินไป — ลองใหม่อีกสักครู่", 429)
+            raise StudioError("too_many_previews", "Too many pending previews — try again shortly", 429)
 
         preview_id = uuid.uuid4().hex
         expires_at = int(now + TOKEN_TTL_SECONDS)
@@ -347,32 +347,32 @@ class GitService:
         """``POST /api/git/{repo}/commit`` — ยืนยันด้วย token แล้วรัน ``git commit --only -- <pathspec>`` (ไม่ push)."""
         repo_dir = self._repo_dir(repo)
         if not valid_id(preview_id):
-            raise StudioError("invalid_token", "โทเคนยืนยันไม่ถูกต้องหรือหมดอายุ", 403)
+            raise StudioError("invalid_token", "Confirmation token is invalid or expired", 403)
         loaded = self.state.load_preview(preview_id)
         if loaded is None:
-            raise StudioError("invalid_token", "โทเคนยืนยันไม่ถูกต้องหรือหมดอายุ", 403)
+            raise StudioError("invalid_token", "Confirmation token is invalid or expired", 403)
         meta, _proposed = loaded
         if meta.get("kind") != "git-commit" or meta.get("repo") != repo:
-            raise StudioError("invalid_token", "โทเคนยืนยันไม่ตรงกับคำขอ commit นี้", 403)
+            raise StudioError("invalid_token", "Confirmation token does not match this commit request", 403)
 
         files = meta.get("files")
         message = meta.get("message")
         expires_at = meta.get("expires_at")
         if not isinstance(files, list) or not isinstance(message, str) or not isinstance(expires_at, int):
-            raise StudioError("invalid_token", "ข้อมูล preview เสียหาย", 403)
+            raise StudioError("invalid_token", "Preview data is corrupted", 403)
         if meta.get("session_fp") != session_fp:
-            raise StudioError("invalid_token", "โทเคนยืนยันไม่ตรงกับเซสชันปัจจุบัน", 403)
+            raise StudioError("invalid_token", "Confirmation token does not match current session", 403)
 
         expected = _sign_token(self._secret, preview_id, repo, files, message, session_fp, expires_at)
         if not hmac.compare_digest(expected, confirm_token):
-            raise StudioError("invalid_token", "โทเคนยืนยันไม่ถูกต้อง", 403)
+            raise StudioError("invalid_token", "Invalid confirmation token", 403)
 
         existing = self.state.load_result(preview_id)
         if existing is not None:
             return existing
 
         if self.clock() > expires_at:
-            raise StudioError("token_expired", "โทเคนยืนยันหมดอายุแล้ว — สร้างตัวอย่าง commit ใหม่", 409)
+            raise StudioError("token_expired", "Confirmation token expired — create a new commit preview", 409)
 
         with self._lock:
             existing = self.state.load_result(preview_id)
@@ -385,7 +385,7 @@ class GitService:
                 if exc.code == "git_file_not_allowed":
                     raise StudioError(
                         "git_status_changed",
-                        "สถานะไฟล์เปลี่ยนไปหลังจากสร้างตัวอย่าง — โหลดสถานะใหม่แล้วลองอีกครั้ง",
+                        "File status changed after preview was created — refresh status and try again",
                         409,
                         exc.details,
                     ) from None

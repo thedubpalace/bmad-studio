@@ -77,10 +77,10 @@ describe("ChangesPage", () => {
   const button = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
 
   it("labels change types", () => {
-    expect(typeLabel({ kind: "text", op: "modify" })).toBe("แก้");
-    expect(typeLabel({ kind: "text", op: "create" })).toBe("สร้าง");
-    expect(typeLabel({ kind: "text", op: "delete" })).toBe("ลบ (ย้ายไปสำรอง)");
-    expect(typeLabel({ kind: "revert", op: "modify" })).toBe("คืนค่า");
+    expect(typeLabel({ kind: "text", op: "modify" })).toBe("Modify");
+    expect(typeLabel({ kind: "text", op: "create" })).toBe("Create");
+    expect(typeLabel({ kind: "text", op: "delete" })).toBe("Delete (archived)");
+    expect(typeLabel({ kind: "revert", op: "modify" })).toBe("Revert");
   });
 
   it("lists entries newest first with time, type, stats, diff link and revert", async () => {
@@ -88,18 +88,18 @@ describe("ChangesPage", () => {
     await render("/changes");
     const paths = [...container.querySelectorAll(".change-item__path")].map((p) => p.textContent);
     expect(paths).toEqual(["_bmad/custom/config.toml", ".claude/agents/developer.md"]);
-    expect(text()).toContain("คืนค่า");
-    expect(text()).toContain("สร้าง");
-    expect(text()).toContain("+3 −0 บรรทัด");
-    expect(text()).toContain("ไฟล์ถูกแก้ต่อหลังรายการนี้");
-    expect([...container.querySelectorAll(".change-item")][1].querySelector(`a[href="/changes/${"a".repeat(32)}"]`)?.textContent).toBe("ดู diff");
+    expect(text()).toContain("Revert");
+    expect(text()).toContain("Create");
+    expect(text()).toContain("+3 −0 lines");
+    expect(text()).toContain("File was modified again after this entry");
+    expect([...container.querySelectorAll(".change-item")][1].querySelector(`a[href="/changes/${"a".repeat(32)}"]`)?.textContent).toBe("View diff");
     expect(container.querySelectorAll("time")[0].getAttribute("dateTime")).toBe("2026-11-24T12:05:00Z");
   });
 
   it("shows the empty state when nothing was written", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: [] }));
     await render("/changes");
-    expect(text()).toContain("ยังไม่มีการแก้ไข");
+    expect(text()).toContain("No changes yet");
   });
 
   it("revert creates a revert ChangeRequest through the same review/confirm flow", async () => {
@@ -124,13 +124,13 @@ describe("ChangesPage", () => {
     });
     expect(location).toBe("/changes/review?step=review");
     expect(text()).toContain("ไฟล์ถูกแก้ต่อหลังรายการนี้ — การคืนค่าจะทับการแก้เหล่านั้นด้วย");
-    expect(text()).toContain("ย้ายไฟล์ไปสำรอง");
+    expect(text()).toContain("Move to backup");
     expect(getPending()?.returnTo).toBe("/changes");
     await act(async () => {
-      button("ถัดไป: ยืนยัน")!.click();
+      button("Next: Confirm")!.click();
     });
-    expect(button("คืนค่าไฟล์")).toBeTruthy();
-    expect(text()).toContain("ไฟล์นี้จะถูกย้ายไปที่สำรอง");
+    expect(button("Revert file")).toBeTruthy();
+    expect(text()).toContain("This file will be moved to backup");
     expect(text()).toContain("การคืนค่าจะทับการแก้เหล่านั้นด้วย");
   });
 
@@ -140,7 +140,7 @@ describe("ChangesPage", () => {
       .mockResolvedValueOnce(json(410, { ok: false, code: "backup_missing", error: "ไม่พบไฟล์สำรองของรายการนี้" }));
     await render("/changes");
     await act(async () => {
-      button("คืนค่าไฟล์นี้")!.click();
+      button("Revert this file")!.click();
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(text()).toContain("ไม่พบไฟล์สำรองของรายการนี้");
@@ -157,16 +157,16 @@ describe("ChangesPage", () => {
     } }));
     await render(`/changes/${"a".repeat(32)}`);
     expect(fetchMock.mock.calls[0][0]).toBe(`/api/changes/${"a".repeat(32)}`);
-    expect(text()).toContain("โหมดอ่านอย่างเดียว");
+    expect(text()).toContain("Read-only");
     expect(text()).toContain("x = 2");
-    expect(button("เขียนไฟล์")).toBeUndefined();
-    expect(button("คืนค่าไฟล์")).toBeUndefined();
+    expect(button("Write file")).toBeUndefined();
+    expect(button("Revert file")).toBeUndefined();
   });
 
   it("detail page handles an unknown id", async () => {
     fetchMock.mockResolvedValue(json(404, { ok: false, code: "change_not_found", error: "ไม่พบรายการนี้ในประวัติ" }));
     await render("/changes/zzz");
-    expect(text()).toContain("ไม่พบรายการนี้ในประวัติ");
+    expect(text()).toContain("Change entry not found");
   });
 
   it("detail page offers retry for non-404 errors and links a revert to the entry it undid", async () => {
@@ -174,9 +174,9 @@ describe("ChangesPage", () => {
       .mockResolvedValueOnce(json(410, { ok: false, code: "diff_unavailable", error: "ไม่มีข้อมูลพอสำหรับแสดง diff ของรายการนี้" }))
       .mockResolvedValueOnce(json(410, { ok: false, code: "diff_unavailable", error: "ยังไม่ได้" }));
     await render(`/changes/${"a".repeat(32)}`);
-    expect(text()).toContain("แสดง diff ของรายการนี้ไม่ได้");
+    expect(text()).toContain("Unable to load diff for this entry");
     await act(async () => {
-      button("ลองใหม่")!.click();
+      button("Retry")!.click();
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -187,6 +187,6 @@ describe("ChangesPage", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: entries }));
     await render("/changes");
     expect(container.querySelector(`a[href="/changes/${"a".repeat(32)}"]`)).toBeTruthy();
-    expect(text()).toContain("คืนค่าของรายการก่อนหน้า");
+    expect(text()).toContain("Reverts an earlier change");
   });
 });

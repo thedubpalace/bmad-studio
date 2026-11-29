@@ -47,8 +47,8 @@ from bmad_studio.core.settings import DEFAULT_HOST, Settings, check_host, check_
 EXIT_STARTUP = 2
 
 _HTTP_CODES = {
-    404: ("not_found", "ไม่พบสิ่งที่ร้องขอ"),
-    405: ("method_not_allowed", "ไม่รองรับ method นี้"),
+    404: ("not_found", "Requested resource not found"),
+    405: ("method_not_allowed", "Method not allowed"),
 }
 
 
@@ -59,17 +59,17 @@ def _install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        code, message = _HTTP_CODES.get(exc.status_code, ("http_error", "คำขอไม่สำเร็จ"))
+        code, message = _HTTP_CODES.get(exc.status_code, ("http_error", "Request failed"))
         return error_response(exc.status_code, code, message, headers=getattr(exc, "headers", None))
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
         fields = [".".join(str(part) for part in err.get("loc", ())) for err in exc.errors()]
-        return error_response(422, "invalid_request", "ข้อมูลที่ส่งมาไม่ถูกต้อง", {"fields": fields})
+        return error_response(422, "invalid_request", "Invalid request data", {"fields": fields})
 
     @app.exception_handler(Exception)
     async def _unexpected(_request: Request, _exc: Exception) -> JSONResponse:
-        return error_response(500, "internal_error", "เกิดข้อผิดพลาดภายในระบบ")
+        return error_response(500, "internal_error", "Internal server error")
 
 
 # body ของ /api ใหญ่สุด: ข้อความ 2 MiB เป็น JSON (escape ได้ ~6 เท่ากรณีแย่) + ส่วนอื่น
@@ -85,14 +85,14 @@ def _install_body_limit(app: FastAPI) -> None:
             length = request.headers.get("content-length")
             if length is None:
                 if request.headers.get("transfer-encoding"):
-                    return error_response(411, "length_required", "ต้องระบุขนาดของคำขอ")
+                    return error_response(411, "length_required", "Content-Length header is required")
             else:
                 try:
                     size = int(length)
                 except ValueError:
-                    return error_response(400, "invalid_request", "ข้อมูลที่ส่งมาไม่ถูกต้อง")
+                    return error_response(400, "invalid_request", "Invalid request data")
                 if size < 0 or size > MAX_API_BODY:
-                    return error_response(413, "request_too_large", "คำขอใหญ่เกินไป")
+                    return error_response(413, "request_too_large", "Request payload too large")
         return await call_next(request)
 
 
@@ -180,7 +180,7 @@ def build_checked_app() -> FastAPI:
         check_host(requested_host())
         return create_app()
     except StartupError as exc:
-        print("bmad-studio ไม่ start: การตั้งค่าไม่พร้อม", file=sys.stderr)
+        print("bmad-studio failed to start: invalid configuration", file=sys.stderr)
         for problem in exc.problems:
             print(f"  - {problem}", file=sys.stderr)
         raise SystemExit(EXIT_STARTUP) from None

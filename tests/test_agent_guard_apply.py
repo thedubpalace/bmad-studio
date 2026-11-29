@@ -55,7 +55,7 @@ def test_suggestion_becomes_an_agent_change_with_high_confirm_backup_and_revert(
     assert data["kind"] == "agent" and data["impact"] == "high" and data["confirm_phrase"] == "developer"
     assert data["errors"] == []
     relaxed = next(w for w in data["warnings"] if w["code"] == "agent_guard_relaxed")
-    assert relaxed["scope"] == "designReady" and "ยังมีผล" in relaxed["error"]
+    assert relaxed["scope"] == "designReady" and "remain enforced" in relaxed["error"]
     assert data["diff"]["added"] == 1 and data["diff"]["removed"] == 0
     assert data["diff"] == {**entry["diff"], **{k: data["diff"][k] for k in data["diff"] if k not in entry["diff"]}}
     assert studio.commit(data).status_code == 400

@@ -71,28 +71,28 @@ describe("SkillCatalog / SkillDetail", () => {
     fetchMock.mockImplementation((url: string) => Promise.resolve(json(url.includes("references") ? refs : skills)));
     await render("/bmad/skills");
     const titles = Array.from(container.querySelectorAll(".skill-group__title")).map((h) => h.textContent);
-    expect(titles).toEqual(["ถูกอ้างแต่ไม่พบ", "BMAD (2)", "skill อื่นของ Veda (1)"]);
+    expect(titles).toEqual(["Referenced but missing", "BMAD (2)", "Other Veda skills (1)"]);
     expect(container.querySelectorAll("ul.item-list > li")).toHaveLength(4);
     const build = Array.from(container.querySelectorAll(".skill-row")).find((r) => r.textContent?.includes("bmad-build"))!;
-    expect(build.textContent).toContain("มี override (team)");
-    expect(build.textContent).toContain("ถูกอ้างใน 2 flow");
-    expect(container.textContent).toContain("ไม่ถูกใช้ใน flow");
+    expect(build.textContent).toContain("Override (team)");
+    expect(build.textContent).toContain("Used in 2 flows");
+    expect(container.textContent).toContain("Not used in flow");
     const missing = container.querySelector(".skill-row--missing")!;
-    expect(missing.querySelector(".tag--danger")?.textContent).toContain("ไม่พบ");
+    expect(missing.querySelector(".tag--danger")?.textContent).toContain("Missing");
     expect(missing.querySelector("a")?.getAttribute("href")).toBe("/p/alpha/flow?track=full&stage=architecture");
   });
 
   it("search and filters narrow the list", async () => {
     fetchMock.mockImplementation((url: string) => Promise.resolve(json(url.includes("references") ? refs : skills)));
     await render("/bmad/skills");
-    act(() => button("ไม่ถูกใช้ใน flow").click());
+    act(() => button("Not used in flow").click());
     expect(Array.from(container.querySelectorAll(".skill-row .mono")).map((e) => e.textContent)).toEqual(["bmad-help", "veda"]);
-    act(() => button("มี override").click());
+    act(() => button("Has override").click());
     expect(Array.from(container.querySelectorAll(".skill-row .mono")).map((e) => e.textContent)).toEqual(["bmad-build", "veda"]);
-    act(() => button("ไม่พบ").click());
+    act(() => button("Missing").click());
     expect(container.querySelectorAll(".skill-row--missing")).toHaveLength(1);
     expect(container.querySelectorAll(".skill-row:not(.skill-row--missing)")).toHaveLength(0);
-    act(() => button("ทั้งหมด").click());
+    act(() => button("All").click());
     const input = container.querySelector<HTMLInputElement>("input[type=search]")!;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     act(() => {
@@ -108,13 +108,13 @@ describe("SkillCatalog / SkillDetail", () => {
     const links = Array.from(container.querySelectorAll(".skill-uses a")).map((a) => a.getAttribute("href"));
     // ชื่อโปรเจกต์ "default" ต้องไปที่ flow ของโปรเจกต์ ไม่ใช่ flow เริ่มต้น (review 6-2)
     expect(links).toEqual(["/flow/default?track=full&stage=develop", "/p/default/flow?track=full&stage=develop"]);
-    expect(container.querySelector(".skill-uses")?.textContent).toContain("ขั้นนี้ปิดอยู่");
+    expect(container.querySelector(".skill-uses")?.textContent).toContain("Stage disabled");
     expect(container.querySelector("pre")).toBeNull();
-    act(() => button("ดู SKILL.md").click());
+    act(() => button("View SKILL.md").click());
     expect(container.querySelector("pre")?.textContent).toContain("name: bmad-build");
     expect(container.querySelectorAll("textarea, input")).toHaveLength(0);
     const labels = Array.from(container.querySelectorAll("button")).map((b) => b.textContent ?? "");
-    expect(labels.some((l) => /แก้|ลบ|บันทึก/.test(l))).toBe(false);
+    expect(labels.some((l) => /edit|delete|save/i.test(l))).toBe(false);
   });
 
   it("unknown usage is never shown as unused, and unreadable flows are announced", async () => {
@@ -122,16 +122,16 @@ describe("SkillCatalog / SkillDetail", () => {
     const refs2 = { ...refs, known: false, unreadable: [{ flow: "default", kind: "default" as const }] };
     fetchMock.mockImplementation((url: string) => Promise.resolve(json(url.includes("references") ? refs2 : unknown)));
     await render("/bmad/skills");
-    expect(container.textContent).toContain("อ่าน flow เริ่มต้นไม่ได้");
-    expect(container.textContent).not.toContain("ถูกอ้างใน");
-    act(() => button("ไม่ถูกใช้ใน flow").click());
+    expect(container.textContent).toContain("Unable to read default flow");
+    expect(container.textContent).not.toContain("Used in");
+    act(() => button("Not used in flow").click());
     expect(container.querySelectorAll(".skill-row:not(.skill-row--missing)")).toHaveLength(0);
   });
 
   it("a SKILL.md that is a link is not shown", async () => {
     fetchMock.mockResolvedValueOnce(json({ ...detail, skillMd: "", skillMdError: "not_contained" }));
     await render("/bmad/skills/bmad-build");
-    act(() => button("ดู SKILL.md").click());
+    act(() => button("View SKILL.md").click());
     expect(container.querySelector("pre")).toBeNull();
     expect(container.textContent).toContain("junction");
   });
@@ -139,7 +139,7 @@ describe("SkillCatalog / SkillDetail", () => {
   it("unknown skill shows not found", async () => {
     fetchMock.mockResolvedValueOnce(json({ ok: false, code: "skill_not_found", error: "ไม่พบ skill นี้ใน .claude/skills" }, 404));
     await render("/bmad/skills/nope");
-    expect(container.textContent).toContain("ไม่พบ skill นี้");
+    expect(container.textContent).toContain("Skill not found");
   });
 
   it("stage links encode names", () => {

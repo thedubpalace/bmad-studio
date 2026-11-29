@@ -81,12 +81,12 @@ def check_startup(settings: Settings) -> None:
     """ตรวจว่าพร้อม start; raise :class:`StartupError` พร้อมรายการสิ่งที่ขาด (ไม่มีค่า secret)."""
     problems: list[str] = []
     if len(settings.session_secret_value()) < 32:
-        problems.append("BMAD_STUDIO_SESSION_SECRET ไม่ได้ตั้งหรือสั้นกว่า 32 ตัวอักษร (สุ่มค่าใหม่ใน .env)")
+        problems.append("BMAD_STUDIO_SESSION_SECRET is missing or shorter than 32 characters (set a new random value in .env)")
     root = settings.veda_root
     if root is None:
-        problems.append("VEDA_ROOT ไม่ได้ตั้งใน .env")
+        problems.append("VEDA_ROOT is not set in .env")
     elif not (Path(root) / "_bmad").is_dir():
-        problems.append("VEDA_ROOT ไม่ได้ชี้ไปโฟลเดอร์ที่มี _bmad/")
+        problems.append("VEDA_ROOT does not point to a directory containing _bmad/")
     try:
         read_credentials(settings.credentials_env_file)
     except CredentialsUnavailable as exc:
@@ -97,7 +97,7 @@ def check_startup(settings: Settings) -> None:
 
 def check_host(host: str) -> None:
     if not is_loopback(host):
-        raise StartupError([f"host ต้องเป็น loopback (127.0.0.1) เท่านั้น ได้รับ {host!r}"])
+        raise StartupError([f"host must be loopback (127.0.0.1) only, got {host!r}"])
 
 
 @lru_cache(maxsize=1)

@@ -101,22 +101,22 @@ describe("DefaultFlowEditorPage (story 4-3)", () => {
 
   it("warns about the impact and explains the packaged default when there is no file", async () => {
     await render();
-    expect(container.textContent).toContain("กระทบทุกโปรเจกต์ที่ไม่ override");
-    expect(container.textContent).toContain("ยังไม่มี .veda/flow.default.yaml");
-    expect(container.textContent).toContain("default ที่มากับแอป · เท่ากับ default ของแอป");
+    expect(container.textContent).toContain("Affects every project without an override");
+    expect(container.textContent).toContain("No .veda/flow.default.yaml yet");
+    expect(container.textContent).toContain("Packaged default · Matches packaged default");
     expect(container.querySelector('[data-stage="requirements-review"]')?.className).toContain("flow-row--locked");
   });
 
   it("shows projects that would break by name and blocks review", async () => {
     view = makeView(true);
     await render();
-    expect(container.textContent).not.toContain("ยังไม่มี .veda/flow.default.yaml");
+    expect(container.textContent).not.toContain("No .veda/flow.default.yaml yet");
     await act(async () => (container.querySelector('[data-stage="develop"] input[type=checkbox]') as HTMLElement).click());
     await settle();
     const panel = container.querySelector(".validation-panel") as HTMLElement;
     expect(panel.textContent).toContain("โปรเจกต์ uses-qa");
-    expect(Array.from(panel.querySelectorAll("button")).some((b) => b.textContent === "ไปที่ขั้น")).toBe(false);
-    const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("ตรวจสอบและดูการเปลี่ยนแปลง")) as HTMLElement;
+    expect(Array.from(panel.querySelectorAll("button")).some((b) => b.textContent === "Go to stage")).toBe(false);
+    const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Validate & review changes")) as HTMLElement;
     expect(primary.getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -125,7 +125,7 @@ describe("DefaultFlowEditorPage (story 4-3)", () => {
     await render();
     await act(async () => (container.querySelector('[data-stage="requirements"] input[type=checkbox]') as HTMLElement).click());
     await settle();
-    const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("ตรวจสอบและดูการเปลี่ยนแปลง")) as HTMLElement;
+    const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Validate & review changes")) as HTMLElement;
     await act(async () => primary.click());
     await settle(50);
     expect(previews.at(-1)).toMatchObject({ kind: "flow-default", target: ".veda/flow.default.yaml", base_sha256: "d".repeat(64) });

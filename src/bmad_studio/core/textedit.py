@@ -24,21 +24,21 @@ _LF = chr(10)
 
 
 def _invalid(kind: str) -> StudioError:
-    return StudioError(f"invalid_{kind}", f"ไฟล์ {kind.upper()} ไม่ถูกต้อง", 422)
+    return StudioError(f"invalid_{kind}", f"Invalid {kind.upper()} file", 422)
 
 
 def _missing_key() -> StudioError:
-    return StudioError("key_not_found", "ไม่พบ key ที่ต้องการแก้", 422)
+    return StudioError("key_not_found", "Key to edit was not found", 422)
 
 
 def _invalid_value() -> StudioError:
-    return StudioError("invalid_value", "ค่าที่ส่งมาบันทึกลงไฟล์ชนิดนี้ไม่ได้", 422)
+    return StudioError("invalid_value", "Value cannot be serialized to this file format", 422)
 
 
 def _not_preservable() -> StudioError:
     return StudioError(
         "format_not_preservable",
-        "แก้ไฟล์นี้โดยรักษารูปแบบเดิมไม่ได้ (เช่น หลายเอกสาร, anchor หรือ comment ตำแหน่งพิเศษ) — แก้ด้วยมือแทน",
+        "Cannot edit this file while preserving formatting (e.g. multiple documents, anchors, or special comments) — edit manually instead",
         422,
     )
 

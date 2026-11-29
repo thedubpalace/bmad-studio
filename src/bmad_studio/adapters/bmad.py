@@ -150,9 +150,9 @@ class BmadScripts:
     def run_json(self, script: Path, *args: str) -> object:
         uv = self.uv()
         if not uv:
-            raise BmadUnavailable("uv_missing", "ไม่พบ uv — ติดตั้ง uv แล้วกด ลองใหม่")
+            raise BmadUnavailable("uv_missing", "uv not found — install uv and retry")
         if not script.is_file():
-            raise BmadUnavailable("script_missing", f"ไม่พบสคริปต์ {script.name} ของ BMAD ใน _bmad/scripts")
+            raise BmadUnavailable("script_missing", f"BMAD script {script.name} not found in _bmad/scripts")
         command = [uv, "run", "--no-project", "--quiet", str(script), *args]
         try:
             proc = subprocess.Popen(
@@ -164,7 +164,7 @@ class BmadScripts:
                 stdin=subprocess.DEVNULL,
             )
         except OSError:
-            raise BmadUnavailable("uv_missing", "เรียก uv ไม่ได้ — ตรวจการติดตั้ง uv แล้วกด ลองใหม่") from None
+            raise BmadUnavailable("uv_missing", "Failed to run uv — check your uv installation and retry") from None
         try:
             stdout, _stderr = proc.communicate(timeout=self.timeout)
         except subprocess.TimeoutExpired:
@@ -187,14 +187,14 @@ class BmadScripts:
                 proc.communicate(timeout=5)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-            raise BmadUnavailable("timeout", f"สคริปต์ {script.name} ทำงานเกิน {self.timeout:g} วินาที") from None
+            raise BmadUnavailable("timeout", f"Script {script.name} timed out after {self.timeout:g}s") from None
         if proc.returncode != 0:
             raise BmadUnavailable("script_failed",
-                                  f"สคริปต์ {script.name} ทำงานไม่สำเร็จ (exit {proc.returncode}) — ตรวจไฟล์ config ของ BMAD")
+                                  f"Script {script.name} failed (exit {proc.returncode}) — check BMAD config files")
         try:
             return json.loads(stdout.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise BmadUnavailable("bad_output", f"อ่านผลลัพธ์ของ {script.name} ไม่ได้") from None
+            raise BmadUnavailable("bad_output", f"Failed to parse output from {script.name}") from None
 
     # -- temp mirror (AD-10: preview รัน script กับไฟล์ proposed ผ่าน --project-root) ----------------
     @contextmanager
@@ -207,14 +207,14 @@ class BmadScripts:
                 root = stack.enter_context(bmad_mirror(self.paths, files, installer_only=installer_only))
             except (OSError, RuntimeError, MirrorIncomplete):
                 raise BmadUnavailable("mirror_failed",
-                                      "จำลองไฟล์ config ของ BMAD เพื่อตรวจไม่ครบ (ไฟล์ใหญ่เกิน/อ่านไม่ได้/temp เต็ม)") from None
+                                      "Failed to mirror BMAD config files for validation (file too large, unreadable, or temp full)") from None
             yield root
 
     def resolve_config_at(self, root: Path) -> dict:
         """``resolve_config.py --project-root <root>`` (ไม่ cache) — root = mirror ชั่วคราว."""
         data = self.run_json(self.resolve_config_script, "--project-root", str(root))
         if not isinstance(data, dict):
-            raise BmadUnavailable("bad_output", "ผลลัพธ์ของ resolve_config.py ไม่ใช่ object")
+            raise BmadUnavailable("bad_output", "resolve_config.py output is not a JSON object")
         return data
 
     def _mirror_stamp(self) -> tuple:
@@ -265,7 +265,7 @@ class BmadScripts:
         data = self.run_json(self.resolve_customization_script, "--skill", str(self.paths.skills_dir / skill),
                              "--project-root", str(root))
         if not isinstance(data, dict):
-            raise BmadUnavailable("bad_output", "ผลลัพธ์ของ resolve_customization.py ไม่ใช่ object")
+            raise BmadUnavailable("bad_output", "resolve_customization.py output is not a JSON object")
         return data
 
     def resolve_customization(self, skill: str) -> dict:
@@ -315,7 +315,7 @@ class BmadScripts:
                 return self._config_cache[1]
         data = self.run_json(self.resolve_config_script, "--project-root", str(self.paths.root))
         if not isinstance(data, dict):
-            raise BmadUnavailable("bad_output", "ผลลัพธ์ของ resolve_config.py ไม่ใช่ object")
+            raise BmadUnavailable("bad_output", "resolve_config.py output is not a JSON object")
         with self._lock:
             self._config_cache = (stamp, data)
         return data

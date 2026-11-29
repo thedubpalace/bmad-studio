@@ -159,13 +159,13 @@ describe("FlowEditor (story 4-2)", () => {
     await render();
     expect(byText("full")).toBeTruthy();
     expect(byText("quick")).toBeTruthy();
-    expect(container.textContent).toContain("สืบทอดจาก default · ปรับเอง");
+    expect(container.textContent).toContain("Inherited from default · ");
     const gate = row("requirements-review");
     expect(gate.className).toContain("flow-row--locked");
     expect(gate.querySelector("input[type=checkbox]")).toBeNull(); // ไม่มีสวิตช์
     expect(gate.querySelector(".flow-row__handle")).toBeNull(); // ไม่มีที่จับ
     expect(gate.querySelectorAll("svg").length).toBeGreaterThan(0);
-    expect(gate.textContent).toContain("ล็อก");
+    expect(gate.textContent).toContain("Locked");
     expect(gate.textContent).toContain(GATE_REASON);
     // คอนโทรลที่ถูกตัดแทนด้วยกุญแจ: aria-disabled + aria-describedby ชี้เหตุผล (ยัง focus ได้)
     const control = gate.querySelector("[role=switch]") as HTMLElement;
@@ -202,8 +202,8 @@ describe("FlowEditor (story 4-2)", () => {
     view.tracks.full.stages = view.tracks.full.stages.map((s) => (s.id === "develop" ? { ...s, skill: "bmad-ghost" } : s));
     await render("/p/demo/flow?track=full&stage=develop");
     const inspector = container.querySelector(".inspector")!;
-    expect(inspector.textContent).toContain("ไม่พบ skill นี้ใน .claude/skills");
-    expect(Array.from(inspector.querySelectorAll("option")).map((o) => o.textContent)).toContain("bmad-ghost (ไม่พบ)");
+    expect(inspector.textContent).toContain("Skill not found in .claude/skills");
+    expect(Array.from(inspector.querySelectorAll("option")).map((o) => o.textContent)).toContain("bmad-ghost (not found)");
   });
 
   it("a crafted ?track= (prototype name) falls back instead of crashing", async () => {
@@ -233,10 +233,10 @@ describe("FlowEditor (story 4-2)", () => {
   it("stage right after the locked gate cannot move up, with a visible reason", async () => {
     await render();
     await click(row("ux-design").querySelector(".flow-row__body") as Element);
-    const up = byText("ย้ายขึ้น");
+    const up = byText("Move up");
     expect(up.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(String(up.getAttribute("aria-describedby")))?.textContent).toContain("ต้องอยู่หลังขั้นที่ล็อก");
-    expect(container.textContent).toContain("ต้องตามหลังขั้นที่ล็อก: requirements-review");
+    expect(document.getElementById(String(up.getAttribute("aria-describedby")))?.textContent).toContain("must stay after the locked gate");
+    expect(container.textContent).toContain("Must follow locked gate: requirements-review");
     await click(up);
     expect(Array.from(container.querySelectorAll(".flow-steps > li")).map((li) => li.getAttribute("data-stage"))[3]).toBe("ux-design");
   });
@@ -252,10 +252,10 @@ describe("FlowEditor (story 4-2)", () => {
       });
     };
     await key(handle, " ");
-    expect(container.querySelector("[role=status][aria-live=assertive]")?.textContent).toContain("หยิบขั้น develop");
+    expect(container.querySelector("[role=status][aria-live=assertive]")?.textContent).toContain("Picked up stage develop");
     await key(row("develop").querySelector(".flow-row__handle") as HTMLElement, "ArrowUp");
     expect(order().indexOf("develop")).toBe(before.indexOf("develop") - 1);
-    expect(container.querySelector("[role=status][aria-live=assertive]")?.textContent).toBe("ย้ายไปลำดับที่ 5 จาก 7");
+    expect(container.querySelector("[role=status][aria-live=assertive]")?.textContent).toBe("Moved to position 5 of 7");
     await key(row("develop").querySelector(".flow-row__handle") as HTMLElement, "Escape");
     expect(order()).toEqual(before);
   });
@@ -267,7 +267,7 @@ describe("FlowEditor (story 4-2)", () => {
     expect(validateBodies.length).toBe(calls); // ยังไม่ถึง 200ms
     await settle();
     expect(validateBodies.length).toBe(calls + 1);
-    expect(container.querySelector(".validation-panel")?.textContent).toContain("ตรวจแล้ว ไม่พบปัญหา");
+    expect(container.querySelector(".validation-panel")?.textContent).toContain("Validated — no issues found");
     expect(container.querySelector(".validation")?.getAttribute("aria-live")).toBe("polite");
   });
 
@@ -277,16 +277,16 @@ describe("FlowEditor (story 4-2)", () => {
     await settle();
     const dialog = document.querySelector("[role=alertdialog]") as HTMLElement;
     expect(dialog).toBeTruthy();
-    expect(document.activeElement?.textContent).toBe("ยกเลิก");
-    await click(byTextIn(dialog, "ยกเลิก"));
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    await click(byTextIn(dialog, "Cancel"));
     expect((row("ux-design").querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(true);
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
 
     await click(row("ux-design").querySelector("input[type=checkbox]") as Element);
     await settle();
-    await click(byTextIn(document.querySelector("[role=alertdialog]") as HTMLElement, "ปิดขั้นนี้"));
+    await click(byTextIn(document.querySelector("[role=alertdialog]") as HTMLElement, "Disable stage"));
     await settle();
-    await click(byText("ตรวจสอบและดูการเปลี่ยนแปลง"));
+    await click(byText("Validate & review changes"));
     await settle(50);
     expect(previewBodies.at(-1)?.payload.acknowledged).toEqual(["ux_disabled_frontend"]);
     // สัญญากับ write pipeline: kind/target จาก API/base_sha256 ของไฟล์ที่โหลด
@@ -315,9 +315,9 @@ describe("FlowEditor (story 4-2)", () => {
     await settle();
     const dialog0 = document.querySelector("[role=alertdialog]") as HTMLElement;
     expect(dialog0).toBeTruthy();
-    expect(document.activeElement?.textContent).toBe("ยกเลิก");
+    expect(document.activeElement?.textContent).toBe("Cancel");
     // focus ถูกย้ายไปนอก dialog (เช่น event ของเมาส์จริงที่มาทีหลัง) → ถูกดึงกลับ
-    const outside = byText("รีเซ็ตเป็น default");
+    const outside = byText("Reset to default");
     await act(async () => {
       outside.focus();
     });
@@ -336,7 +336,7 @@ describe("FlowEditor (story 4-2)", () => {
     });
     expect(document.activeElement).toBe(document.body);
     await settle(150);
-    expect(document.activeElement?.textContent).toBe("ยกเลิก");
+    expect(document.activeElement?.textContent).toBe("Cancel");
   });
 
   it("cancel on the review-button prompt keeps the draft as it is", async () => {
@@ -345,9 +345,9 @@ describe("FlowEditor (story 4-2)", () => {
     await render();
     await click(row("devops").querySelector("input[type=checkbox]") as Element);
     await settle();
-    await click(byText("ตรวจสอบและดูการเปลี่ยนแปลง"));
+    await click(byText("Validate & review changes"));
     await settle(50);
-    await click(byTextIn(document.querySelector("[role=alertdialog]") as HTMLElement, "ยกเลิก"));
+    await click(byTextIn(document.querySelector("[role=alertdialog]") as HTMLElement, "Cancel"));
     expect((row("devops").querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(true); // การแก้ยังอยู่
     expect(previewBodies.length).toBe(0);
   });
@@ -356,11 +356,11 @@ describe("FlowEditor (story 4-2)", () => {
     view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "โปรเจกต์ demo: ปิด ux อยู่แล้ว", track: "full" }] });
     view.tracks.full.stages = view.tracks.full.stages.map((s) => (s.id === "ux-design" ? { ...s, enabled: false } : s));
     await render();
-    expect(container.textContent).toContain("สถานะปัจจุบันมีคำเตือน"); // ไม่ยืนยันแทน — แสดงเป็นแบนเนอร์
+    expect(container.textContent).toContain("Current state has warnings"); // ไม่ยืนยันแทน — แสดงเป็นแบนเนอร์
     await click(row("devops").querySelector("input[type=checkbox]") as Element);
     await settle();
     expect(document.querySelector("[role=alertdialog]")).toBeNull(); // แก้ขั้นอื่นไม่ถาม
-    const primary = byText("ตรวจสอบและดูการเปลี่ยนแปลง");
+    const primary = byText("Validate & review changes");
     await act(async () => {
       primary.focus();
       primary.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -369,8 +369,8 @@ describe("FlowEditor (story 4-2)", () => {
     await settle(50);
     const dialog = document.querySelector("[role=alertdialog]") as HTMLElement;
     expect(dialog).toBeTruthy();
-    expect(document.activeElement?.textContent).toBe("ยกเลิก");
-    await click(byTextIn(dialog, "ปิดขั้นนี้"));
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    await click(byTextIn(dialog, "Disable stage"));
     await settle(80);
     expect(previewBodies.at(-1)?.payload.acknowledged).toEqual(["ux_disabled_frontend"]);
     expect(container.querySelector("[data-testid=where]")?.textContent).toBe("/changes/review?step=review");
@@ -382,7 +382,7 @@ describe("FlowEditor (story 4-2)", () => {
     await click(row("ux-design").querySelector("input[type=checkbox]") as Element);
     await settle();
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
-    expect(row("ux-design").textContent).toContain("เหมาะสม: โปรเจกต์ไม่มี frontend");
+    expect(row("ux-design").textContent).toContain("Fits: project has no frontend");
   });
 
   it("hand-edited flow that skips the lock: red banner, blocked review, fix to policy", async () => {
@@ -391,21 +391,21 @@ describe("FlowEditor (story 4-2)", () => {
     view = { ...broken, issues: [{ code: "locked_gate_violation", error: "ข้าม gate", stage: "requirements-review", track: "full" }],
              policyFix: makeView().defaultFlow };
     await render();
-    expect(container.textContent).toContain("flow นี้ข้ามขั้นที่ล็อก — ใช้งานไม่ได้");
-    const primary = byText("ตรวจสอบและดูการเปลี่ยนแปลง");
+    expect(container.textContent).toContain("This flow bypasses a locked gate — unusable");
+    const primary = byText("Validate & review changes");
     expect(primary.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(String(primary.getAttribute("aria-describedby")))?.textContent).toContain("แก้ให้ตรงนโยบาย");
+    expect(document.getElementById(String(primary.getAttribute("aria-describedby")))?.textContent).toContain("Fix to policy");
     expect(row("requirements-review").querySelector(".flow-row__errors")?.textContent).toContain("ข้าม gate");
-    await click(byText("แก้ให้ตรงนโยบาย"));
+    await click(byText("Fix to policy"));
     await settle();
-    expect(byText("ตรวจสอบและดูการเปลี่ยนแปลง").getAttribute("aria-disabled")).toBe("false");
+    expect(byText("Validate & review changes").getAttribute("aria-disabled")).toBe("false");
   });
 
   it("reset to default sends the default flow; going back keeps the draft in memory", async () => {
     await render();
-    await click(byText("รีเซ็ตเป็น default"));
+    await click(byText("Reset to default"));
     await settle();
-    await click(byText("ตรวจสอบและดูการเปลี่ยนแปลง"));
+    await click(byText("Validate & review changes"));
     await settle(50);
     const sent = previewBodies.at(-1)?.payload.flow as Draft;
     expect(sent.tracks.full.stages.find((s) => s.id === "devops")?.enabled).toBe(true);
@@ -500,8 +500,8 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
     await render();
     await select("devops");
     const inspector = container.querySelector(".inspector") as HTMLElement;
-    expect(inspector.textContent).toContain("ค่า default: เปิด");
-    const restore = Array.from(inspector.querySelectorAll("button")).find((b) => b.textContent?.includes("คืนค่า default")) as HTMLElement;
+    expect(inspector.textContent).toContain("Default: On");
+    const restore = Array.from(inspector.querySelectorAll("button")).find((b) => b.textContent?.includes("Restore default")) as HTMLElement;
     await act(async () => restore.click());
     await settle();
     expect(lastStage("devops")?.enabled).toBe(true);
@@ -510,7 +510,7 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
   it("gate segment edits the draft that is validated", async () => {
     await render();
     await select("develop");
-    const btn = Array.from(container.querySelectorAll(".inspector .segmented__item")).find((b) => b.textContent === "agent ยืนยัน") as HTMLElement;
+    const btn = Array.from(container.querySelectorAll(".inspector .segmented__item")).find((b) => b.textContent === "Agent confirm") as HTMLElement;
     await act(async () => btn.click());
     await settle();
     expect(lastStage("develop")?.gate).toBe("agent-confirm");
@@ -519,13 +519,13 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
   it("unknown agent shows 'not found'; reserved agents from the API do not", async () => {
     await render();
     await select("develop"); // agent developer ไม่อยู่ในรายชื่อ mock
-    expect(container.querySelector(".inspector")?.textContent).toContain("developer (ไม่พบ)");
+    expect(container.querySelector(".inspector")?.textContent).toContain("developer (not found)");
     view = makeView({}, "bootstrap"); // gate ไม่ล็อก → inspector แก้ได้ แต่ human เป็น agent สงวน
     act(() => root.unmount());
     root = createRoot(container);
     await render();
     await select("requirements-review");
-    expect(container.querySelector(".inspector")?.textContent).not.toContain("ไม่พบ");
+    expect(container.querySelector(".inspector")?.textContent).not.toContain("(not found)");
   });
 
   it("a stored draft is dropped when the file changed on disk", async () => {
@@ -545,7 +545,7 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
     await act(async () => (row("devops").querySelector("input[type=checkbox]") as HTMLElement).click());
     await settle();
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
-    const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("ตรวจสอบและดูการเปลี่ยนแปลง")) as HTMLElement;
+    const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Validate & review changes")) as HTMLElement;
     await act(async () => primary.click());
     await settle(50);
     expect(document.querySelector("[role=alertdialog]")).toBeTruthy(); // ไม่ยืนยันแทนผู้ใช้
@@ -554,12 +554,12 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
   it("failed validation offers a retry and says why review is blocked", async () => {
     failValidate = true;
     await render();
-    expect(container.textContent).toContain("ตรวจ flow ไม่ได้");
+    expect(container.textContent).toContain("Validation failed");
     failValidate = false;
-    const retry = Array.from(container.querySelectorAll(".validation button")).find((b) => b.textContent === "ลองใหม่") as HTMLElement;
+    const retry = Array.from(container.querySelectorAll(".validation button")).find((b) => b.textContent === "Retry") as HTMLElement;
     await act(async () => retry.click());
     await settle();
-    expect(container.querySelector(".validation-panel")?.textContent).toContain("ตรวจแล้ว ไม่พบปัญหา");
+    expect(container.querySelector(".validation-panel")?.textContent).toContain("Validated — no issues found");
   });
 
   it("Esc after a keyboard move keeps other edits made while picked", async () => {
@@ -592,7 +592,7 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
     expect(order().slice(3, 6)).toEqual(["develop", "ux-design", "architecture"]);
     await drop("bootstrap", "develop"); // ข้าม gate ไม่ได้ — หยุดใต้ขั้นที่ล็อก
     expect(order().indexOf("develop")).toBe(order().indexOf("requirements-review") + 1);
-    expect(container.querySelector("[aria-live=assertive]")?.textContent).toContain("ต้องอยู่หลังขั้นที่ล็อก");
+    expect(container.querySelector("[aria-live=assertive]")?.textContent).toContain("must stay after the locked gate");
     await drop("architecture", "not-a-stage");
     expect(order().indexOf("develop")).toBe(3);
   });

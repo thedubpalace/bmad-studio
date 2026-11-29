@@ -69,11 +69,11 @@ def _read(path: Path, rel: str) -> bytes | None:
         return fs.read_bytes(path, MAX_FLOW_BYTES)
     except StudioError as exc:
         if exc.code == "file_too_large":
-            raise FlowInvalid(rel, [issue("yaml_invalid", "ไฟล์ flow ใหญ่เกินกำหนด") | {"reason": "yaml_too_large"}]) from None
-        raise FlowInvalid(rel, [issue("flow_unreadable", "อ่านไฟล์ flow ไม่ได้ (ไม่ใช่ไฟล์หรือไม่มีสิทธิ์)")
+            raise FlowInvalid(rel, [issue("yaml_invalid", "Flow file exceeds size limit") | {"reason": "yaml_too_large"}]) from None
+        raise FlowInvalid(rel, [issue("flow_unreadable", "Cannot read flow file (not a file or permission denied)")
                                 | {"reason": exc.code}]) from None
     except OSError:
-        raise FlowInvalid(rel, [issue("flow_unreadable", "อ่านไฟล์ flow ไม่ได้")]) from None
+        raise FlowInvalid(rel, [issue("flow_unreadable", "Cannot read flow file")]) from None
 
 
 def load_default(paths: VedaPaths, catalog: Catalog | None) -> tuple[Flow, str]:
@@ -121,7 +121,7 @@ def _parse_overlay(raw: bytes | str) -> tuple[Overlay | None, FlowIssues]:
     except FlowYamlError as exc:
         return None, [yaml_issue(exc)]
     if not isinstance(data, dict):
-        return None, [issue("schema_invalid", "flow ต่อโปรเจกต์ต้องเป็น mapping ที่มี extends: default")]
+        return None, [issue("schema_invalid", "Project flow overlay must be a mapping with extends: default")]
     try:
         return Overlay.model_validate(data), []
     except ValidationError as exc:
@@ -136,7 +136,7 @@ def apply_overlay(default: Flow, overlay: Overlay) -> tuple[dict[str, Any] | Non
     for track_name, patch in overlay.tracks.items():
         track = data["tracks"].get(track_name)
         if track is None:
-            issues.append(issue("unknown_track", f"overlay อ้าง track {track_name} ที่ไม่มีใน default", track=track_name))
+            issues.append(issue("unknown_track", f"Overlay references track {track_name} which does not exist in default", track=track_name))
             continue
         marks = touched.setdefault(track_name, set())
         if "entry_condition" in patch.model_fields_set:
@@ -146,13 +146,13 @@ def apply_overlay(default: Flow, overlay: Overlay) -> tuple[dict[str, Any] | Non
         for stage_id, stage_patch in patch.stages.items():
             target = by_id.get(stage_id)
             if target is None:
-                issues.append(issue("unknown_stage", f"overlay แก้ขั้น {stage_id} ที่ไม่มีใน default (ใช้ add สำหรับขั้นใหม่)",
+                issues.append(issue("unknown_stage", f"Overlay patches stage {stage_id} which does not exist in default (use add for new stages)",
                                     track=track_name, stage=stage_id))
                 continue
             for name in stage_patch.model_fields_set:
                 value = getattr(stage_patch, name)
                 if value is None and name not in _NULLABLE:
-                    issues.append(issue("schema_invalid", f"ขั้น {stage_id}: {name} เป็น null ไม่ได้",
+                    issues.append(issue("schema_invalid", f"Stage {stage_id}: {name} cannot be null",
                                         track=track_name, stage=stage_id, field=name))
                     continue
                 target[name] = list(value) if isinstance(value, list) else value
@@ -181,12 +181,12 @@ def to_overlay(effective: Flow, default: Flow) -> dict[str, Any]:
     tracks: dict[str, Any] = {}
     gone = [name for name in default.tracks if name not in effective.tracks]
     if gone:
-        raise FlowInvalid("overlay", [issue("cannot_remove_track", f"ลบ track {name} ของ default ไม่ได้", track=name)
+        raise FlowInvalid("overlay", [issue("cannot_remove_track", f"Cannot remove default track {name}", track=name)
                                       for name in gone])
     for name, track in effective.tracks.items():
         base = default.tracks.get(name)
         if base is None:
-            raise FlowInvalid("overlay", [issue("unknown_track", f"track {name} ไม่มีใน default", track=name)])
+            raise FlowInvalid("overlay", [issue("unknown_track", f"Track {name} does not exist in default", track=name)])
         out: dict[str, Any] = {}
         if track.entry_condition != base.entry_condition:
             out["entry_condition"] = None if track.entry_condition is None else track.entry_condition.model_dump()
@@ -194,7 +194,7 @@ def to_overlay(effective: Flow, default: Flow) -> dict[str, Any]:
         eff_ids = {s.id for s in track.stages}
         missing = [s for s in base_by_id if s not in eff_ids]
         if missing:
-            raise FlowInvalid("overlay", [issue("cannot_remove_stage", f"ลบขั้น {sid} ของ default ไม่ได้ — ปิดด้วย enabled: false",
+            raise FlowInvalid("overlay", [issue("cannot_remove_stage", f"Cannot remove default stage {sid} — disable with enabled: false",
                                                 track=name, stage=sid) for sid in missing])
         patches: dict[str, Any] = {}
         added: list[dict[str, Any]] = []
@@ -256,7 +256,7 @@ def validate_overlay_bytes(raw: bytes, paths: VedaPaths, catalog: Catalog | None
     try:
         default, _source = load_default(paths, catalog)
     except FlowInvalid as exc:
-        return [issue("default_invalid", "flow เริ่มต้นผิดกฎ จึงตรวจ flow ต่อโปรเจกต์ไม่ได้")] + exc.issues
+        return [issue("default_invalid", "Default flow is invalid — cannot validate project overlay")] + exc.issues
     return merge(default, overlay, catalog)[1]
 
 

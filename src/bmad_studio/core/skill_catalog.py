@@ -179,7 +179,7 @@ def skill_detail(paths: VedaPaths, skill: str) -> dict[str, Any]:
     """``GET /api/skills/<id>`` — ใช้ใน + ``SKILL.md`` แบบอ่านอย่างเดียว (ตัดที่ :data:`MAX_SKILL_MD`)."""
     catalog = Catalog.scan(paths)
     if not _ok(skill) or skill not in catalog.skills:
-        raise StudioError("skill_not_found", "ไม่พบ skill นี้ใน .claude/skills", 404)
+        raise StudioError("skill_not_found", "Skill not found in .claude/skills", 404)
     used = usage(paths)
     entry = _entry(paths, skill, used)
     text, truncated, error = "", False, None

@@ -37,6 +37,6 @@ async def flow_status(request: Request, name: str,
     try:
         result = await run_in_threadpool(resolve_project, _paths(request), name, track)
     except FlowInvalid as exc:
-        return error_response(422, "flow_invalid", "flow ของโปรเจกต์นี้ผิดกฎ — แก้ไฟล์ flow ก่อน",
+        return error_response(422, "flow_invalid", "Project flow is invalid — fix the flow file first",
                               {"source": exc.source, "issues": exc.issues})
     return ok({**result, "reviewUrl": request.app.state.settings.review_url or None})

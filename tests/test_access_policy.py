@@ -126,7 +126,7 @@ def test_no_session_is_401(app: FastAPI, settings: Settings) -> None:
     for method, path in (("GET", READ_PATH), ("POST", WRITE_PATH), ("POST", "/api/logout")):
         response = client.request(method, path)
         assert response.status_code == 401, path
-        assert response.json() == {"ok": False, "code": "unauthenticated", "error": "กรุณาเข้าสู่ระบบก่อน"}
+        assert response.json() == {"ok": False, "code": "unauthenticated", "error": "Please sign in first"}
     assert app.state.test_calls == []
     assert {line["status"] for line in _security(settings)} == {401}
 
@@ -224,7 +224,7 @@ def test_audit_unwritable_blocks_mutation_with_503(app: FastAPI, target: Path, s
     audit_path.mkdir()  # now appending to it fails
     response = client.post(WRITE_PATH, headers={"X-CSRF-Token": csrf})
     assert response.status_code == 503
-    assert response.json() == {"ok": False, "code": "audit_unavailable", "error": "ระบบบันทึกไม่ได้ ไม่มีการเปลี่ยนแปลง"}
+    assert response.json() == {"ok": False, "code": "audit_unavailable", "error": "Audit log unavailable — no changes were made"}
     assert app.state.test_calls == []
     assert target.read_text(encoding="utf-8") == "original"
 

@@ -31,23 +31,23 @@ def _openapi() -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bmad-studio")
     sub = parser.add_subparsers(dest="command", required=True)
-    serve = sub.add_parser("serve", help="รัน web server (bind 127.0.0.1 เท่านั้น)")
+    serve = sub.add_parser("serve", help="Run web server (binds 127.0.0.1 only)")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
-    export = sub.add_parser("openapi", help="export OpenAPI / TypeScript types")
-    export.add_argument("--json", type=Path, help="เขียน OpenAPI JSON ไปที่ path นี้")
-    export.add_argument("--ts", type=Path, help="เขียน TypeScript types ไปที่ path นี้")
-    flow = sub.add_parser("flow", help="flow ต่อโปรเจกต์ (อ่านอย่างเดียว)")
+    export = sub.add_parser("openapi", help="Export OpenAPI / TypeScript types")
+    export.add_argument("--json", type=Path, help="Write OpenAPI JSON to this path")
+    export.add_argument("--ts", type=Path, help="Write TypeScript types to this path")
+    flow = sub.add_parser("flow", help="Per-project flow commands (read-only)")
     flow_sub = flow.add_subparsers(dest="flow_command", required=True)
-    schema = flow_sub.add_parser("schema", help="export JSON Schema ของ flow.yaml")
-    schema.add_argument("--out", type=Path, help="เขียน JSON Schema ไปที่ path นี้ (ไม่ระบุ = stdout)")
-    resolve = flow_sub.add_parser("resolve", help="ขั้นถัดไปของโปรเจกต์ (อ่านอย่างเดียว)")
+    schema = flow_sub.add_parser("schema", help="Export JSON Schema for flow.yaml")
+    schema.add_argument("--out", type=Path, help="Write JSON Schema to this path (default: stdout)")
+    resolve = flow_sub.add_parser("resolve", help="Resolve next stage for a project (read-only)")
     resolve.add_argument("project")
     resolve.add_argument("--track", choices=["full", "quick"], default="full")
-    resolve.add_argument("--json", action="store_true", help="ผลเป็น JSON")
-    resolve.add_argument("--veda-root", type=Path, help="แทนค่า VEDA_ROOT ใน .env")
-    validate = flow_sub.add_parser("validate", help="ตรวจ flow ตามกฎ (default หรือของโปรเจกต์)")
+    resolve.add_argument("--json", action="store_true", help="Output as JSON")
+    resolve.add_argument("--veda-root", type=Path, help="Override VEDA_ROOT from .env")
+    validate = flow_sub.add_parser("validate", help="Validate flow against policy (default or project)")
     validate.add_argument("project", nargs="?")
-    validate.add_argument("--file", type=Path, help="ตรวจไฟล์นี้แทน (flow เต็ม หรือ overlay ที่มี extends)")
+    validate.add_argument("--file", type=Path, help="Validate this file instead (full flow or overlay with extends)")
     validate.add_argument("--json", action="store_true")
     validate.add_argument("--veda-root", type=Path)
     args = parser.parse_args(argv)
@@ -123,7 +123,7 @@ def _fail(as_json: bool, code: str, message: str, issues: list | None = None, so
             payload["issues"] = issues
         _stdout_utf8(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     else:
-        lines = [f"ผิดพลาด ({code}): {message}" + (f" [{source}]" if source else "")]
+        lines = [f"Error ({code}): {message}" + (f" [{source}]" if source else "")]
         for item in issues or []:
             where = "/".join(str(item[k]) for k in ("track", "stage") if item.get(k))
             lines.append(f"  - {item['code']}" + (f" {where}" if where else "") + f": {item['error']}")
@@ -146,9 +146,9 @@ def _flow_read(args: argparse.Namespace) -> int:
 
     paths = _veda_paths(args.veda_root)
     if paths is None:
-        return _fail(args.json, "veda_root_missing", "ไม่พบ VEDA_ROOT ที่มีโฟลเดอร์ .veda (ตั้งใน .env หรือส่ง --veda-root)")
+        return _fail(args.json, "veda_root_missing", "VEDA_ROOT with .veda directory not found (set in .env or pass --veda-root)")
     if args.flow_command == "validate" and args.file is not None and args.project is not None:
-        return _fail(args.json, "invalid_arguments", "ระบุได้อย่างใดอย่างหนึ่ง: <project> หรือ --file")
+        return _fail(args.json, "invalid_arguments", "Specify either <project> or --file, not both")
     try:
         if args.flow_command == "resolve":
             result = resolve_project(paths, args.project, args.track)
@@ -166,7 +166,7 @@ def _flow_read(args: argparse.Namespace) -> int:
 
             raw = fs.read_bytes(args.file, MAX_FLOW_BYTES)
             if raw is None:
-                return _fail(args.json, "read_failed", "ไม่พบไฟล์ที่ระบุ")
+                return _fail(args.json, "read_failed", "Specified file not found")
             try:
                 data = load_yaml(raw)
             except FlowYamlError as exc:
@@ -178,22 +178,22 @@ def _flow_read(args: argparse.Namespace) -> int:
                 else:
                     issues = validate_flow_bytes(raw, catalog)[1]
             if issues:
-                return _fail(args.json, "flow_invalid", "flow ผิดกฎ", issues, str(args.file))
+                return _fail(args.json, "flow_invalid", "Flow validation failed", issues, str(args.file))
         else:
             if args.project is not None:
                 from bmad_studio.core.flow.status import find_project
 
                 find_project(paths, args.project)
             effective_for(paths, args.project, catalog)
-        message = "flow ผ่านการตรวจ"
+        message = "Flow is valid"
         _stdout_utf8(json.dumps({"ok": True, "message": message}, ensure_ascii=False) + "\n" if args.json else message + "\n")
         return 0
     except FlowInvalid as exc:
-        return _fail(args.json, "flow_invalid", "flow ผิดกฎ — resolver ไม่เดาผล", exc.issues, exc.source)
+        return _fail(args.json, "flow_invalid", "Flow is invalid — resolver will not guess", exc.issues, exc.source)
     except StudioError as exc:
         return _fail(args.json, exc.code, exc.message_th)
     except OSError:
-        return _fail(args.json, "read_failed", "อ่านไฟล์ไม่ได้")
+        return _fail(args.json, "read_failed", "Cannot read file")
 
 
 if __name__ == "__main__":

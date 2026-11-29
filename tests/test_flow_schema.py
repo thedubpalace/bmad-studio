@@ -133,7 +133,7 @@ def test_schema_issues_report_how_many_were_omitted() -> None:
     data = {"version": 1, "tracks": {"full": {"stages": [{"id": f"s{i}", "agent": "X", "bogus": 1}
                                                          for i in range(40)]}}}
     _flow, issues = validate_data(data)
-    assert len(issues) == 51 and "อีก" in issues[-1]["error"]
+    assert len(issues) == 51 and "more" in issues[-1]["error"]
 
 
 def test_cli_schema_stdout_is_utf8_even_on_cp1252_console() -> None:

@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 from bmad_studio.core.errors import StudioError
 
 FORBIDDEN = "path_forbidden"
-_MESSAGE_TH = "ไม่อนุญาตให้เขียนไฟล์นี้"
+_MESSAGE_TH = "Writing to this file is not allowed"
 
 # deny ถาวร (ชนะ allowlist) — เทียบกับ path สัมพัทธ์ตัวพิมพ์เล็กแบบ posix
 #: ``_bmad/config.user.toml`` ก็ installer-managed (ค่าตอบของผู้ใช้ตอนติดตั้ง) — ไม่อยู่ใน allowlist อยู่แล้ว แต่ deny ชัด ๆ
@@ -83,7 +83,7 @@ class PathGuard:
     def __init__(self, root: Path | str) -> None:
         real = os.path.realpath(os.fspath(root))
         if not os.path.isdir(real):
-            raise ValueError("VEDA_ROOT ต้องเป็นโฟลเดอร์ที่มีอยู่")
+            raise ValueError("VEDA_ROOT must be an existing directory")
         self.root = Path(real)
 
     # -- ขั้นที่ 1–2: lexical -------------------------------------------------

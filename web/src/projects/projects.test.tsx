@@ -88,11 +88,11 @@ describe("projects views", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: projects }));
     await render("/");
     const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent ?? "");
-    expect(headings).toEqual(["รอคนอนุมัติ (1)", "กำลังดำเนินการ (1)", "flow ผิดกฎ (1)", "เสร็จแล้ว (1)"]);
+    expect(headings).toEqual(["Waiting for human approval (1)", "In progress (1)", "Invalid flow (1)", "Completed (1)"]);
     expect(text()).toContain(".veda/projects/broken/flow.yaml");
-    expect(text()).toContain("review · reviewer (gate: agent ยืนยัน)");
-    expect(text()).toContain("ปรับเอง");
-    expect(text()).toContain("flow ผิดกฎ — resolver ไม่เดาขั้นถัดไป");
+    expect(text()).toContain("review · reviewer (gate: Agent confirm)");
+    expect(text()).toContain("Custom");
+    expect(text()).toContain("Invalid flow — resolver will not guess next stage");
     const chip = container.querySelector(".stage-chip--skipped");
     expect(chip?.textContent).toContain("hasFrontend");
     expect(container.querySelectorAll(".stage-chip").length).toBe(9);
@@ -108,7 +108,7 @@ describe("projects views", () => {
       container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
     });
     expect(text()).toContain("stuck");
-    expect(text()).toContain("ยังไม่มีขั้นถัดไปที่ทำได้");
+    expect(text()).toContain("No runnable next stage");
   });
 
   it("filters by search and hides done projects", async () => {
@@ -121,7 +121,7 @@ describe("projects views", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(container.querySelectorAll(".project-row").length).toBe(1);
-    expect(text()).toContain("แสดง 1 จาก 4 โปรเจกต์");
+    expect(text()).toContain("Showing 1 of 4 projects");
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
       setter.call(input, "");
@@ -138,8 +138,8 @@ describe("projects views", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: status }));
     await render("/p/gatey");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=full");
-    expect(container.querySelector(".callout")?.textContent).toContain("ขั้นถัดไป:");
-    expect(container.querySelector(".callout")?.textContent).toContain("requirements-review · คนอนุมัติ (gate: คนอนุมัติ)");
+    expect(container.querySelector(".callout")?.textContent).toContain("Next stage:");
+    expect(container.querySelector(".callout")?.textContent).toContain("requirements-review · Human approval (gate: Human approval)");
     expect(text()).toContain("ปิดไว้ใน flow (enabled: false)");
     expect(container.querySelector(".stage-row--skipped")).not.toBeNull();
     expect(container.querySelector(".stage-row--locked")?.textContent).toContain("ล็อกโดยนโยบาย");
@@ -147,9 +147,9 @@ describe("projects views", () => {
     expect(links.length).toBeGreaterThan(0);
     expect(links.every((a) => a.href === "https://example.test/review" && a.rel.includes("noopener"))).toBe(true);
     const buttons = [...container.querySelectorAll("button")].map((b) => b.textContent ?? "");
-    expect(buttons.some((b) => b.includes("อนุมัติ"))).toBe(false);
+    expect(buttons.some((b) => b.toLowerCase().includes("approve"))).toBe(false);
     expect(buttons.filter((b) => !["full", "quick"].includes(b))).toEqual([]); // ไม่มีปุ่มที่เขียนอะไร
-    expect(text()).toContain("ยังไม่มีแผน sprint");
+    expect(text()).toContain("No sprint plan yet");
     expect(text()).toContain("registry ไม่มี hasFrontend");
     expect(fetchMock.mock.calls.every(([, init]) => !init || !init.method || init.method === "GET")).toBe(true);
   });
@@ -158,7 +158,7 @@ describe("projects views", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, track: "quick", next: null, entry: { ok: false, requirementsReady: true, status: ["running"], reason: "เข้า track quick ไม่ได้" } } }));
     await render("/p/gatey?track=quick");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=quick");
-    expect(text()).toContain("เข้า track นี้ไม่ได้ — เข้า track quick ไม่ได้");
+    expect(text()).toContain("Track entry condition not met — เข้า track quick ไม่ได้");
   });
 
   it("clicking the track toggle refetches and ignores stale responses", async () => {
@@ -186,16 +186,16 @@ describe("projects views", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, next: null, complete: false } }));
     await render("/p/gatey");
     const callout = container.querySelector(".callout")?.textContent ?? "";
-    expect(callout).toContain("ยังไม่มีขั้นที่ทำต่อได้");
-    expect(callout).not.toContain("จบแล้ว");
+    expect(callout).toContain("No runnable next stage yet");
+    expect(callout).not.toContain("flow is complete");
   });
 
   it("says the flow is finished when complete and there is no next step", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, next: null, complete: true } }));
     await render("/p/gatey");
     const callout = container.querySelector(".callout")?.textContent ?? "";
-    expect(callout).toContain("จบแล้ว");
-    expect(callout).not.toContain("ยังไม่มีขั้นที่ทำต่อได้");
+    expect(callout).toContain("flow is complete");
+    expect(callout).not.toContain("No runnable next stage yet");
   });
 
   it("shows field-level locks from the API", async () => {
@@ -208,18 +208,18 @@ describe("projects views", () => {
     fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: "flow_invalid", error: "x",
       details: { source: ".veda/projects/broken/flow.yaml", issues: [{ code: "locked_gate_violation", stage: "develop", error: "ข้าม gate ไม่ได้" }] } }));
     await render("/p/broken");
-    expect(text()).toContain("flow ของโปรเจกต์นี้ผิดกฎ");
+    expect(text()).toContain("This project's flow is invalid");
     expect(text()).toContain("locked_gate_violation · develop: ข้าม gate ไม่ได้");
     act(() => root.unmount());
     root = createRoot(container);
     fetchMock.mockResolvedValueOnce(json(404, { ok: false, code: "project_not_found", error: "ไม่พบ" }));
     await render("/p/ghost");
-    expect(text()).toContain("ไม่พบโปรเจกต์นี้ใน registry");
+    expect(text()).toContain("Project not found in registry");
   });
 
   it("empty registry", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: [] }));
     await render("/");
-    expect(text()).toContain("ยังไม่มีโปรเจกต์ใน registry");
+    expect(text()).toContain("No projects in registry");
   });
 });

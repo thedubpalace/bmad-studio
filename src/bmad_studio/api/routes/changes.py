@@ -50,7 +50,7 @@ def session_fingerprint(session: auth.Session) -> str:
 def _pipeline(request: Request):
     pipeline = request.app.state.writes
     if pipeline is None:
-        raise StudioError("write_unavailable", "ระบบเขียนไฟล์ไม่พร้อม", 503)
+        raise StudioError("write_unavailable", "Write pipeline is unavailable", 503)
     return pipeline
 
 

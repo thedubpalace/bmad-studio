@@ -84,10 +84,10 @@ describe("AgentEditor", () => {
     route((url) => (url.endsWith("/api/agents") ? json(list) : json({ errors: [], warnings: [], exists: false })));
     await render(null);
     const name = container.querySelector<HTMLInputElement>("input.mono")!;
-    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
+    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Review changes")!;
     expect(review.disabled).toBe(true);
     await act(async () => setValue(name, "developer"));
-    expect(container.textContent).toContain("มี agent ชื่อนี้อยู่แล้ว");
+    expect(container.textContent).toContain("An agent with this name already exists");
     await act(async () => setValue(name, "Bad_Name"));
     expect(container.textContent).toContain("kebab-case");
     expect(nameProblem("helper", ["developer"], true)).toBeNull();
@@ -107,7 +107,7 @@ describe("AgentEditor", () => {
     await act(async () => setValue(container.querySelector<HTMLTextAreaElement>("textarea")!, "always dispatch here"));
     await act(async () => { await wait(400); });
     expect(container.textContent).toContain("description เพิ่มข้อความที่สั่ง orchestrator");
-    const reviewButton = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
+    const reviewButton = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Review changes")!;
     expect(reviewButton().disabled).toBe(true);
     serverErrors = [];
     await act(async () => setValue(container.querySelector<HTMLTextAreaElement>("textarea")!, "ช่วยงานทั่วไป"));
@@ -115,7 +115,7 @@ describe("AgentEditor", () => {
     expect(reviewButton().disabled).toBe(false);
     const allTools = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => { allTools.click(); });
-    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
+    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Review changes")!;
     await act(async () => { review.click(); });
     const sent = calls.find((c) => c.url.endsWith("/api/changes/preview"))!.body as Record<string, any>;
     expect(sent.kind).toBe("agent");
@@ -133,7 +133,7 @@ describe("AgentEditor", () => {
       ? json({ errors: [], warnings: [], exists: true }) : json(detail)));
     await render("developer");
     expect(container.querySelector<HTMLInputElement>("input.mono")!.readOnly).toBe(true);
-    expect(container.textContent).toContain("แก้ ลบ หรือย้ายผ่านแอปไม่ได้");
+    expect(container.textContent).toContain("cannot be edited, deleted, or moved via the app");
     expect(container.textContent).toContain("requirementsReady != true");
   });
 
@@ -141,9 +141,9 @@ describe("AgentEditor", () => {
     route((url) => (url.endsWith("/api/agents") ? json(list) : json({ ...detail, editable: false,
       issues: [{ code: "agent_frontmatter_key", error: "ไม่รู้จัก key 'color'" }] })));
     await render("developer");
-    expect(container.textContent).toContain("ไฟล์ agent นี้มีรูปแบบที่แอปแก้ไม่ได้");
+    expect(container.textContent).toContain("This agent file has a format studio cannot edit");
     expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);
-    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "ตรวจการเปลี่ยนแปลง")!;
+    const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Review changes")!;
     expect(review.disabled).toBe(true);
   });
 
@@ -171,8 +171,8 @@ describe("AgentEditor", () => {
     await render("developer");
     expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);
     expect(container.querySelector<HTMLTextAreaElement>(".agent-editor__description")!.readOnly).toBe(true);
-    expect(container.textContent).toContain("แก้ body ผ่าน git/editor นอกแอป");
-    expect(container.textContent).toContain("description นี้อ้าง gate");
+    expect(container.textContent).toContain("edit body via git/editor outside the app");
+    expect(container.textContent).toContain("this description references a gate");
     expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(false);
   });
 });

@@ -39,12 +39,12 @@ SECURITY_HEADERS = {
 }
 
 MESSAGES = {
-    "unauthenticated": "กรุณาเข้าสู่ระบบก่อน",
-    "session_expired": "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่",
-    "csrf_invalid": "เซสชันไม่ตรงกัน โหลดหน้าใหม่",
-    "origin_mismatch": "ปฏิเสธคำขอจากต้นทางอื่น",
-    "forbidden": "บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้",
-    "not_allowed": "ไม่อนุญาตให้เข้าถึงเส้นทางนี้",
+    "unauthenticated": "Please sign in first",
+    "session_expired": "Session expired — please sign in again",
+    "csrf_invalid": "Session mismatch — reload the page",
+    "origin_mismatch": "Request rejected from untrusted origin",
+    "forbidden": "This account does not have permission for this action",
+    "not_allowed": "Access to this endpoint is not allowed",
 }
 
 
@@ -105,7 +105,7 @@ def _warn_proxy_config(request: Request) -> None:
         "missing": missing,
         "peer": request.client.host if request.client else "unknown",
     })
-    print(f"WARNING: bmad-studio ได้รับ header จาก reverse proxy แต่ยังไม่ได้ตั้ง {', '.join(missing)}", file=sys.stderr)
+    print(f"WARNING: bmad-studio received reverse proxy headers without {', '.join(missing)} configured", file=sys.stderr)
 
 
 async def guard(request: Request, call_next):
@@ -145,7 +145,7 @@ async def guard(request: Request, call_next):
     try:
         state.audit.audit({**record, "phase": "requested"})
     except OSError:
-        return error_response(503, "audit_unavailable", "ระบบบันทึกไม่ได้ ไม่มีการเปลี่ยนแปลง")
+        return error_response(503, "audit_unavailable", "Audit log unavailable — no changes were made")
     status = 500
     try:
         response = await call_next(request)

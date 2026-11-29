@@ -84,10 +84,10 @@ describe("api client", () => {
     expect(seen).toEqual([]);
   });
 
-  it("maps network failures to a Thai offline error", async () => {
+  it("maps network failures to an offline error", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     const error = await failure(api.get("/api/x"));
     expect(error.code).toBe("network_error");
-    expect(error.message).toContain("เชื่อมต่อไม่ได้");
+    expect(error.message).toContain("Unable to connect");
   });
 });

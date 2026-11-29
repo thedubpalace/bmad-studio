@@ -115,7 +115,7 @@ def test_text_output_is_thai(veda: Path, capsys) -> None:
     registry(veda, {"name": "demo", "requirementsReady": True, "hasFrontend": False})
     assert cli_main(["flow", "resolve", "demo", "--veda-root", str(veda)]) == 0
     out = capsys.readouterr().out
-    assert "ขั้นถัดไป: architecture → agent architect" in out and "ข้าม" in out
+    assert "Next: architecture → agent architect" in out and "skipped" in out
 
 
 # -- (b) overlay ปิด ux → next ข้ามจาก human review ไป architect ---------------

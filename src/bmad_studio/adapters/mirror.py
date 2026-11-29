@@ -44,7 +44,7 @@ def bmad_mirror(paths: VedaPaths, files: Mapping[str, bytes | None] | None = Non
     with tempfile.TemporaryDirectory(prefix="bmad-studio-mirror-", ignore_cleanup_errors=True) as tmp:
         root = Path(tmp)
         if _inside(root, paths.root) or _inside(paths.root, root):
-            raise RuntimeError("temp mirror ต้องอยู่นอก VEDA_ROOT")
+            raise RuntimeError("Temp mirror must be outside VEDA_ROOT")
         custom = root / "_bmad" / "custom"
         custom.mkdir(parents=True)
         sources = [bmad / "config.toml", bmad / "config.user.toml"]
@@ -76,7 +76,7 @@ def bmad_mirror(paths: VedaPaths, files: Mapping[str, bytes | None] | None = Non
         for rel, data in (files or {}).items():
             target = root / rel
             if target.parent != custom or not _inside(target, custom):
-                raise ValueError("mirror แทนไฟล์ได้เฉพาะใน _bmad/custom")
+                raise ValueError("Mirror can only override files under _bmad/custom")
             if data is None:
                 target.unlink(missing_ok=True)
             else:

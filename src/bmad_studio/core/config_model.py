@@ -59,19 +59,19 @@ def issue(code: str, error: str, **extra: Any) -> Issue:
 def parse_bytes(raw: bytes) -> tuple[dict[str, Any] | None, Issue | None]:
     """``tomllib.load`` บน bytes ตรง ๆ (เหมือน ``config_utils.load_toml``) → (dict, None) หรือ (None, issue)."""
     if raw.startswith(b"\xef\xbb\xbf"):
-        return None, issue("toml_bom", "BMAD อ่านไฟล์ TOML ที่มี BOM ไม่ได้ — บันทึกเป็น UTF-8 ไม่มี BOM")
+        return None, issue("toml_bom", "BMAD cannot read TOML files with BOM — save as UTF-8 without BOM")
     try:
         data = tomllib.load(io.BytesIO(raw))
     except tomllib.TOMLDecodeError as exc:
         line = getattr(exc, "lineno", None)
-        where = f" (บรรทัด {line})" if isinstance(line, int) else ""
+        where = f" (line {line})" if isinstance(line, int) else ""
         detail = str(getattr(exc, "msg", "") or "")[:120]
-        return None, issue("invalid_toml", f"TOML ไม่ถูกต้อง{where}: {detail}",
+        return None, issue("invalid_toml", f"Invalid TOML{where}: {detail}",
                            **({"line": line} if isinstance(line, int) else {}))
     except UnicodeDecodeError:
-        return None, issue("invalid_toml", "ไฟล์ไม่ใช่ UTF-8")
+        return None, issue("invalid_toml", "File is not valid UTF-8")
     except RecursionError:
-        return None, issue("invalid_toml", "TOML ซ้อนลึกเกินไป")
+        return None, issue("invalid_toml", "TOML nesting is too deep")
     return data, None
 
 
@@ -152,8 +152,8 @@ def _hidden_in_values(data: Any, path: tuple[str, ...] = ()) -> list[tuple[tuple
 
 
 def too_large() -> StudioError:
-    return StudioError("bmad_custom_too_large", f"ไฟล์ใน _bmad/custom ใหญ่เกิน {MAX_CUSTOM_BYTES // 1024} KiB — "
-                                                "แก้ด้วยมือหรือแยกไฟล์ให้เล็กลง", 413)
+    return StudioError("bmad_custom_too_large", f"File in _bmad/custom exceeds {MAX_CUSTOM_BYTES // 1024} KiB — "
+                                                "edit manually or split into smaller files", 413)
 
 
 def check_size(current: fs.TextDoc, payload: Mapping[str, Any]) -> None:
@@ -168,7 +168,7 @@ def validate_toml(proposed: bytes) -> list[Issue]:
     """file validator ของ rule ``bmad-custom`` (ทุก kind รวม revert/text): TOML ที่ BMAD อ่านได้ และไม่มีอักขระที่
     มองไม่เห็น/สลับทิศ (review 6-3: ข้อความที่ agent อ่านต้องเห็นครบใน diff ก่อนยืนยัน)."""
     if len(proposed) > MAX_CUSTOM_BYTES:  # ทุก kind รวม text/revert — ก่อน parse
-        return [issue("bmad_custom_too_large", f"ไฟล์ใน _bmad/custom ใหญ่เกิน {MAX_CUSTOM_BYTES // 1024} KiB")]
+        return [issue("bmad_custom_too_large", f"File in _bmad/custom exceeds {MAX_CUSTOM_BYTES // 1024} KiB")]
     data, problem = parse_bytes(proposed)
     if problem:
         return [problem]
@@ -177,8 +177,8 @@ def validate_toml(proposed: bytes) -> list[Issue]:
     hidden += [f"{dotted(path)} U+{ord(ch):04X}" for path, ch in _hidden_in_values(data or {})][:MAX_LISTED]
     issues = path_issues(data or {})
     if hidden:
-        issues.insert(0, issue("hidden_characters", "มีอักขระที่มองไม่เห็นหรือสลับทิศการแสดงผล (เช่น zero-width, bidi, tag) "
-                                                    "— ผู้ตรวจ diff มองไม่เห็นข้อความจริง ลบออกก่อนบันทึก", keys=hidden))
+        issues.insert(0, issue("hidden_characters", "Contains invisible or bidirectional control characters (e.g. zero-width, bidi, tag) "
+                                                    "— diff reviewers cannot see the actual text; remove them before saving", keys=hidden))
     return issues
 
 
@@ -275,7 +275,7 @@ def classify(rel: str, current: bytes | None, proposed: bytes | None) -> tuple[s
     script ล้ม), สร้าง/ลบไฟล์ และไฟล์ที่ parse ไม่ได้.
     """
     if any(raw is not None and len(raw) > MAX_CUSTOM_BYTES for raw in (current, proposed)):
-        return "high", [issue("bmad_custom_too_large", "ไฟล์ใหญ่เกินเพดาน — ถือว่าเปลี่ยนข้อความทั้งก้อน")]
+        return "high", [issue("bmad_custom_too_large", "File exceeds size limit — treated as a full prompt-text change")]
     parsed: list[dict[str, Any]] = []
     for raw in (current, proposed):
         if raw is None:
@@ -283,7 +283,7 @@ def classify(rel: str, current: bytes | None, proposed: bytes | None) -> tuple[s
             continue
         data, problem = parse_bytes(raw)
         if problem is not None:
-            return "high", [issue("prompt_text_change", "ไฟล์นี้อ่านเป็น TOML ไม่ได้ทั้งก้อน — ถือว่าเปลี่ยนข้อความที่ BMAD ส่งให้ agent")]
+            return "high", [issue("prompt_text_change", "File could not be parsed as TOML — treated as a change to text passed to agents")]
         parsed.append(data)
     old, new = parsed
     if current is not None and proposed is not None and _numbers_only_change(current, proposed, old, new):
@@ -295,14 +295,14 @@ def classify(rel: str, current: bytes | None, proposed: bytes | None) -> tuple[s
     if activation:
         warnings.append(issue(
             "override_activation_change",
-            "เปลี่ยนคำสั่งที่ agent จะรันทุกครั้งที่เริ่ม skill (activation_steps / persistent_facts) — "
-            "ข้อความนี้กลายเป็นคำสั่งของ agent โดยตรง ตรวจทุกบรรทัดใน diff แล้วพิมพ์ชื่อไฟล์เพื่อยืนยัน",
+            "Modifies instructions run by the agent on every skill activation (activation_steps / persistent_facts) — "
+            "review every line in the diff and type the filename to confirm",
             keys=shown(activation)))
     rest = [p for p in changed if p not in activation]
     warnings.append(issue(
         "prompt_text_change",
-        "การแก้นี้เปลี่ยนข้อความ ชื่อคีย์ ชนิดค่า หรือ comment ใน config/override ซึ่ง BMAD ส่งให้ agent อ่าน "
-        "— ตรวจว่าไม่มีคำสั่งแฝงก่อนยืนยัน", keys=shown(rest)))
+        "Modifies text, keys, value types, or comments in config/override that BMAD passes to agents "
+        "— verify there are no unintended instructions before confirming", keys=shown(rest)))
     return "high", warnings
 
 
@@ -447,8 +447,8 @@ def path_issues(data: Mapping[str, Any]) -> list[Issue]:
     bad = [f"{where}: {value.strip()[:80]}" for where, value in path_values(data) if _path_problem(value)]
     if not bad:
         return []
-    return [issue("path_outside_root", "path ที่ BMAD จะโหลดต้องเป็น path สัมพัทธ์ใน veda หรือขึ้นต้นด้วย {project-root}/ "
-                                       "(ห้าม ~ % $ .. absolute ไดรฟ์ และ placeholder ที่ไม่รู้จัก)", keys=bad[:MAX_LISTED])]
+    return [issue("path_outside_root", "Paths loaded by BMAD must be relative to veda or start with {project-root}/ "
+                                       "(no ~, %, $, .., absolute/drive paths, or unknown placeholders)", keys=bad[:MAX_LISTED])]
 
 
 def impact_rules() -> dict[str, Callable[[str, bytes | None, bytes | None], tuple[str, list[Issue]]]]:
@@ -460,7 +460,7 @@ def impact_rules() -> dict[str, Callable[[str, bytes | None, bytes | None], tupl
 def _key_path(raw: Any) -> list[str]:
     if (not isinstance(raw, list) or not 1 <= len(raw) <= MAX_PATH_DEPTH
             or not all(isinstance(k, str) and 0 < len(k) <= 128 for k in raw)):
-        raise StudioError("invalid_request", "path ของคีย์ต้องเป็นรายการชื่อ (1–8 ชั้น)", 422)
+        raise StudioError("invalid_request", "Key path must be a list of 1–8 key names", 422)
     return raw
 
 
@@ -468,19 +468,19 @@ def _plain_value(value: Any, depth: int = 0) -> Any:
     """ค่าที่ฟอร์มส่งได้: string/ตัวเลข/boolean และ array ของค่าเหล่านั้น (table ใช้โหมดข้อความ)."""
     if isinstance(value, bool) or isinstance(value, int) and not isinstance(value, bool):
         if isinstance(value, int) and not isinstance(value, bool) and not -(2 ** 63) <= value < 2 ** 63:
-            raise StudioError("invalid_value", "ตัวเลขใหญ่เกินที่ TOML เก็บได้", 422)
+            raise StudioError("invalid_value", "Integer is out of range for TOML", 422)
         return value
     if isinstance(value, float):
         if value != value or value in (float("inf"), float("-inf")):
-            raise StudioError("invalid_value", "ค่าตัวเลขนี้บันทึกไม่ได้", 422)
+            raise StudioError("invalid_value", "Numeric value cannot be saved", 422)
         return value
     if isinstance(value, str):
         if len(value) > MAX_VALUE_CHARS:
-            raise StudioError("invalid_value", "ข้อความยาวเกินไป", 422)
+            raise StudioError("invalid_value", "Text value is too long", 422)
         return value
     if isinstance(value, list) and depth == 0 and len(value) <= 200:
         return [_plain_value(v, 1) for v in value]
-    raise StudioError("invalid_value", "ค่าที่ส่งมาบันทึกลงฟอร์มไม่ได้ — ใช้โหมดแก้เป็นข้อความ TOML", 422)
+    raise StudioError("invalid_value", "Value cannot be saved in form mode — use raw TOML editor instead", 422)
 
 
 def path_key(path: Sequence[str]) -> str:
@@ -497,7 +497,7 @@ def _container(doc: Any, path: Sequence[str], *, create: bool) -> Any:
             node[key] = tomlkit.table(is_super_table=index == 0 and len(path) > 1)
         node = node[key]
         if not isinstance(node, Mapping):
-            raise StudioError("invalid_value", f"คีย์ {key} ไม่ใช่ table — แก้ในโหมดข้อความ", 422)
+            raise StudioError("invalid_value", f"Key {key} is not a table — edit in raw TOML mode", 422)
     return node
 
 
@@ -517,25 +517,25 @@ def _prune(doc: Any, path: Sequence[str]) -> None:
 def apply_edits(text: str, sets: Sequence[Mapping[str, Any]], unsets: Sequence[Any]) -> str:
     """TOML ใหม่ที่ตั้งค่า ``sets`` และลบ ``unsets``; ส่วนอื่นคงรูป (tomlkit)."""
     if len(sets) + len(unsets) > MAX_EDITS:
-        raise StudioError("invalid_request", "แก้ได้ไม่เกิน 100 ค่าต่อครั้ง", 422)
+        raise StudioError("invalid_request", "Cannot edit more than 100 values at once", 422)
     try:
         doc = tomlkit.parse(text)
     except (TOMLKitError, RecursionError):
-        raise StudioError("invalid_toml", "ไฟล์เดิมไม่ใช่ TOML ที่ถูกต้อง — แก้ในโหมดข้อความ", 422) from None
+        raise StudioError("invalid_toml", "Existing file is not valid TOML — edit in raw TOML mode", 422) from None
     for item in sets:
         if not isinstance(item, Mapping) or set(item) - {"path", "value"} or "value" not in item:
-            raise StudioError("invalid_request", "set ต้องเป็น {path, value}", 422)
+            raise StudioError("invalid_request", "Each set entry must be {path, value}", 422)
         path = _key_path(item.get("path"))
         value = _plain_value(item["value"])
         parent = _container(doc, path[:-1], create=True)
         existing = parent.get(path[-1])
         if isinstance(existing, Mapping) or (isinstance(existing, list) and any(isinstance(v, Mapping) for v in existing)):
             # ฟอร์มทับ table / array ของ table ทั้งก้อนไม่ได้ (ลบค่าซ้อนเงียบ ๆ)
-            raise StudioError("invalid_value", f"คีย์ {path[-1]} เป็น table — แก้ในโหมดข้อความ", 422)
+            raise StudioError("invalid_value", f"Key {path[-1]} is a table — edit in raw TOML mode", 422)
         try:
             parent[path[-1]] = value
         except (TypeError, ValueError, TOMLKitError):
-            raise StudioError("invalid_value", "ค่าที่ส่งมาบันทึกลง TOML ไม่ได้", 422) from None
+            raise StudioError("invalid_value", "Value cannot be serialized to TOML", 422) from None
     for raw in unsets:
         path = _key_path(raw)
         parent = _container(doc, path[:-1], create=False)
@@ -545,7 +545,7 @@ def apply_edits(text: str, sets: Sequence[Mapping[str, Any]], unsets: Sequence[A
     try:
         return tomlkit.dumps(doc)
     except (TypeError, ValueError, TOMLKitError):
-        raise StudioError("invalid_value", "ค่าที่ส่งมาบันทึกลง TOML ไม่ได้", 422) from None
+        raise StudioError("invalid_value", "Value cannot be serialized to TOML", 422) from None
 
 
 _QUOTES = frozenset({'"', "'"})
@@ -578,25 +578,25 @@ def proposed_text(current: fs.TextDoc, payload: Mapping[str, Any]) -> tuple[str,
     keys = set(payload) - {"acknowledged"}
     if "text" in keys:
         if keys != {"text"} or not isinstance(payload["text"], str):
-            raise StudioError("invalid_request", "โหมดข้อความส่งได้เฉพาะ payload.text", 422)
+            raise StudioError("invalid_request", "Raw text mode only accepts payload.text", 422)
         text = payload["text"]
         if len(text) > fs.MAX_BYTES:
-            raise StudioError("file_too_large", "ไฟล์ใหญ่เกินกว่าที่สตูดิโอแก้ได้", 413)
+            raise StudioError("file_too_large", "File is too large to edit in Studio", 413)
         new_text = fs.to_lf(text)
         lost = sum((Counter(comments(current.text)) - Counter(comments(new_text))).values())
         # โหมดข้อความก็เตือน comment ที่หาย (AD-6, review 6-1 N4)
-        return new_text, ([issue("comments_dropped", f"comment ในไฟล์เดิม {lost} รายการจะหายไป — ตรวจใน diff ก่อนบันทึก")]
+        return new_text, ([issue("comments_dropped", f"{lost} existing comment(s) will be removed — review the diff before saving")]
                           if lost > 0 else [])
     if not keys or keys - {"set", "unset"}:
-        raise StudioError("invalid_request", "ต้องส่ง payload.set/unset หรือ payload.text", 422)
+        raise StudioError("invalid_request", "Provide payload.set/unset or payload.text", 422)
     sets, unsets = payload.get("set", []), payload.get("unset", [])
     if not isinstance(sets, list) or not isinstance(unsets, list):
-        raise StudioError("invalid_request", "set/unset ต้องเป็นรายการ", 422)
+        raise StudioError("invalid_request", "set and unset must be lists", 422)
     text = apply_edits(current.text, sets, unsets)
     warnings: list[Issue] = []
     lost = sum((Counter(comments(current.text)) - Counter(comments(text))).values())
     if lost > 0:
-        warnings.append(issue("comments_dropped", f"comment ในไฟล์เดิม {lost} รายการจะหายไป — ตรวจใน diff ก่อนบันทึก"))
+        warnings.append(issue("comments_dropped", f"{lost} existing comment(s) will be removed — review the diff before saving"))
     return text, warnings
 
 
@@ -607,7 +607,7 @@ def encode_for_bmad(current: fs.TextDoc, text: str) -> tuple[bytes, list[Issue]]
     if current.bom or current.encoding != "utf-8":
         stripped = fs.TextDoc(raw=current.raw[len(current.bom):].decode(current.encoding).encode("utf-8"),
                               text=current.text, encoding="utf-8", bom=b"", eol=current.eol, exists=True)
-        return stripped.encode(text), [issue("bom_removed", "ไฟล์เดิมมี BOM ที่ BMAD อ่านไม่ได้ — จะบันทึกเป็น UTF-8 ไม่มี BOM")]
+        return stripped.encode(text), [issue("bom_removed", "Original file had a BOM unsupported by BMAD — will be saved as UTF-8 without BOM")]
     return current.encode(text), []
 
 
@@ -638,7 +638,7 @@ def _layer(paths_root: Any, rel: str) -> dict[str, Any]:
         doc = fs.decode(raw) if raw is not None else None
     except (StudioError, OSError):
         return {"exists": True, "text": None, "sha256": None, "values": {},
-                "issue": issue("file_unreadable", "อ่านไฟล์นี้ไม่ได้")}
+                "issue": issue("file_unreadable", "Cannot read file")}
     if raw is None or doc is None:
         return {"exists": False, "text": "", "sha256": None, "values": {}, "issue": None}
     data, problem = parse_bytes(raw)
@@ -689,9 +689,9 @@ def effective_view(before: Mapping[str, Any] | None, after: Mapping[str, Any]) -
 
 def _resolve_issue(exc: BmadUnavailable) -> Issue:
     if exc.reason == "script_failed":
-        return issue("bmad_resolve_failed", "BMAD อ่าน config หลังแก้ไม่ได้ (resolve script ล้ม) — ตรวจ keyed array/ชนิดค่า",
+        return issue("bmad_resolve_failed", "BMAD failed to parse the updated config (resolve script failed) — check keyed arrays and value types",
                      reason=exc.reason)
-    return issue(exc.code, "ตรวจผลกับ resolve script ของ BMAD ไม่ได้ จึงบันทึกไม่ได้ — " + exc.message_th, reason=exc.reason)
+    return issue(exc.code, "Cannot validate with BMAD resolve script — cannot save: " + exc.message_th, reason=exc.reason)
 
 
 def resolve_issues(scripts: BmadScripts, rel: str, proposed: bytes) -> list[Issue]:
@@ -728,7 +728,7 @@ class ConfigKind:
     def check_target(target: GuardedPath) -> None:
         """ตัวสะกดตรงเท่านั้น — ``CONFIG.toml`` เปิดไฟล์เดียวกันบน NTFS แต่ไม่ใช่ชื่อที่ BMAD อ่าน."""
         if target.rel not in CONFIG_TARGETS:
-            raise StudioError("path_forbidden", "kind config เขียนได้เฉพาะ _bmad/custom/config.toml และ config.user.toml",
+            raise StudioError("path_forbidden", "config kind can only write _bmad/custom/config.toml and config.user.toml",
                               403, {"reason": "kind_target"})
 
     def propose(self, target: GuardedPath, current: fs.TextDoc, payload: Mapping[str, Any]) -> Proposal:

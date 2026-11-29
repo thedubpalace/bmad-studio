@@ -22,7 +22,7 @@ export function typeLabel(entry: Pick<ChangeEntry, "kind" | "op">): string {
 export function formatTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
 function RevertButton({ entry }: { entry: ChangeEntry }) {

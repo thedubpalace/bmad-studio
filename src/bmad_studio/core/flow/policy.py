@@ -53,8 +53,8 @@ GATE_LOCKED_FIELDS = {
     "condition": None,
 }
 
-LOCK_REASON_GATE = "ขั้นอนุมัติ requirement โดยคนถูกล็อก — อนุมัติที่ /review ของ app-dashboard เท่านั้น"
-LOCK_REASON_ENTRY = "เงื่อนไขเข้า quick track ถูกล็อก: requirementsReady และ status ที่พัฒนาแล้ว"
+LOCK_REASON_GATE = "Human requirements approval stage is locked — approve at app-dashboard /review only"
+LOCK_REASON_ENTRY = "Quick track entry condition is locked: requires requirementsReady and a developed status"
 
 
 def issue(code: str, message_th: str, *, track: str | None = None, stage: str | None = None,
@@ -93,17 +93,17 @@ def check(flow: Flow) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     full = flow.tracks.get(FULL)
     if full is None:
-        issues.append(issue(LOCKED, "ต้องมี track full ที่มีขั้นอนุมัติ requirement โดยคน", track=FULL))
+        issues.append(issue(LOCKED, "full track with human requirements approval stage is required", track=FULL))
     else:
         issues.extend(_check_full(full))
     if QUICK not in flow.tracks:
-        issues.append(issue(LOCKED, "ต้องมี track quick พร้อมเงื่อนไขเข้าที่ล็อก", track=QUICK))
+        issues.append(issue(LOCKED, "quick track with locked entry_condition is required", track=QUICK))
     for name, track in flow.tracks.items():
         if name == FULL:
             continue
         if not _entry_matches(track):
-            issues.append(issue(LOCKED, f"track {name}: entry_condition ต้องเป็น requirementsReady: true และ status ∈ "
-                                        f"{', '.join(QUICK_ENTRY_STATUSES)} (ล็อก แก้/ลบไม่ได้)",
+            issues.append(issue(LOCKED, f"Track {name}: entry_condition must require requirementsReady: true and status in "
+                                        f"{', '.join(QUICK_ENTRY_STATUSES)} (locked — cannot edit or remove)",
                                 track=name, field="entry_condition"))
         issues.extend(_check_reserved(name, track, gate_id=None))
     return issues
@@ -112,23 +112,23 @@ def check(flow: Flow) -> list[dict[str, str]]:
 def _check_full(full: Track) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     if full.entry_condition is not None:
-        issues.append(issue(LOCKED, "track full ไม่มี entry_condition (ใช้ขั้นอนุมัติแทน)", track=FULL,
+        issues.append(issue(LOCKED, "full track must not have entry_condition (uses human gate stage instead)", track=FULL,
                             field="entry_condition"))
     gates = [s for s in full.stages if s.id == GATE_STAGE_ID]
     gate = gates[0] if gates else None
     if gate is None:
-        issues.append(issue(LOCKED, f"ไม่มีขั้น {GATE_STAGE_ID} (อนุมัติ requirement โดยคน) — ลบไม่ได้",
+        issues.append(issue(LOCKED, f"Missing {GATE_STAGE_ID} stage (human requirements approval) — cannot be removed",
                             track=FULL, stage=GATE_STAGE_ID))
     else:
         for name, expected in GATE_LOCKED_FIELDS.items():
             if getattr(gate, name) != expected:
-                issues.append(issue(LOCKED, f"ขั้น {GATE_STAGE_ID}: field {name} ถูกล็อก ต้องเป็น {expected!r}",
+                issues.append(issue(LOCKED, f"Stage {GATE_STAGE_ID}: field {name} is locked and must be {expected!r}",
                                     track=FULL, stage=GATE_STAGE_ID, field=name))
         by_id = {s.id: s for s in full.stages}
         before = ancestors(full.stages, GATE_STAGE_ID)
         if not any(by_id[a].agent == GATE_PREDECESSOR_AGENT and by_id[a].enabled and by_id[a].condition is None
                    for a in before if a in by_id):
-            issues.append(issue(LOCKED, f"ขั้น {GATE_STAGE_ID} ต้องมาหลังขั้นเก็บ requirement (agent ba ที่เปิดอยู่และไม่มี condition) — ย้ายไม่ได้",
+            issues.append(issue(LOCKED, f"Stage {GATE_STAGE_ID} must follow an enabled, unconditional requirements stage (agent ba) — cannot be moved",
                                 track=FULL, stage=GATE_STAGE_ID, field="after"))
     for stage in full.stages:
         if stage.id == GATE_STAGE_ID:
@@ -136,8 +136,8 @@ def _check_full(full: Track) -> list[dict[str, str]]:
         if not stage.enabled or pre_gate_allowed(stage):
             continue
         if GATE_STAGE_ID not in ancestors(full.stages, stage.id):
-            issues.append(issue(LOCKED, f"ขั้น {stage.id} (agent {stage.agent}) ต้องมาหลังขั้นอนุมัติ "
-                                        f"{GATE_STAGE_ID} — ข้าม gate ของคนไม่ได้", track=FULL, stage=stage.id))
+            issues.append(issue(LOCKED, f"Stage {stage.id} (agent {stage.agent}) must follow "
+                                        f"{GATE_STAGE_ID} — cannot bypass the human gate", track=FULL, stage=stage.id))
     issues.extend(_check_reserved(FULL, full, gate_id=GATE_STAGE_ID))
     return issues
 
@@ -164,15 +164,15 @@ def _check_reserved(track_name: str, track: Track, gate_id: str | None) -> list[
     for stage in track.stages:
         for flag, agent in RESERVED_PRODUCERS.items():
             if flag in stage.produces and not legal_producer(stage, flag):
-                issues.append(issue(LOCKED, f"ขั้น {stage.id}: {flag} ผลิตได้เฉพาะขั้นของ agent {agent} ที่ไม่ใช้ skill สร้างโค้ด",
+                issues.append(issue(LOCKED, f"Stage {stage.id}: {flag} can only be produced by agent {agent} without a build skill",
                                     track=track_name, stage=stage.id, field="produces"))
         if stage.id == gate_id:
             continue
         if GATE_FLAG in stage.produces:
-            issues.append(issue(LOCKED, f"ขั้น {stage.id}: มีเฉพาะขั้น {GATE_STAGE_ID} ที่ produces requirementsReady",
+            issues.append(issue(LOCKED, f"Stage {stage.id}: only {GATE_STAGE_ID} may produce requirementsReady",
                                 track=track_name, stage=stage.id, field="produces"))
         if stage.agent == HUMAN_AGENT and stage.gate != "human":
-            issues.append(issue(LOCKED, f"ขั้น {stage.id}: agent human ใช้ได้เฉพาะ gate human",
+            issues.append(issue(LOCKED, f"Stage {stage.id}: agent human is only allowed on human gate stages",
                                 track=track_name, stage=stage.id, field="agent"))
     return issues
 

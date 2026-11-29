@@ -52,7 +52,7 @@ describe("AgentDelete", () => {
     await render({ ...base, referenceCount: 1,
                    references: [{ flow: "demo", kind: "project", track: "full", stage: "devops", enabled: false }] });
     expect(container.querySelector("button")).toBeNull();
-    expect(container.textContent).toContain("ลบไม่ได้");
+    expect(container.textContent).toContain("Cannot delete");
     expect(container.querySelector('a[href="/p/demo/flow?track=full&stage=devops"]')).not.toBeNull();
   });
 
@@ -73,7 +73,7 @@ describe("AgentDelete", () => {
     });
     await render(base);
     const button = container.querySelector("button")!;
-    expect(button.textContent).toBe("ลบ agent (ย้ายไปสำรอง)");
+    expect(button.textContent).toBe("Delete agent (move to backup)");
     await act(async () => { button.click(); });
     expect(sent[0]).toEqual({ kind: "agent-delete", target: ".claude/agents/skill-scout.md", payload: {},
                               base_sha256: "a".repeat(64) });

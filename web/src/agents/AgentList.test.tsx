@@ -58,10 +58,10 @@ describe("AgentList", () => {
     await render();
     const text = container.textContent ?? "";
     expect(text).toContain("submodule");
-    expect(text).toContain("ถูก flow อ้างอิง 3 จุด");
-    expect(text).toContain("ไม่ถูกอ้าง");
-    expect(text).toContain("ยังไม่อยู่ใน dispatch table ของ CLAUDE.md");
-    expect(text).toContain("ทุก tool");
+    expect(text).toContain("Referenced in 3 flow stages");
+    expect(text).toContain("Unreferenced");
+    expect(text).toContain("Not in CLAUDE.md dispatch table");
+    expect(text).toContain("All tools");
     expect(container.querySelector('a[href="/agents/new"]')).not.toBeNull();
   });
 
@@ -70,7 +70,7 @@ describe("AgentList", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.innerHTML).not.toContain("<!-- bmad-studio");
     expect(container.textContent).toContain('<img src=x onerror="alert(1)">');
-    expect(container.textContent).toContain("description ต้องแก้ก่อนบันทึก");
+    expect(container.textContent).toContain("Description must be fixed before saving");
   });
 
   it("warns while a legacy .claude/agents/.backup folder exists", async () => {

@@ -107,12 +107,12 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
     await render();
     const fields = container.querySelectorAll(".override-field");
     expect(fields).toHaveLength(3);
-    expect(fields[0].textContent).toContain("ต่อท้าย");
-    expect(fields[0].textContent).toContain("คำสั่งที่ agent รัน — ผลสูง");
-    expect(fields[1].textContent).toContain("แทนที่");
-    expect(fields[2].textContent).toContain("แทนที่ตาม key");
+    expect(fields[0].textContent).toContain("Append");
+    expect(fields[0].textContent).toContain("Agent instruction — high impact");
+    expect(fields[1].textContent).toContain("Replace");
+    expect(fields[2].textContent).toContain("Replace by key");
     expect(fields[2].querySelector("input, textarea, select")).toBeNull();
-    expect(container.querySelector(".override-effective")?.textContent).toContain("ผลหลัง merge");
+    expect(container.querySelector(".override-effective")?.textContent).toContain("Effective after merge");
     expect(container.querySelector("[role=tab][aria-selected=true]")?.textContent).toBe("Override");
   });
 
@@ -120,7 +120,7 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
     await render([basePreview]);
     type(container.querySelector<HTMLTextAreaElement>(".override-field textarea")!, "first step\n\nsecond step");
     type(container.querySelectorAll<HTMLInputElement>(".override-field input")[0], "5");
-    await act(async () => button("ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button("Validate & review changes").click());
     await flush();
     expect(previewBodies()[0]).toEqual({
       kind: "override", target: "_bmad/custom/bmad-build.toml", base_sha256: "a".repeat(64),
@@ -135,18 +135,18 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
       warnings: [{ code: "override_outside_surface", error: "นอก surface", keys: ["workflow.extra"] }],
       errors: [{ code: "override_outside_surface_unconfirmed", error: "ยืนยันก่อน" }] };
     await render([unconfirmed, { ...basePreview, warnings: unconfirmed.warnings }]);
-    act(() => button("แก้เป็นข้อความ TOML").click());
+    act(() => button("Raw TOML").click());
     type(container.querySelector<HTMLTextAreaElement>("textarea")!, "[workflow]\nextra = 1\n");
-    await act(async () => button("ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button("Validate & review changes").click());
     await flush();
     expect(container.querySelector("#review-page")).toBeNull();
     expect(container.textContent).toContain("workflow.extra");
     expect(getPending()).toBeNull();
-    await act(async () => button("ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button("Validate & review changes").click());
     expect(previewBodies()).toHaveLength(1); // ยังไม่ติ๊กยืนยัน = ไม่ส่ง
     const box = container.querySelector<HTMLInputElement>(".issue-box input[type=checkbox]")!;
     act(() => box.click());
-    await act(async () => button("ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button("Validate & review changes").click());
     await flush();
     expect(previewBodies()[1].payload).toEqual({ text: "[workflow]\nextra = 1\n", acknowledged: ["override_outside_surface"] });
     expect(container.querySelector("#review-page")).not.toBeNull();
@@ -156,7 +156,7 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
     await render();
     expect(container.querySelector("[role=tabpanel] .override-editor")).not.toBeNull();
     expect(container.querySelector(".skill-uses, .skill-detail__md")).toBeNull();
-    act(() => button("รายละเอียด").click());
+    act(() => button("Details").click());
     expect(container.querySelector(".override-editor")).toBeNull();
     expect(container.querySelector(".skill-detail__md")).not.toBeNull();
   });
@@ -168,7 +168,7 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
     type(area(), "first step\n");
     expect(area().value).toBe("first step\n");
     type(area(), "first step\n  second step  \r\n\n");
-    await act(async () => button("ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button("Validate & review changes").click());
     await flush();
     expect(previewBodies()[0].payload.set).toEqual([{ path: ["workflow", "activation_steps_append"], value: ["first step", "second step"] }]);
   });
@@ -177,9 +177,9 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
     await render();
     const input = container.querySelectorAll<HTMLInputElement>(".override-field input")[0];
     type(input, "4");
-    expect(container.querySelectorAll(".override-field")[1].textContent).toContain("แก้แล้ว");
+    expect(container.querySelectorAll(".override-field")[1].textContent).toContain("Edited");
     type(input, "3");
-    expect(container.querySelectorAll(".override-field")[1].textContent).not.toContain("แก้แล้ว");
+    expect(container.querySelectorAll(".override-field")[1].textContent).not.toContain("Edited");
   });
 
   it("personal layer writes the .user.toml file and drafts are kept per skill and layer", async () => {
@@ -194,7 +194,7 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
     act(() => button("team").click());
     expect(container.querySelectorAll<HTMLInputElement>(".override-field input")[0].value).toBe("3");
     act(() => button("personal").click());
-    await act(async () => button("ตรวจสอบและดูการเปลี่ยนแปลง").click());
+    await act(async () => button("Validate & review changes").click());
     await flush();
     const body = previewBodies()[0];
     expect(body.target).toBe("_bmad/custom/bmad-build.user.toml");

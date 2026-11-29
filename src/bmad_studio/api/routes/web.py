@@ -25,9 +25,9 @@ def _forwarded_prefix(request: Request) -> str:
     return raw if _SAFE_PREFIX.fullmatch(raw) else ""
 
 
-NOT_BUILT = """<!doctype html><html lang="th"><meta charset="utf-8"><title>bmad-studio</title>
+NOT_BUILT = """<!doctype html><html lang="en"><meta charset="utf-8"><title>bmad-studio</title>
 <body style="background:#1b2230;color:#eef2f8;font-family:system-ui,'Segoe UI',sans-serif;padding:32px">
-<p>ยังไม่ได้ build หน้าเว็บ — รัน <code>npm --prefix web run build</code> หรือ start ผ่าน start-service.ps1</p></body></html>"""
+<p>Web UI is not built — run <code>npm --prefix web run build</code> or start via start-service.ps1</p></body></html>"""
 
 
 def mount_assets(app: FastAPI, dist: Path) -> None:
@@ -38,7 +38,7 @@ def mount_assets(app: FastAPI, dist: Path) -> None:
 
 def shell(path: str, request: Request) -> Response:
     if path == "api" or path.startswith("api/"):
-        return error_response(404, "not_found", "ไม่พบสิ่งที่ร้องขอ")
+        return error_response(404, "not_found", "Requested resource not found")
     index = Path(request.app.state.settings.web_dist) / "index.html"
     if not index.is_file():
         return HTMLResponse(NOT_BUILT, status_code=503, headers={"Cache-Control": "no-store"})

@@ -58,28 +58,28 @@ def _json_kind(value: Any) -> str:
     if value is None:
         return "null"
     if isinstance(value, str):
-        return f"ข้อความ {value!r}"[:60]
+        return f"string {value!r}"[:60]
     if isinstance(value, (int, float)):
-        return f"ตัวเลข {value}"
+        return f"number {value}"
     return "array" if isinstance(value, list) else "object"
 
 
 def _skip_reason(stage: Any, state: ProjectState) -> str | None:
     if not stage.enabled:
-        return "ปิดไว้ใน flow (enabled: false)"
+        return "Disabled in flow (enabled: false)"
     if stage.condition is not None:
         known = state.flag_known(stage.condition)
         if known is None:
             return None  # ไม่มีค่า/ไม่ใช่ true-false = ไม่รู้ — ไม่ข้ามเอง (resolve_track ใส่คำเตือน)
         if known is False:
-            return f"condition {stage.condition} เป็น false ใน registry"
+            return f"Condition {stage.condition} is false in registry"
     return None
 
 
 def resolve_track(effective: Effective, track_name: str, state: ProjectState) -> dict[str, Any]:
     track = effective.flow.tracks.get(track_name)
     if track is None:
-        raise StudioError("unknown_track", f"flow ไม่มี track {track_name}", 400)
+        raise StudioError("unknown_track", f"Flow has no track {track_name}", 400)
     by_id = {s.id: s for s in track.stages}
     order = topo_order(track)
     overridden = effective.overridden.get(track_name, set())
@@ -90,10 +90,10 @@ def resolve_track(effective: Effective, track_name: str, state: ProjectState) ->
     for sid in order:
         stage = by_id[sid]
         if stage.enabled and stage.condition is not None and state.flag_known(stage.condition) is None:
-            what = ("ไม่มี " + stage.condition if stage.condition not in state.registry
-                    else f"{stage.condition} ไม่ใช่ true/false (เป็น {_json_kind(state.registry[stage.condition])})")
+            what = ("missing " + stage.condition if stage.condition not in state.registry
+                    else f"{stage.condition} is not boolean (got {_json_kind(state.registry[stage.condition])})")
             warnings.append({"code": "condition_unknown", "stage": sid,
-                             "error": f"registry {what} — ไม่ข้ามขั้น {sid} เอง ตั้งค่าเป็น true/false ใน registry"})
+                             "error": f"Registry {what} — stage {sid} was not auto-skipped; set true/false in registry"})
         reason = _skip_reason(stage, state)
         if reason is not None:
             status, note = SKIPPED, None
@@ -123,8 +123,8 @@ def resolve_track(effective: Effective, track_name: str, state: ProjectState) ->
         ok = (not cond.requirementsReady or state.flag("requirementsReady")) and state.status in cond.status
         entry = {"ok": ok, "requirementsReady": cond.requirementsReady, "status": list(cond.status),
                  "projectStatus": state.status or None,
-                 "reason": None if ok else f"เข้า track {track_name} ไม่ได้: ต้อง requirementsReady และ status ∈ "
-                                            f"{', '.join(cond.status)} (ตอนนี้ {state.status or 'ไม่มี'})"}
+                 "reason": None if ok else f"Cannot enter track {track_name}: requires requirementsReady and status in "
+                                            f"{', '.join(cond.status)} (current: {state.status or 'none'})"}
 
     # track ที่มี entry_condition (quick) = งานย่อยอิสระต่อกัน: งาน review ที่ค้างไม่ต้องรอ develop
     loose = track.entry_condition is not None
@@ -146,12 +146,12 @@ def resolve_track(effective: Effective, track_name: str, state: ProjectState) ->
         next_row = {"stage": nxt, "agent": row["agent"], "skill": row["skill"], "gate": row["gate"],
                     "optional": row["optional"], "status": row["status"], "note": row["note"]}
         if row["gate"] == "human":
-            next_row["note"] = "รอคนอนุมัติ requirement ทุกข้อที่ /review ของ app-dashboard (ไม่มีใครตั้ง flag นี้แทนได้)"
+            next_row["note"] = "Waiting for human approval of all requirements at app-dashboard /review (cannot be set automatically)"
 
     hints: list[str] = []
     if track_name == policy.FULL and state.status in DEVELOPED_STATUSES | {"developing"} and state.flag(policy.GATE_FLAG) \
             and not state.has_sprint:
-        hints.append("โปรเจกต์นี้พัฒนาแล้วก่อนมี BMAD flow: งานเล็กใช้ --track quick; ฟีเจอร์ใหญ่ส่ง architect ทำ spine แบบ brownfield")
+        hints.append("This project was developed before BMAD flow: use --track quick for small changes, or send architect to build a brownfield spine for major features")
     locked = [{"stage": sid, "reason": rows[sid]["lockReason"]} for sid in order if rows[sid]["locked"]]
     if track.entry_condition is not None:
         locked.append({"field": "entry_condition", "reason": policy.LOCK_REASON_ENTRY})
@@ -222,34 +222,34 @@ def resolve_entry(paths: VedaPaths, entry: dict[str, Any], track: str, catalog: 
     }
 
 
-STATUS_TH = {DONE: "เสร็จ", ACTIVE: "กำลังทำ", PENDING: "รอ", SKIPPED: "ข้าม"}
+STATUS_TH = {DONE: "done", ACTIVE: "active", PENDING: "pending", SKIPPED: "skipped"}
 
 
 def render_text(result: dict[str, Any]) -> str:
-    lines = [f"โปรเจกต์ {result['project']} · track {result['track']}"
+    lines = [f"Project {result['project']} · track {result['track']}"
              f" · flow: {result['flow']['default']}" + (f" + {result['flow']['overlay']}" if result['flow']['overlay'] else "")]
     nxt = result["next"]
     if result.get("entry") and not result["entry"]["ok"]:
-        lines.append(f"ขั้นถัดไป: ไม่มี — {result['entry']['reason']}")
+        lines.append(f"Next: none — {result['entry']['reason']}")
     elif nxt is None:
-        lines.append("ขั้นถัดไป: ไม่มี — flow นี้จบแล้ว")
+        lines.append("Next: none — flow complete")
     else:
         skill = f" (skill {nxt['skill']})" if nxt["skill"] else ""
         optional = " [optional]" if nxt["optional"] else ""
-        lines.append(f"ขั้นถัดไป: {nxt['stage']} → agent {nxt['agent']}{skill} · gate {nxt['gate']}{optional}")
+        lines.append(f"Next: {nxt['stage']} → agent {nxt['agent']}{skill} · gate {nxt['gate']}{optional}")
         if nxt.get("note"):
-            lines.append(f"  หมายเหตุ: {nxt['note']}")
-    lines.append("ขั้นทั้งหมด:")
+            lines.append(f"  Note: {nxt['note']}")
+    lines.append("Stages:")
     for row in result["stages"]:
-        mark = " [ล็อก]" if row["locked"] else ""
+        mark = " [locked]" if row["locked"] else ""
         extra = row["skipReason"] or row["note"]
         over = " [overlay]" if row["overridden"] else ""
         lines.append(f"  - {row['id']} ({row['agent']}): {STATUS_TH[row['status']]}{over}{mark}"
                      + (f" — {extra}" if extra else ""))
     for hint in result.get("hints", []):
-        lines.append(f"คำแนะนำ: {hint}")
+        lines.append(f"Hint: {hint}")
     for warning in result.get("warnings", []):
-        lines.append(f"คำเตือน: {warning['error']}")
+        lines.append(f"Warning: {warning['error']}")
     return "\n".join(lines) + "\n"
 
 

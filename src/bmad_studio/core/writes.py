@@ -110,9 +110,9 @@ class TextKind:
     def propose(self, target: GuardedPath, current: fs.TextDoc, payload: Mapping[str, Any]) -> Proposal:
         text = payload.get("text")
         if not isinstance(text, str):
-            raise StudioError("invalid_request", "ต้องส่ง payload.text เป็นข้อความ", 422)
+            raise StudioError("invalid_request", "payload.text must be a string", 422)
         if len(text) > fs.MAX_BYTES or len(text.encode("utf-8", "surrogatepass")) > fs.MAX_BYTES:
-            raise StudioError("file_too_large", "ไฟล์ใหญ่เกินกว่าที่สตูดิโอแก้ได้", 413)
+            raise StudioError("file_too_large", "File is too large to edit in Studio", 413)
         return Proposal(current.encode(text))
 
 
@@ -138,49 +138,49 @@ class RevertKind:
     def propose(self, target: GuardedPath, current: fs.TextDoc, payload: Mapping[str, Any]) -> Proposal:
         change_id = payload.get("change_id")
         if not valid_id(change_id):
-            raise StudioError("invalid_request", "ต้องส่ง payload.change_id ที่ถูกต้อง", 422)
+            raise StudioError("invalid_request", "A valid payload.change_id is required", 422)
         entry = next((item for item in self.state.read_changes() if item.get("change_id") == change_id), None)
         if entry is None:
-            raise StudioError("change_not_found", "ไม่พบรายการนี้ในประวัติ", 404)
+            raise StudioError("change_not_found", "Change entry not found in history", 404)
         if entry.get("path") != target.rel:
-            raise StudioError("revert_target_mismatch", "รายการนี้ไม่ใช่ของไฟล์ที่ระบุ", 422)
+            raise StudioError("revert_target_mismatch", "Change entry does not match the specified file", 422)
         backup = self.state.read_backup(change_id)
         if backup is None:
-            raise StudioError("backup_missing", "ไม่พบไฟล์สำรองของรายการนี้", 410)
+            raise StudioError("backup_missing", "Backup for this change was not found", 410)
         meta, original = backup
         existed = bool(meta.get("existed"))
         if meta.get("path") != target.rel or (existed and original is None):
-            raise StudioError("backup_missing", "ไม่พบไฟล์สำรองของรายการนี้", 410)
+            raise StudioError("backup_missing", "Backup for this change was not found", 410)
         if existed and _sha(original) != meta.get("sha256"):
-            raise StudioError("backup_corrupt", "ไฟล์สำรองเสียหาย คืนค่าไม่ได้", 422)
+            raise StudioError("backup_corrupt", "Backup file is corrupted — cannot revert", 422)
         # backup ต้องตรงกับ changelog (ทั้งมี/ไม่มีไฟล์เดิม และ hash ของฉบับเดิม) — กันการสลับโฟลเดอร์สำรอง
         if existed != (entry.get("base_sha256") is not None) or _sha(original) != entry.get("base_sha256"):
-            raise StudioError("backup_corrupt", "ไฟล์สำรองไม่ตรงกับประวัติ คืนค่าไม่ได้", 422)
+            raise StudioError("backup_corrupt", "Backup does not match changelog — cannot revert", 422)
         warnings: list[dict[str, str]] = []
         if current.sha256 != entry.get("new_sha256"):
-            warnings.append({"code": "changed_since", "error": "ไฟล์ถูกแก้ต่อหลังรายการนี้ — การคืนค่าจะทับการแก้เหล่านั้นด้วย"})
+            warnings.append({"code": "changed_since", "error": "File was modified after this change — reverting will overwrite those edits"})
         errors: list[dict[str, str]] = []
         extra: dict[str, Any] = {"reverts": change_id}
         archived = entry.get("archived_to") or entry.get("archive_to")  # archive_to = รูปแบบรายการก่อน rework
         if existed and entry.get("op") == "delete" and current.exists and target.rule == "agent":
             # คืน agent ที่ลบไปแล้วทับไฟล์ชื่อเดียวกันที่สร้างใหม่ = ไม่ทำ (AD-14: ปลายทางมีอยู่แล้ว = 409)
-            raise StudioError("conflict", "มีไฟล์ชื่อนี้อยู่แล้ว — คืนค่าการลบไม่ได้จนกว่าจะย้ายไฟล์นั้นออก", 409,
+            raise StudioError("conflict", "A file with this name already exists — move it aside before reverting the deletion", 409,
                               {"current_sha256": current.sha256})
         if existed and isinstance(archived, str) and entry.get("op") == "delete":
             if archived.startswith(LEGACY_ARCHIVE_PREFIX):
                 warnings.append({"code": "legacy_archive_left",
-                                 "error": f"รายการนี้ย้ายไฟล์ไว้ที่ {archived[:120]} (รูปแบบเก่า) — แอปคืนไฟล์จากสำรองได้ "
-                                          "แต่ไม่ลบสำเนาเก่านั้น ลบเองนอกแอปถ้าไม่ต้องการ"})
+                                 "error": f"This change archived the file to {archived[:120]} (legacy format) — Studio can restore from backup, "
+                                          "but will not delete that old archive; remove it manually if unneeded"})
             else:
                 # คืนไฟล์ + ลบสำเนาใน .veda/agent-backups ใน op เดียวกัน (AD-14) — ตรวจ path guard ตอน commit ใต้ lock
                 extra["unarchive"] = archived
-                warnings.append({"code": "archive_removed", "error": f"สำเนาที่ {archived[:120]} จะถูกลบเมื่อคืนไฟล์"})
+                warnings.append({"code": "archive_removed", "error": f"Archive at {archived[:120]} will be removed when restored"})
         if not existed:
             if not current.exists:
-                errors.append({"code": "no_change", "error": "ไฟล์นี้ไม่มีอยู่แล้ว ไม่มีอะไรต้องคืนค่า"})
+                errors.append({"code": "no_change", "error": "File no longer exists — nothing to revert"})
             return Proposal(None, warnings, errors, extra)
         if current.exists and current.raw == original:
-            errors.append({"code": "no_change", "error": "ไฟล์ตรงกับฉบับสำรองอยู่แล้ว"})
+            errors.append({"code": "no_change", "error": "File already matches the backup"})
         return Proposal(original, warnings, errors, extra)
 
 
@@ -226,21 +226,21 @@ def _dedupe(issues: list[dict[str, str]]) -> list[dict[str, str]]:
 def _whitespace_errors(current: fs.TextDoc, proposed: bytes) -> list[dict[str, str]]:
     """ปฏิเสธ proposed ที่ไม่เปลี่ยน, ต่างเฉพาะ EOL/BOM, หรือต่างเฉพาะ whitespace ทั้งไฟล์ (AD-6)."""
     if current.exists and proposed == current.raw:
-        return [{"code": "no_change", "error": "ไม่มีอะไรเปลี่ยน"}]
+        return [{"code": "no_change", "error": "No changes detected"}]
     try:
         new_doc = fs.decode(proposed)
     except StudioError:
-        return [{"code": "unsupported_encoding", "error": "ผลลัพธ์ไม่ใช่ข้อความ UTF-8"}]
+        return [{"code": "unsupported_encoding", "error": "Result is not valid UTF-8 text"}]
     if not current.exists:
         return []
     if new_doc.text == current.text:
-        return [{"code": "eol_only_change", "error": "การแก้นี้เปลี่ยนแค่ line ending/BOM ของทั้งไฟล์"}]
+        return [{"code": "eol_only_change", "error": "This edit only changes line endings or BOM"}]
     old_lines, new_lines = current.text.split("\n"), new_doc.text.split("\n")
     squash = lambda line: "".join(line.split())  # noqa: E731
     if len(old_lines) == len(new_lines) and len(old_lines) > 2:
         changed = [(a, b) for a, b in zip(old_lines, new_lines) if a != b]
         if changed and all(squash(a) == squash(b) for a, b in changed) and len(changed) * 2 > len(old_lines):
-            return [{"code": "whitespace_only_change", "error": "การแก้นี้เปลี่ยนแค่ช่องว่าง/ระยะเยื้องเกือบทั้งไฟล์"}]
+            return [{"code": "whitespace_only_change", "error": "This edit only changes whitespace/indentation across most of the file"}]
     return []
 
 
@@ -256,7 +256,7 @@ class WritePipeline:
                  rule_max_bytes: Mapping[str, int] | None = None,
                  change_validators: Mapping[str, ChangeValidator] | None = None) -> None:
         if len(secret) < 32:
-            raise ValueError("secret ต้องยาวอย่างน้อย 32 ตัวอักษร")
+            raise ValueError("secret must be at least 32 characters")
         self.guard = guard
         self.state = state
         self.kinds = dict(kinds)
@@ -297,7 +297,7 @@ class WritePipeline:
         return f"{expiry}.{self._sign(meta, session_fp, expiry)}"
 
     def _check_token(self, meta: Mapping[str, Any], token: object, session_fp: str) -> None:
-        bad = StudioError("confirm_invalid", "การยืนยันไม่ถูกต้อง เปิดตัวอย่างการแก้ใหม่", 403)
+        bad = StudioError("confirm_invalid", "Invalid confirmation token — open a new preview", 403)
         if not isinstance(token, str) or len(token) > 200:
             raise bad
         try:
@@ -311,7 +311,7 @@ class WritePipeline:
         if not hmac.compare_digest(supplied.encode("utf-8", "surrogateescape"), expected.encode()):
             raise bad
         if expiry < self.clock():
-            raise StudioError("confirm_expired", "การยืนยันหมดอายุ เปิดตัวอย่างการแก้ใหม่", 403)
+            raise StudioError("confirm_expired", "Confirmation expired — open a new preview", 403)
 
     def _validate(self, rule: str, proposed: bytes, rel: str = "") -> list[dict[str, str]]:
         """validator ของ rule นี้ (ทุก kind รวม revert); rule ใน VALIDATED_RULES ที่ไม่มี validator = ปฏิเสธ.
@@ -325,7 +325,7 @@ class WritePipeline:
                 issues = list(by_path(rel, proposed))
             return issues
         if rule in VALIDATED_RULES:
-            return [{"code": "validator_missing", "error": "ตรวจไฟล์นี้ไม่ได้ จึงบันทึกไม่ได้"}]
+            return [{"code": "validator_missing", "error": "No validator registered for this file — cannot save"}]
         return []
 
     def _validate_change(self, rule: str, rel: str, current: bytes | None,
@@ -334,7 +334,7 @@ class WritePipeline:
         check = self.change_validators.get(rule)
         if check is None:
             code = "delete_forbidden" if proposed is None else "validator_missing"
-            return [{"code": code, "error": "ตรวจไฟล์นี้ไม่ได้ จึงบันทึกไม่ได้"}], []
+            return [{"code": code, "error": "No validator registered for this file — cannot save"}], []
         errors, warnings = check(rel, current, proposed)
         return list(errors), list(warnings)
 
@@ -344,7 +344,7 @@ class WritePipeline:
         if check is not None:
             return list(check())
         if rule in VALIDATED_RULES and rule not in DELETE_WITHOUT_VALIDATOR:
-            return [{"code": "delete_forbidden", "error": "ลบไฟล์นี้ผ่านแอปไม่ได้"}]
+            return [{"code": "delete_forbidden", "error": "Deleting this file via Studio is not allowed"}]
         return []
 
     @staticmethod
@@ -362,7 +362,7 @@ class WritePipeline:
         if value is None:
             return []
         if not isinstance(value, list) or not all(v == ACK_OUTSIDE for v in value):
-            raise StudioError("invalid_request", f"payload.acknowledged รับเฉพาะ [\"{ACK_OUTSIDE}\"]", 422)
+            raise StudioError("invalid_request", f"payload.acknowledged only accepts [\"{ACK_OUTSIDE}\"]", 422)
         return value
 
     def _impact(self, guarded: GuardedPath, current: bytes | None,
@@ -384,41 +384,41 @@ class WritePipeline:
     def preview(self, request: ChangeRequest, session_fp: str, actor: str) -> dict[str, Any]:
         handler = self.kinds.get(request.kind)
         if handler is None:
-            raise StudioError("unknown_kind", "ไม่รู้จักชนิดการแก้ไขนี้", 422)
+            raise StudioError("unknown_kind", "Unknown edit kind", 422)
         guarded = self.guard.check_writable(request.target)
         if guarded.rule not in handler.rules:
-            raise StudioError("path_forbidden", "ไม่อนุญาตให้เขียนไฟล์นี้", 403, {"reason": "kind_rule"})
+            raise StudioError("path_forbidden", "Writing to this file is not allowed", 403, {"reason": "kind_rule"})
         check_target = getattr(handler, "check_target", None)
         if check_target is not None:  # kind ที่เขียนได้เฉพาะบางไฟล์ของ rule — ตรวจก่อนอ่านไฟล์/เทียบ base
             check_target(guarded)
         # ตรวจที่ถูกก่อนงานแพง (propose/diff): จำนวน preview ค้าง
         self.state.sweep_previews(TOKEN_TTL_SECONDS * 2, self.clock())
         if self.state.count_previews() >= MAX_PREVIEWS:
-            raise StudioError("too_many_previews", "มีตัวอย่างการแก้ค้างมากเกินไป รอสักครู่แล้วลองใหม่", 429)
+            raise StudioError("too_many_previews", "Too many pending previews — wait a moment and try again", 429)
         current = fs.read_doc(guarded.path, self.max_bytes)
         cap = self.rule_max_bytes.get(guarded.rule)
-        too_large = StudioError("file_too_large_for_rule", "ไฟล์ใหญ่เกินเพดานของไฟล์ชนิดนี้ — แก้ด้วยมือ", 413,
+        too_large = StudioError("file_too_large_for_rule", "File exceeds size limit for this file type — edit manually", 413,
                                 {"max_bytes": cap})
         if cap is not None and current.exists and len(current.raw) > cap:
             raise too_large
         duplicate = getattr(handler, "duplicate_code", None)
         if duplicate and request.base_sha256 is None and current.exists:
             # สร้างไฟล์ใหม่ทับชื่อที่มีอยู่ (เช่น agent ชื่อซ้ำ, REQ-042 b) — บอกเหตุผลตรง ๆ แทน conflict ทั่วไป
-            raise StudioError(duplicate, "มีไฟล์ชื่อนี้อยู่แล้ว — เลือกชื่ออื่น", 409, {"current_sha256": current.sha256})
+            raise StudioError(duplicate, "A file with this name already exists — choose another name", 409, {"current_sha256": current.sha256})
         if request.base_sha256 != current.sha256:
-            raise StudioError("conflict", "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน", 409,
+            raise StudioError("conflict", "File was modified externally while you were editing — reload first", 409,
                               {"current_sha256": current.sha256})
         proposal = handler.propose(guarded, current, request.payload)
         delete = proposal.proposed is None
         if not delete and cap is not None and len(proposal.proposed) > cap:
             raise too_large
         if not delete and len(proposal.proposed) > self.max_bytes:
-            raise StudioError("file_too_large", "ไฟล์ใหญ่เกินกว่าที่สตูดิโอแก้ได้", 413)
+            raise StudioError("file_too_large", "File is too large to edit in Studio", 413)
         errors = list(proposal.errors)
         if delete and not current.exists and not errors:
-            errors.append({"code": "no_change", "error": "ไม่มีไฟล์ให้ย้าย"})
+            errors.append({"code": "no_change", "error": "No file to remove"})
         if not delete and not os.path.isdir(os.path.dirname(os.fspath(guarded.path))):
-            errors.append({"code": "parent_missing", "error": "ไม่มีโฟลเดอร์ปลายทาง"})
+            errors.append({"code": "parent_missing", "error": "Target directory does not exist"})
         if not delete and getattr(handler, "check_whitespace", True):
             errors.extend(_whitespace_errors(current, proposal.proposed))
         change_warnings: list[dict[str, Any]] = []
@@ -436,7 +436,7 @@ class WritePipeline:
             diff = {"hunks": [], "added": 0, "removed": 0, "truncated": False,
                     "old_eof_newline": True, "new_eof_newline": True}
             if not errors:
-                errors.append({"code": "unsupported_encoding", "error": "ผลลัพธ์ไม่ใช่ข้อความ UTF-8"})
+                errors.append({"code": "unsupported_encoding", "error": "Result is not valid UTF-8 text"})
         advisory = self.advisories.get(guarded.rule)
         advice = list(advisory(guarded.rel, proposal.proposed)) if advisory is not None else []
         impact, impact_warnings = self._impact(guarded, current.raw if current.exists else None, proposal.proposed)
@@ -450,17 +450,17 @@ class WritePipeline:
             extra["acknowledged"] = acknowledged
             if ACK_OUTSIDE not in acknowledged:
                 errors.append({"code": ACK_OUTSIDE_UNCONFIRMED,
-                               "error": "มี key นอกพื้นผิวที่ปรับได้ (customize.toml) — ยืนยันคำเตือนก่อนบันทึก"})
+                               "error": "Contains keys outside the customizable surface (customize.toml) — acknowledge the warning before saving"})
         errors = _dedupe(errors)
         warnings = _dedupe(list(proposal.warnings) + change_warnings + advice + impact_warnings)
         if diff.get("truncated"):
             if getattr(handler, "allow_truncated", False):
                 warnings.append({"code": "diff_summary_only",
-                                 "error": "diff ใหญ่เกินจะแสดงรายบรรทัด — การคืนค่านี้ย้อนกลับได้จากประวัติ"})
+                                 "error": "Diff is too large to display line-by-line — this revert can be undone from history"})
             else:
                 # ผู้ใช้ต้องเห็นสิ่งที่จะเขียน (AD-5) — diff ที่ใหญ่เกินแสดงไม่ได้จึงบันทึกไม่ได้
                 errors.append({"code": "diff_too_large",
-                               "error": "การเปลี่ยนแปลงใหญ่เกินกว่าจะแสดงให้ตรวจได้ — แบ่งแก้เป็นส่วนเล็กลง"})
+                               "error": "Change is too large to preview — split into smaller edits"})
         now = self.clock()
         preview_id = uuid.uuid4().hex
         expiry = int(now) + TOKEN_TTL_SECONDS
@@ -476,7 +476,7 @@ class WritePipeline:
             "expiry": expiry, "actor": actor, "created_at": utc_iso(now),
         }
         if self.state.count_previews() >= MAX_PREVIEWS:  # ตรวจซ้ำหลังงานแพง (คำขอพร้อมกัน)
-            raise StudioError("too_many_previews", "มีตัวอย่างการแก้ค้างมากเกินไป รอสักครู่แล้วลองใหม่", 429)
+            raise StudioError("too_many_previews", "Too many pending previews — wait a moment and try again", 429)
         self.state.save_preview(preview_id, meta, b"" if delete else proposal.proposed)
         return {
             "preview_id": preview_id, "path": guarded.rel, "kind": request.kind, "op": meta["op"],
@@ -491,7 +491,7 @@ class WritePipeline:
     def commit(self, preview_id: str, confirm_token: object, session_fp: str, actor: str,
                typed_confirmation: str | None = None,
                audit: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
-        invalid = StudioError("confirm_invalid", "การยืนยันไม่ถูกต้อง เปิดตัวอย่างการแก้ใหม่", 403)
+        invalid = StudioError("confirm_invalid", "Invalid confirmation token — open a new preview", 403)
         if not valid_id(preview_id):
             raise invalid
         loaded = self.state.load_preview(preview_id)
@@ -503,10 +503,10 @@ class WritePipeline:
         if done is not None:
             return {**done, "replayed": True}
         if meta.get("errors"):
-            raise StudioError("has_errors", "แก้ปัญหาที่แจ้งก่อนจึงจะบันทึกได้", 422, {"errors": meta["errors"]})
+            raise StudioError("has_errors", "Resolve all reported errors before saving", 422, {"errors": meta["errors"]})
         if meta.get("impact") == "high":
             if not isinstance(typed_confirmation, str) or typed_confirmation.strip() != meta.get("confirm_phrase"):
-                raise StudioError("confirmation_required", "พิมพ์ชื่อไฟล์/agent ให้ตรงเพื่อยืนยัน", 400)
+                raise StudioError("confirmation_required", "Type the exact file/agent name to confirm", 400)
         delete = meta.get("op") == "delete"
         if delete:
             if proposed != b"" or meta.get("proposed_sha256") is not None:
@@ -524,10 +524,10 @@ class WritePipeline:
             guarded = self.guard.check_writable(meta["rel"])  # TOCTOU: ตรวจซ้ำใต้ lock
             original = fs.read_bytes(guarded.path, self.max_bytes)
             if _sha(original) != meta.get("base_sha256"):
-                raise StudioError("conflict", "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน", 409,
+                raise StudioError("conflict", "File was modified externally while you were editing — reload first", 409,
                                   {"current_sha256": _sha(original)})
             if not os.path.isdir(os.path.dirname(os.fspath(guarded.path))):
-                raise StudioError("parent_missing", "ไม่มีโฟลเดอร์ปลายทาง", 422)
+                raise StudioError("parent_missing", "Target directory does not exist", 422)
             # ตรวจซ้ำใต้ lock: default/catalog/overlay ของโปรเจกต์อาจเปลี่ยนระหว่าง preview กับ commit (TTL 10 นาที).
             # การลบตรวจด้วย delete validator ของ rule (ลบ flow เริ่มต้น); ลบ overlay = กลับไปใช้ default ที่ตรวจแล้ว
             if guarded.rule in CHANGE_VALIDATED_RULES:
@@ -539,8 +539,8 @@ class WritePipeline:
                                 if json.dumps(w, sort_keys=True, ensure_ascii=True) not in shown})
                 if not late and grown:
                     # คำเตือนที่ผู้ใช้ไม่ได้เห็นใน preview (เช่น guard ถูกผ่อนเพราะไฟล์/flow เปลี่ยน) — ไม่เขียน
-                    raise StudioError("warnings_changed", "ผลการตรวจเปลี่ยนไปหลังตัวอย่าง — ไม่มีอะไรถูกเขียน "
-                                      "เปิดตัวอย่างใหม่", 409, {"warnings": grown})
+                    raise StudioError("warnings_changed", "Validation warnings changed after preview — nothing was written; "
+                                      "open a new preview", 409, {"warnings": grown})
             elif not delete:
                 late = self._validate(guarded.rule, proposed, guarded.rel)
             else:
@@ -557,27 +557,27 @@ class WritePipeline:
                 if grown_keys:
                     raise StudioError(
                         "ack_stale",
-                        "key นอกพื้นผิวที่ปรับได้เปลี่ยนไปหลังตัวอย่าง (customize.toml ถูกแก้) — ไม่มีอะไรถูกเขียน "
-                        "เปิดตัวอย่างใหม่แล้วยืนยันอีกครั้ง", 409, {"keys": grown_keys})
+                        "Keys outside the customizable surface changed after preview (customize.toml was modified) — nothing was written; "
+                        "open a new preview and confirm again", 409, {"keys": grown_keys})
                 if grown:
                     raise StudioError(
                         "ux_ack_stale",
-                        "รายชื่อโปรเจกต์ที่การแก้นี้จะปิดขั้นออกแบบ UI เปลี่ยนไปหลังตัวอย่าง — ไม่มีอะไรถูกเขียน "
-                        "เปิดตัวอย่างใหม่แล้วยืนยันอีกครั้ง", 409, {"projects": grown})
+                        "The list of projects whose UX stage would be disabled changed after preview — nothing was written; "
+                        "open a new preview and confirm again", 409, {"projects": grown})
                 acknowledged = list(extra.get("acknowledged") or [])
                 if "acknowledged" in extra:
                     late = ack_errors(advice, acknowledged)
                 if any(w.get("code") in ACK_OUTSIDE_TRIGGERS for w in advice) and ACK_OUTSIDE not in acknowledged:
                     late = list(late) + [{"code": ACK_OUTSIDE_UNCONFIRMED,
-                                          "error": "มี key นอกพื้นผิวที่ปรับได้ (customize.toml เปลี่ยนหลังตัวอย่าง) — เปิดตัวอย่างใหม่"}]
+                                          "error": "Contains keys outside the customizable surface (customize.toml changed after preview) — open a new preview"}]
             check_target = getattr(self.kinds.get(str(meta.get("kind"))), "check_target", None)
             if check_target is not None:
                 check_target(guarded)  # เป้าของ kind ยังใช้ได้ (เช่น skill ยังมี customize.toml) — review 6-3 N3
             if not late and meta.get("impact") != "high" and self._impact(guarded, original, None if delete else proposed)[0] == "high":
                 # impact ตามเนื้อหาต้องไม่สูงกว่าที่ผู้ใช้ยืนยันไว้ (กันข้าม typed confirmation)
-                raise StudioError("impact_changed", "การแก้นี้ต้องยืนยันแบบพิมพ์ชื่อไฟล์ — เปิดตัวอย่างใหม่", 409)
+                raise StudioError("impact_changed", "This change now requires typed confirmation — open a new preview", 409)
             if late:
-                raise StudioError("has_errors", "ไฟล์นี้ไม่ผ่านการตรวจแล้ว (มีการเปลี่ยนแปลงหลังตัวอย่าง) — เปิดตัวอย่างใหม่",
+                raise StudioError("has_errors", "File no longer passes validation (changed after preview) — open a new preview",
                                   422, {"errors": late})
             change_id = uuid.uuid4().hex
             now = self.clock()
@@ -594,7 +594,7 @@ class WritePipeline:
                 try:
                     audit({"event": "write", "phase": "requested", **record})
                 except OSError:
-                    raise StudioError("audit_unavailable", "ระบบบันทึกไม่ได้ ไม่มีการเปลี่ยนแปลง", 503) from None
+                    raise StudioError("audit_unavailable", "Audit log unavailable — no changes were made", 503) from None
 
             def outcome(phase: str, **extra: Any) -> None:
                 if audit is None:
@@ -614,7 +614,7 @@ class WritePipeline:
                     raise
                 except OSError:
                     outcome("failed", step="archive")
-                    raise StudioError("write_failed", "ย้ายไฟล์ไปที่สำรองไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
+                    raise StudioError("write_failed", "Failed to archive file — no changes were made", 503,
                                       {"step": "archive"}) from None
             try:
                 self.state.write_backup(change_id, original, {
@@ -628,7 +628,7 @@ class WritePipeline:
                     except OSError:
                         pass
                 outcome("failed", step="backup")
-                raise StudioError("write_failed", "สำรองไฟล์เดิมไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503,
+                raise StudioError("write_failed", "Failed to back up original file — no changes were made", 503,
                                   {"step": "backup"}) from None
             try:
                 if delete:
@@ -642,7 +642,7 @@ class WritePipeline:
                     except OSError:
                         pass
                 outcome("failed", step="write")
-                raise StudioError("write_failed", "เขียนไฟล์ไม่ได้ ไม่มีอะไรถูกเปลี่ยน", 503, {"step": "write"}) from None
+                raise StudioError("write_failed", "Failed to write file — no changes were made", 503, {"step": "write"}) from None
             left: str | None = None
             if not delete and extra.get("unarchive"):
                 # ลบสำเนาก่อนเขียน changelog — ผลอยู่ในประวัติ (unarchived / archive_left) ไม่ใช่แค่ใน response
@@ -658,12 +658,12 @@ class WritePipeline:
                         except OSError:
                             pass
                     outcome("rolled_back", step="changelog")
-                    raise StudioError("write_failed", "บันทึกประวัติไม่ได้ คืนไฟล์เดิมแล้ว", 503,
+                    raise StudioError("write_failed", "Failed to write changelog — original file restored", 503,
                                       {"step": "changelog"}) from None
                 outcome("restore_failed", step="changelog")
                 # คืนไฟล์ไม่ได้ = เก็บสำเนาใน .veda/agent-backups ไว้ (lens 4 F2) และบอกที่อยู่
                 raise StudioError("restore_failed",
-                                  "บันทึกประวัติไม่ได้และคืนไฟล์เดิมไม่สำเร็จ — ไฟล์เดิมอยู่ในสำรองตาม change_id", 500,
+                                  "Failed to write changelog and failed to restore original file — backup is stored under change_id", 500,
                                   {"change_id": change_id,
                                    **({"archived_to": archived.rel} if archived is not None else {})}) from None
             outcome("committed", sha256=meta["proposed_sha256"])
@@ -684,10 +684,10 @@ class WritePipeline:
         """สำเนาไฟล์ที่กำลังลบไปที่ ``rel`` (story 7-3) — ต้องผ่าน path guard
         เป็น rule ``agent-archive`` (``.veda/agent-backups/*.md.bak``) และยังไม่มีไฟล์ (create-only); สร้างโฟลเดอร์เมื่อยังไม่มี."""
         if original is None:
-            raise StudioError("no_change", "ไม่มีไฟล์ให้ย้าย", 422)
+            raise StudioError("no_change", "No file to archive", 422)
         target = self.guard.check_writable(rel)
         if target.rule != ARCHIVE_RULE:
-            raise StudioError("path_forbidden", "ไม่อนุญาตให้เขียนไฟล์นี้", 403, {"reason": "archive_rule"})
+            raise StudioError("path_forbidden", "Writing to this file is not allowed", 403, {"reason": "archive_rule"})
         parent = target.path.parent
         if not parent.is_dir():
             fs.make_dir(parent)
@@ -695,7 +695,7 @@ class WritePipeline:
         try:
             fs.write_new_file(target.path, original)  # create-only (O_EXCL) — ไม่ทับไฟล์/ลิงก์ที่โผล่มาหลังตรวจ
         except FileExistsError:
-            raise StudioError("conflict", "มีไฟล์สำรองชื่อนี้อยู่แล้ว เปิดตัวอย่างใหม่", 409) from None
+            raise StudioError("conflict", "An archive file with this name already exists — open a new preview", 409) from None
         return target
 
     def _unarchive(self, rel: str, restored: bytes | None) -> str | None:
@@ -763,15 +763,15 @@ class WritePipeline:
     def change_diff(self, change_id: str) -> dict[str, Any]:
         """diff ของรายการหนึ่ง (ฉบับก่อน → ฉบับที่เขียน) จาก backup สำหรับโหมดอ่าน."""
         if not valid_id(change_id):
-            raise StudioError("change_not_found", "ไม่พบรายการนี้ในประวัติ", 404)
+            raise StudioError("change_not_found", "Change entry not found in history", 404)
         entry = next((e for e in self.state.read_changes() if e.get("change_id") == change_id), None)
         backup = self.state.read_backup(change_id)
         if entry is None or backup is None:
-            raise StudioError("change_not_found", "ไม่พบรายการนี้ในประวัติ", 404)
+            raise StudioError("change_not_found", "Change entry not found in history", 404)
         meta, original = backup
         new = self.state.read_backup_new(change_id)
         op = entry.get("op", "modify")
-        missing = StudioError("diff_unavailable", "ไม่มีข้อมูลพอสำหรับแสดง diff ของรายการนี้", 410)
+        missing = StudioError("diff_unavailable", "Insufficient data to display diff for this change", 410)
         if meta.get("path") != entry.get("path"):
             raise missing
         if bool(meta.get("existed")) and (original is None or _sha(original) != meta.get("sha256")):
@@ -782,6 +782,6 @@ class WritePipeline:
             old_text = fs.decode(original).text if original is not None else ""
             new_text = fs.decode(new).text if new is not None else ""
         except StudioError:
-            raise StudioError("unsupported_encoding", "แสดง diff ของรายการนี้ไม่ได้", 422) from None
+            raise StudioError("unsupported_encoding", "Cannot display diff for this change", 422) from None
         return {"change_id": change_id, "path": entry.get("path"), "op": entry.get("op", "modify"),
                 "kind": entry.get("kind", ""), "at": entry.get("at", ""), "diff": unified(old_text, new_text)}

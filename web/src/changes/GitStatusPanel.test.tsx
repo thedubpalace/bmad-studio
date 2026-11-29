@@ -81,10 +81,10 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
 
   it("GitBadge renders clean, dirty, submodule, and error states", async () => {
     for (const [state, count, expected] of [
-      ["clean", 0, "สะอาด"],
-      ["dirty", 3, "แก้แล้ว 3 ไฟล์"],
-      ["submodule", 0, "submodule มี commit ใหม่"],
-      ["error", 0, "อ่านสถานะ git ไม่ได้"],
+      ["clean", 0, "Clean"],
+      ["dirty", 3, "3 changed"],
+      ["submodule", 0, "Submodule updated"],
+      ["error", 0, "Git status unavailable"],
     ] as const) {
       fetchMock.mockResolvedValueOnce(
         json(200, { ok: true, data: { badgeState: state, studioDirtyCount: count, submodulePointerChanged: state === "submodule", repos: [] } }),
@@ -116,7 +116,7 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
       );
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain("สะอาด");
+    expect(container.textContent).toContain("Clean");
   });
 
   it("GitStatusPanel shows both repos, dimmed non-studio files, ahead count, and two-step CommitDialog without push", async () => {
@@ -186,8 +186,8 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
     // แสดง 2 repo + ahead + ไฟล์ dirty อื่นมีป้าย "ไม่ได้แก้ผ่านแอปนี้" และไม่มี checkbox
     expect(container.textContent).toContain("veda");
     expect(container.textContent).toContain(".claude/agents");
-    expect(container.textContent).toContain("ยังไม่ push (2 commit นำหน้า remote)");
-    expect(container.textContent).toContain("ไม่ได้แก้ผ่านแอปนี้");
+    expect(container.textContent).toContain("Not pushed (2 commits ahead of remote)");
+    expect(container.textContent).toContain("Not edited by studio");
     expect(container.querySelectorAll(".git-file--other input[type='checkbox']").length).toBe(0);
 
     // เปิด CommitDialog ของ .claude/agents
@@ -198,10 +198,10 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
     });
 
     const dialog = container.querySelector("[role='dialog']")!;
-    expect(dialog.textContent).toContain("ไม่ push");
+    expect(dialog.textContent).toContain("No push");
 
     // ขั้น 1 -> preview
-    const previewBtn = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent?.includes("ตรวจข้อความ commit"))!;
+    const previewBtn = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent?.includes("Preview commit message"))!;
     await act(async () => {
       previewBtn.click();
     });
@@ -213,9 +213,9 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
       confirmBtn.click();
     });
 
-    // หลัง commit submodule สำเร็จ แสดงแบนเนอร์ส้ม pointer เปลี่ยน + ปุ่ม "ไปที่ commit veda"
+    // หลัง commit submodule สำเร็จ แสดงแบนเนอร์ส้ม pointer เปลี่ยน + ปุ่ม "Commit in veda"
     expect(container.textContent).toContain("abc1234");
-    expect(container.textContent).toContain("pointer ของ .claude/agents ใน veda เปลี่ยนแล้ว — ต้อง commit แยกใน veda");
-    expect(container.textContent).toContain("ไปที่ commit veda");
+    expect(container.textContent).toContain("Submodule .claude/agents pointer changed in veda — commit separately in veda");
+    expect(container.textContent).toContain("Commit in veda");
   });
 });

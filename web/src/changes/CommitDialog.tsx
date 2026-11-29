@@ -9,14 +9,14 @@ import { th } from "../i18n/th";
 export function suggestCommitMessage(repo: GitRepoStatus, selected: string[]): string {
   if (selected.length === 1) {
     const file = selected[0];
-    if (file === ".claude/agents") return "chore: อัปเดต pointer ของ submodule .claude/agents";
-    if (repo.id === "agents") return `agent: อัปเดต ${file}`;
-    if (file.includes("flow")) return `flow: อัปเดต ${file}`;
-    if (file === "CLAUDE.md") return "docs: อัปเดต block ใน CLAUDE.md";
-    return `bmad: อัปเดต ${file}`;
+    if (file === ".claude/agents") return "chore: update .claude/agents submodule pointer";
+    if (repo.id === "agents") return `agent: update ${file}`;
+    if (file.includes("flow")) return `flow: update ${file}`;
+    if (file === "CLAUDE.md") return "docs: update bmad-studio block in CLAUDE.md";
+    return `bmad: update ${file}`;
   }
-  if (repo.id === "agents") return `agent: อัปเดต agent ${selected.length} ไฟล์`;
-  return `bmad-studio: อัปเดต ${selected.length} ไฟล์`;
+  if (repo.id === "agents") return `agent: update ${selected.length} agent files`;
+  return `bmad-studio: update ${selected.length} files`;
 }
 
 interface CommitDialogProps {

@@ -47,19 +47,19 @@ def _line(event: Any) -> int | None:
 def _decode(raw: bytes | str) -> str:
     if isinstance(raw, str):
         if len(raw) > MAX_FLOW_BYTES or len(raw.encode("utf-8", "surrogatepass")) > MAX_FLOW_BYTES:
-            raise FlowYamlError("yaml_too_large", "ไฟล์ flow ใหญ่เกินกำหนด")
+            raise FlowYamlError("yaml_too_large", "Flow file exceeds size limit")
         return raw
     if len(raw) > MAX_FLOW_BYTES:
-        raise FlowYamlError("yaml_too_large", "ไฟล์ flow ใหญ่เกินกำหนด")
+        raise FlowYamlError("yaml_too_large", "Flow file exceeds size limit")
     from bmad_studio.adapters.fs import decode  # อ่านอย่างเดียว: BOM/UTF-16 ตามที่ editor อื่นรับ
     from bmad_studio.core.errors import StudioError
 
     try:
         text = decode(raw).text
     except StudioError:
-        raise FlowYamlError("yaml_invalid", "ไฟล์ flow ไม่ใช่ข้อความ UTF-8/UTF-16") from None
+        raise FlowYamlError("yaml_invalid", "Flow file is not valid UTF-8/UTF-16 text") from None
     if len(text.encode("utf-8", "surrogatepass")) > MAX_FLOW_BYTES:  # UTF-16 นับเป็นขนาด UTF-8 เหมือนกัน
-        raise FlowYamlError("yaml_too_large", "ไฟล์ flow ใหญ่เกินกำหนด")
+        raise FlowYamlError("yaml_too_large", "Flow file exceeds size limit")
     return text
 
 
@@ -72,20 +72,20 @@ def _scan(text: str) -> None:
         for event in yaml.parse(text):
             count += 1
             if count > MAX_EVENTS:
-                raise FlowYamlError("yaml_too_large", "ไฟล์ flow มีโครงสร้างมากเกินกำหนด")
+                raise FlowYamlError("yaml_too_large", "Flow file exceeds maximum structure complexity")
             if isinstance(event, AliasEvent):
-                raise FlowYamlError("yaml_alias", "ไม่รองรับ alias (*) ใน flow — เขียนค่าซ้ำตรง ๆ", _line(event))
+                raise FlowYamlError("yaml_alias", "YAML aliases (*) are not supported in flow — repeat values directly", _line(event))
             if getattr(event, "anchor", None) is not None:
-                raise FlowYamlError("yaml_anchor", "ไม่รองรับ anchor (&) ใน flow", _line(event))
+                raise FlowYamlError("yaml_anchor", "YAML anchors (&) are not supported in flow", _line(event))
             if getattr(event, "tag", None) is not None:
-                raise FlowYamlError("yaml_tag", "ไม่รองรับ tag (!...) ใน flow", _line(event))
+                raise FlowYamlError("yaml_tag", "YAML tags (!...) are not supported in flow", _line(event))
             if isinstance(event, DocumentStartEvent):
                 if getattr(event, "version", None) is not None or getattr(event, "tags", None):
                     # %YAML 1.1 ทำให้ yes/on เป็น bool และ 010 เป็นฐาน 8 — รับเฉพาะ YAML 1.2 ค่าตั้งต้น
-                    raise FlowYamlError("yaml_directive", "ไม่รองรับ directive (%YAML/%TAG) ใน flow", _line(event))
+                    raise FlowYamlError("yaml_directive", "YAML directives (%YAML/%TAG) are not supported in flow", _line(event))
                 documents += 1
                 if documents > 1:
-                    raise FlowYamlError("yaml_multi_document", "ไฟล์ flow ต้องมี document เดียว", _line(event))
+                    raise FlowYamlError("yaml_multi_document", "Flow file must contain a single YAML document", _line(event))
             if isinstance(event, (MappingEndEvent, SequenceEndEvent)):
                 frames.pop()
                 continue
@@ -96,18 +96,18 @@ def _scan(text: str) -> None:
                 frames[-1][1] = not frames[-1][1]
             if isinstance(event, ScalarEvent):
                 if is_key and event.value == "<<":
-                    raise FlowYamlError("yaml_merge_key", "ไม่รองรับ merge key (<<) ใน flow", _line(event))
+                    raise FlowYamlError("yaml_merge_key", "YAML merge keys (<<) are not supported in flow", _line(event))
                 continue
             if is_key:
-                raise FlowYamlError("yaml_complex_key", "key ของ flow ต้องเป็นข้อความ", _line(event))
+                raise FlowYamlError("yaml_complex_key", "Flow keys must be strings", _line(event))
             frames.append([isinstance(event, MappingStartEvent), True])
             if len(frames) > MAX_DEPTH:
-                raise FlowYamlError("yaml_too_deep", "ไฟล์ flow ซ้อนลึกเกินกำหนด", _line(event))
+                raise FlowYamlError("yaml_too_deep", "Flow file nesting exceeds maximum depth", _line(event))
     except FlowYamlError:
         raise
     except Exception as exc:  # noqa: BLE001 — parser error ทุกชนิด = YAML ผิด
         mark = getattr(exc, "problem_mark", None)
-        raise FlowYamlError("yaml_invalid", "ไฟล์ flow ไม่ใช่ YAML ที่ถูกต้อง",
+        raise FlowYamlError("yaml_invalid", "Flow file is not valid YAML",
                             None if mark is None else int(mark.line) + 1) from None
 
 
@@ -121,9 +121,9 @@ def load_yaml(raw: bytes | str) -> Any:
         return yaml.load(text)
     except DuplicateKeyError as exc:
         mark = getattr(exc, "problem_mark", None)
-        raise FlowYamlError("yaml_duplicate_key", "มี key ซ้ำใน flow",
+        raise FlowYamlError("yaml_duplicate_key", "Duplicate key in flow",
                             None if mark is None else int(mark.line) + 1) from None
     except Exception as exc:  # noqa: BLE001
         mark = getattr(exc, "problem_mark", None)
         line = None if mark is None else int(mark.line) + 1
-        raise FlowYamlError("yaml_invalid", "ไฟล์ flow ไม่ใช่ YAML ที่ถูกต้อง", line) from None
+        raise FlowYamlError("yaml_invalid", "Flow file is not valid YAML", line) from None

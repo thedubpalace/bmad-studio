@@ -149,8 +149,8 @@ def file_facts(data: Mapping[str, Any]) -> list[str]:
 
 
 def _outside_issue(keys: list[str]) -> Issue:
-    return cfg.issue(ACK_OUTSIDE, "มี key ที่ไม่อยู่ในพื้นผิวที่ skill นี้เปิดให้ปรับ (customize.toml) — BMAD อาจไม่ใช้ค่าเหล่านี้ "
-                                  "หรือ skill อาจตีความต่างไป ยืนยันก่อนบันทึก", keys=keys)
+    return cfg.issue(ACK_OUTSIDE, "Contains keys outside this skill's customizable surface (customize.toml) — BMAD may ignore them "
+                                  "or interpret them differently; acknowledge before saving", keys=keys)
 
 
 def advisory(scripts: BmadScripts) -> Any:
@@ -163,7 +163,7 @@ def advisory(scripts: BmadScripts) -> Any:
         try:
             surface = load_surface(scripts, target[0])
         except (OSError, StudioError):
-            return [cfg.issue("override_surface_unreadable", "อ่าน customize.toml ของ skill ไม่ได้ — ตรวจ key นอก surface ไม่ได้")]
+            return [cfg.issue("override_surface_unreadable", "Cannot read skill customize.toml — unable to check for keys outside surface")]
         data, problem = cfg.parse_bytes(proposed)
         if surface is None or problem is not None:
             return []
@@ -173,12 +173,12 @@ def advisory(scripts: BmadScripts) -> Any:
             out.append(_outside_issue(keys))
         mismatched = type_mismatches(surface, data)
         if mismatched:
-            out.append(cfg.issue("override_type_mismatch", "ค่าบางค่าคนละชนิดกับ default ของ skill — BMAD จะใช้ค่านี้แทนทั้งค่า",
+            out.append(cfg.issue("override_type_mismatch", "Some values have a different type than the skill default — BMAD will replace the entire value",
                                  keys=mismatched[:cfg.MAX_LISTED]))
         facts = file_facts(data)
         if facts:
-            out.append(cfg.issue("persistent_facts_file", "persistent_facts อ้างไฟล์ (file:) — เนื้อไฟล์ที่ตรงกับ glob จะกลายเป็น "
-                                 "fact ของ agent ทุกครั้งที่เริ่ม skill และการแก้ไฟล์เหล่านั้นภายหลังจะไม่ผ่านหน้านี้",
+            out.append(cfg.issue("persistent_facts_file", "persistent_facts references files (file:) — matching file contents become "
+                                 "agent facts on every activation, and later edits to those files bypass this screen",
                                  keys=facts[:cfg.MAX_LISTED]))
         return out
     return check
@@ -192,8 +192,8 @@ def resolve_issues(scripts: BmadScripts, rel: str, proposed: bytes) -> list[Issu
     if load_surface(scripts, target[0]) is None:
         # fail closed (rework review): ไฟล์ override ของ skill ที่ไม่มี/อ่าน customize.toml ไม่ได้ — ตรวจ surface และ
         # resolver ไม่ได้ จึงเขียนไม่ได้ทุก kind (text/revert ด้วย); ลบไฟล์ (ย้ายไป backup) ยังทำได้
-        return [cfg.issue("override_surface_unreadable", "ไม่พบหรืออ่าน customize.toml ของ skill นี้ไม่ได้ — "
-                                                         "ตรวจ override ไม่ได้ จึงบันทึกไม่ได้")]
+        return [cfg.issue("override_surface_unreadable", "Skill customize.toml is missing or unreadable — "
+                                                         "cannot validate override; saving blocked")]
     try:
         # ชื่อไฟล์ตัวสะกดมาตรฐาน — mirror บน FS ที่สนตัวพิมพ์ต้องแทนไฟล์ที่ BMAD อ่านจริง
         scripts.resolve_customization_with(target[0], override_rel(*target), proposed)
@@ -210,7 +210,7 @@ def override_view(scripts: BmadScripts, skill: str) -> dict[str, Any]:
     """``GET /api/skills/<id>/override`` — ฟิลด์จาก surface + ค่า team/user + effective จาก script."""
     surface = load_surface(scripts, skill)
     if surface is None:
-        raise StudioError("not_customizable", "skill นี้ไม่มี customize.toml ให้ปรับ", 404)
+        raise StudioError("not_customizable", "This skill has no customize.toml", 404)
     layers = {layer: _layer(scripts, override_rel(skill, layer)) for layer in ("team", "user")}
     issues: list[Issue] = []
     try:
@@ -221,8 +221,8 @@ def override_view(scripts: BmadScripts, skill: str) -> dict[str, Any]:
     layer_leaves = {layer: cfg.leaves(info["values"]) for layer, info in layers.items()}
     all_fields = surface_fields(surface)
     if len(all_fields) > MAX_FIELDS:
-        issues.append(cfg.issue("surface_truncated", f"skill นี้มีฟิลด์ {len(all_fields)} รายการ — แสดง {MAX_FIELDS} แรก "
-                                                     "ที่เหลือแก้ในโหมดข้อความ"))
+        issues.append(cfg.issue("surface_truncated", f"This skill has {len(all_fields)} fields — showing first {MAX_FIELDS}; "
+                                                     "edit remaining fields in raw TOML mode"))
     fields = []
     for field in all_fields[:MAX_FIELDS]:
         path = tuple(field["path"])
@@ -258,15 +258,15 @@ class OverrideKind:
         """ตัวสะกดตรง (ตัวพิมพ์เล็ก) ของ skill ที่มีใน catalog และมี customize.toml — ``BMAD-BUILD.toml`` ไม่ใช่ชื่อที่ BMAD อ่าน."""
         parsed = target_of(target.rel)
         if parsed is None or load_surface(self.scripts, parsed[0]) is None:
-            raise StudioError("path_forbidden", "kind override เขียนได้เฉพาะ _bmad/custom/<skill>.toml หรือ .user.toml "
-                              "ของ skill ที่มี customize.toml", 403, {"reason": "kind_target"})
+            raise StudioError("path_forbidden", "override kind can only write _bmad/custom/<skill>.toml or .user.toml "
+                              "for a skill that has customize.toml", 403, {"reason": "kind_target"})
 
     def propose(self, target: GuardedPath, current: fs.TextDoc, payload: Mapping[str, Any]) -> Proposal:
         self.check_target(target)
         skill, _layer_name = target_of(target.rel)  # type: ignore[misc]
         acknowledged = payload.get("acknowledged", [])
         if not isinstance(acknowledged, list) or acknowledged not in ([], [ACK_OUTSIDE]):
-            raise StudioError("invalid_request", "payload.acknowledged ต้องเป็น [] หรือ [\"override_outside_surface\"]", 422)
+            raise StudioError("invalid_request", "payload.acknowledged must be [] or [\"override_outside_surface\"]", 422)
         cfg.check_size(current, payload)
         text, warnings = cfg.proposed_text(current, payload)
         proposed, encode_warnings = cfg.encode_for_bmad(current, text)
@@ -296,7 +296,7 @@ def compose_advisories(existing: Mapping[str, Any], override_advisory: Any) -> d
         try:
             out += override_advisory(rel, proposed)
         except Exception:  # noqa: BLE001 — คำเตือนต้องไม่ทำให้ preview/commit ล้ม
-            out.append(cfg.issue("override_advisory_failed", "ตรวจ override เพิ่มเติมไม่ได้ — ตรวจ diff ให้ละเอียด"))
+            out.append(cfg.issue("override_advisory_failed", "Additional override checks failed — review the diff carefully"))
         return out
 
     return {**existing, cfg.RULE: combined}

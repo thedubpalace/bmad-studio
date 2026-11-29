@@ -59,11 +59,11 @@ describe("BmadOverview", () => {
     await render();
     const text = container.textContent ?? "";
     expect(text).toContain("6.12.4");
-    expect(text).toContain("2 skill");
-    expect(text).toContain("1 agent");
-    expect(text).toContain("พบ uv");
-    expect(text).toContain("resolve_config.py ทำงานได้");
-    expect(text).toContain("มี override (team)");
+    expect(text).toContain("2 skills");
+    expect(text).toContain("1 agents");
+    expect(text).toContain("uv found");
+    expect(text).toContain("resolve_config.py working");
+    expect(text).toContain("Override (team)");
     expect(container.querySelectorAll(".status svg").length).toBe(2);
   });
 
@@ -78,7 +78,7 @@ describe("BmadOverview", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("ไม่พบ uv — ติดตั้ง uv แล้วกด ลองใหม่");
     expect(text).toContain("bmad-build");
-    const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "ลองใหม่");
+    const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry");
     expect(retry).toBeTruthy();
     await act(async () => {
       retry!.click();
@@ -87,6 +87,6 @@ describe("BmadOverview", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain("resolve_config.py ทำงานได้");
+    expect(container.textContent).toContain("resolve_config.py working");
   });
 });

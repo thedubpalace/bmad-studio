@@ -69,12 +69,12 @@ def check_resolver_project(project: str) -> str:
     :data:`MAX_RESOLVER_PROJECT`.
     """
     if not isinstance(project, str) or len(project) > MAX_RESOLVER_PROJECT:
-        raise ValueError(f"resolver_project ต้องเป็นข้อความยาวไม่เกิน {MAX_RESOLVER_PROJECT} ตัวอักษร")
+        raise ValueError(f"resolver_project must be a string up to {MAX_RESOLVER_PROJECT} characters")
     bad = next((ch for ch in project if not _project_char_ok(ch)), None)
     value = project.strip(" ").replace("\\", "/")
     if bad is not None or not value or value.startswith("-"):
-        raise ValueError("resolver_project ต้องเป็น path ที่ไม่ว่าง ไม่ขึ้นต้นด้วย - และมีเฉพาะตัวอักษร ตัวเลข ช่องว่าง "
-                         "และ / \\ : . _ -")
+        raise ValueError("resolver_project must be a non-empty path not starting with '-' containing only letters, digits, spaces, "
+                         "and / \\ : . _ -")
     return value
 
 
@@ -194,13 +194,13 @@ def parse(raw: bytes) -> Parsed:
     try:
         body.decode("utf-8")
     except UnicodeDecodeError:
-        parsed.issues.append(issue("claude_md_unsupported_encoding", "CLAUDE.md ไม่ใช่ข้อความ UTF-8 — แอปแก้ไฟล์นี้ไม่ได้"))
+        parsed.issues.append(issue("claude_md_unsupported_encoding", "CLAUDE.md is not valid UTF-8 — cannot edit in Studio"))
         return parsed
     lone = re.search(rb"\r(?!\n)", body)
     if lone is not None:  # review 5-1 N1: CR เดี่ยวเป็น EOL ของ CommonMark แต่ไม่ใช่ของ parser
         line_no = body.count(b"\n", 0, lone.start()) + 1
-        parsed.issues.append(issue("claude_md_lone_cr", f"บรรทัด {line_no}: มี CR (\\r) เดี่ยวที่ไม่ตามด้วย LF — แอปตัด"
-                                   "บรรทัดต่างจาก Markdown ได้ จึงไม่แก้ไฟล์นี้ (แก้ line ending ด้วยมือก่อน)",
+        parsed.issues.append(issue("claude_md_lone_cr", f"Line {line_no}: contains lone CR (\\r) not followed by LF — Studio may "
+                                   "split lines differently from Markdown; fix line endings manually first",
                                    line=line_no))
         return parsed
     fence: tuple[bytes, int] | None = None
@@ -229,20 +229,20 @@ def parse(raw: bytes) -> Parsed:
         if exact is None:
             if _looks_like_marker(text):
                 parsed.issues.append(issue("claude_md_marker_lookalike",
-                                           f"บรรทัด {number} หน้าตาเหมือน marker ของ bmad-studio แต่ไม่ตรงตัว "
-                                           "(ช่องว่าง/อักษรคล้าย/ตัวอักษรที่มองไม่เห็น) — แก้มือก่อน", line=number))
+                                           f"Line {number} looks like a bmad-studio marker but does not match exactly "
+                                           "(extra spaces, lookalike or invisible characters) — fix manually first", line=number))
             continue
         name, edge = exact.group(1).decode("ascii", "replace"), exact.group(2).decode("ascii")
         if name not in BLOCKS:
-            parsed.issues.append(issue("claude_md_marker_unknown", f"บรรทัด {number}: ไม่รู้จัก block ชื่อนี้", line=number))
+            parsed.issues.append(issue("claude_md_marker_unknown", f"Line {number}: unknown block name", line=number))
             continue
         if edge == "start":
             if open_block is not None:
                 parsed.issues.append(issue("claude_md_marker_nested",
-                                           f"บรรทัด {number}: เปิด block {name} ซ้อนใน {open_block[0]}", line=number))
+                                           f"Line {number}: block {name} opened inside {open_block[0]}", line=number))
                 continue
             if name in seen:
-                parsed.issues.append(issue("claude_md_marker_duplicate", f"บรรทัด {number}: block {name} ซ้ำ",
+                parsed.issues.append(issue("claude_md_marker_duplicate", f"Line {number}: duplicate block {name}",
                                            line=number, block=name))
                 continue
             seen.add(name)
@@ -250,17 +250,17 @@ def parse(raw: bytes) -> Parsed:
             continue
         if open_block is None or open_block[0] != name:
             parsed.issues.append(issue("claude_md_marker_unbalanced",
-                                       f"บรรทัด {number}: ปิด block {name} โดยไม่มีการเปิดที่ตรงกัน", line=number))
+                                       f"Line {number}: closing marker for {name} without matching start", line=number))
             continue
         first = parsed.lines[open_block[1]]
         parsed.blocks[name] = Block(name, (first.start, line.next), (first.next, line.start), open_block[1] + 1)
         open_block = None
     if fence is not None:
         parsed.issues.append(issue("claude_md_unclosed_fence",
-                                   "CLAUDE.md มี code fence ที่ไม่ได้ปิด — แอปบอกไม่ได้ว่า marker ใดอยู่ใน fence แก้มือก่อน"))
+                                   "CLAUDE.md has an unclosed code fence — Studio cannot tell which markers are fenced; fix manually first"))
     if open_block is not None:
         parsed.issues.append(issue("claude_md_marker_unbalanced",
-                                   f"บรรทัด {open_block[1] + 1}: block {open_block[0]} ไม่มี marker ปิด",
+                                   f"Line {open_block[1] + 1}: block {open_block[0]} is missing a closing marker",
                                    line=open_block[1] + 1))
     return parsed
 
@@ -294,30 +294,30 @@ def _first_diff_line(a: bytes, b: bytes) -> int:
 def _capped(issues: list[dict[str, Any]], limit: int = 20) -> list[dict[str, Any]]:
     if len(issues) <= limit:
         return issues
-    return issues[:limit] + [issue("claude_md_more_issues", f"และอีก {len(issues) - limit} ปัญหา — แก้ที่แจ้งแล้วตรวจใหม่")]
+    return issues[:limit] + [issue("claude_md_more_issues", f"and {len(issues) - limit} more issue(s) — fix reported issues and recheck")]
 
 
 def validate_change(current: bytes | None, proposed: bytes) -> list[dict[str, Any]]:
     """validator ของ rule ``claude-md`` (AD-9): ทุก kind รวม revert — bytes นอก marker ต้องเท่าไฟล์ปัจจุบัน."""
     if current is None:
-        return [issue("claude_md_missing", "ไม่พบ CLAUDE.md — แอปไม่สร้างไฟล์นี้เอง")]
+        return [issue("claude_md_missing", "CLAUDE.md not found — Studio does not create this file")]
     now = parse(current)
     if now.issues:  # แก้มือก่อน — แอปไม่เดาว่า marker ที่ผิดรูปตั้งใจหมายถึงอะไร
-        return _capped([{**i, "error": f"CLAUDE.md ปัจจุบัน: {i['error']}"} for i in now.issues])
+        return _capped([{**i, "error": f"Current CLAUDE.md: {i['error']}"} for i in now.issues])
     new = parse(proposed)
     if new.issues:
-        return _capped([{**i, "error": f"ผลลัพธ์ที่จะเขียน: {i['error']}"} for i in new.issues])
+        return _capped([{**i, "error": f"Proposed CLAUDE.md: {i['error']}"} for i in new.issues])
     (before, owned_before), (after, owned_after) = split_outside(now), split_outside(new)
     # EOL ที่ block ท้ายไฟล์ถือไว้: แทรกครั้งแรก/คืนค่าการแทรก (ฝั่งหนึ่งว่าง) ได้ แต่ห้ามเปลี่ยน CRLF↔LF ของคน
     if before != after or (owned_before and owned_after and owned_before != owned_after):
         return [issue("claude_md_outside_changed",
-                      f"การแก้นี้เปลี่ยนข้อความนอก marker ของ bmad-studio (ตั้งแต่บรรทัด {_first_diff_line(before, after)}) "
-                      "— แอปแก้ได้เฉพาะภายใน block")]
+                      f"This edit modifies text outside bmad-studio markers (starting at line {_first_diff_line(before, after)}) "
+                      "— Studio can only edit inside managed blocks")]
     return []
 
 
 def delete_issues() -> list[dict[str, Any]]:
-    return [issue("claude_md_delete_forbidden", "ลบ CLAUDE.md ผ่านแอปไม่ได้")]
+    return [issue("claude_md_delete_forbidden", "Deleting CLAUDE.md via Studio is not allowed")]
 
 
 # -- generate ---------------------------------------------------------------------------------------
@@ -379,7 +379,7 @@ def generate(paths: VedaPaths, block: str, project: str = DEFAULT_RESOLVER_PROJE
         return resolver_lines(project)
     if block == DISPATCH_BLOCK:
         return dispatch_lines(paths)
-    raise StudioError("invalid_request", "ไม่รู้จัก block นี้", 422)
+    raise StudioError("invalid_request", "Unknown block", 422)
 
 
 def render_inner(lines: list[str], eol: bytes) -> bytes:
@@ -408,7 +408,7 @@ def apply_block(raw: bytes, block: str, lines: list[str]) -> bytes:
     """bytes ใหม่ของไฟล์: แทนภายใน block เดิม หรือแทรก block ใหม่ ณ ตำแหน่งที่กำหนด — ตรวจ round-trip ก่อนคืน."""
     parsed = parse(raw)
     if parsed.issues:
-        raise StudioError("claude_md_current_invalid", "marker ใน CLAUDE.md ปัจจุบันผิดรูป", 422)
+        raise StudioError("claude_md_current_invalid", "Markers in current CLAUDE.md are malformed", 422)
     eol = parsed.eol
     inner = render_inner(lines, eol)
     body = parsed.body
@@ -427,7 +427,7 @@ def apply_block(raw: bytes, block: str, lines: list[str]) -> bytes:
     result = parsed.bom + new_body
     check = parse(result)
     if check.issues or check.inner_bytes(block) != inner or outside(check) != outside(parsed):
-        raise StudioError("claude_md_render_failed", "สร้างข้อเสนอที่ไม่แตะข้อความนอก marker ไม่ได้", 422)
+        raise StudioError("claude_md_render_failed", "Failed to generate proposal without altering text outside markers", 422)
     return result
 
 
@@ -460,13 +460,13 @@ class ClaudeMdKind:
 
         block = payload.get("block")
         if not isinstance(block, str) or block not in BLOCKS:
-            raise StudioError("invalid_request", "payload.block ต้องเป็น flow-resolver-rule หรือ dispatch-table", 422)
+            raise StudioError("invalid_request", "payload.block must be flow-resolver-rule or dispatch-table", 422)
         if set(payload) - {"block"}:
-            raise StudioError("invalid_request", "kind claude-md รับเฉพาะ payload.block (เนื้อหาสร้างโดยแอป)", 422)
+            raise StudioError("invalid_request", "claude-md kind only accepts payload.block (content is server-generated)", 422)
         if getattr(target, "rel", TARGET) != TARGET:
-            raise StudioError("path_forbidden", "kind claude-md เขียนได้เฉพาะ CLAUDE.md ที่ราก veda", 403)
+            raise StudioError("path_forbidden", "claude-md kind can only write CLAUDE.md at veda root", 403)
         if not current.exists:
-            raise StudioError("claude_md_missing", "ไม่พบ CLAUDE.md — แอปไม่สร้างไฟล์นี้เอง", 422)
+            raise StudioError("claude_md_missing", "CLAUDE.md not found — Studio does not create this file", 422)
         parsed = parse(current.raw)
         if parsed.issues:
             return Proposal(current.raw, [], validate_change(current.raw, current.raw), {"block": block})
@@ -716,9 +716,9 @@ def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> dict
     try:
         raw = fs.read_bytes(paths.claude_md)
     except StudioError as exc:  # มีไฟล์แต่อ่านไม่ได้ (ใหญ่เกิน/เป็นโฟลเดอร์) — ไม่ใช่ "ไม่พบ"
-        raw, read_issue = None, issue(exc.code, f"อ่าน CLAUDE.md ไม่ได้: {exc.message_th}")
+        raw, read_issue = None, issue(exc.code, f"Cannot read CLAUDE.md: {exc.message_th}")
     except OSError:
-        raw, read_issue = None, issue("claude_md_unreadable", "อ่าน CLAUDE.md ไม่ได้ (สิทธิ์/ไฟล์ถูกล็อก)")
+        raw, read_issue = None, issue("claude_md_unreadable", "Cannot read CLAUDE.md (permission denied or file locked)")
     parsed = parse(raw) if raw is not None else None
     issues = [read_issue] if read_issue else [] if parsed is None else _capped(parsed.issues)
     blocks = []

@@ -482,7 +482,7 @@ def test_command_in_block_runs_and_returns_json(settings: Settings) -> None:
 def test_lone_cr_fails_closed(raw: bytes) -> None:
     """review 5-1 N1: CR เดี่ยวเป็น EOL ของ CommonMark — parser ไม่เดา ไม่แก้ไฟล์."""
     issues = cm.parse(raw).issues
-    assert codes(issues) == {"claude_md_lone_cr"} and issues[0]["line"] >= 1 and "บรรทัด" in issues[0]["error"]
+    assert codes(issues) == {"claude_md_lone_cr"} and issues[0]["line"] >= 1 and "Line" in issues[0]["error"]
     with pytest.raises(StudioError) as caught:
         apply(raw, D)
     assert caught.value.code == "claude_md_current_invalid"
