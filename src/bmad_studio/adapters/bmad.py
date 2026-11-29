@@ -155,17 +155,44 @@ class BmadScripts:
             raise BmadUnavailable("script_missing", f"ไม่พบสคริปต์ {script.name} ของ BMAD ใน _bmad/scripts")
         command = [uv, "run", "--no-project", "--quiet", str(script), *args]
         try:
-            result = subprocess.run(command, cwd=self.paths.root, capture_output=True, timeout=self.timeout,
-                                    shell=False, stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
-            raise BmadUnavailable("timeout", f"สคริปต์ {script.name} ทำงานเกิน {self.timeout:g} วินาที") from None
+            proc = subprocess.Popen(
+                command,
+                cwd=self.paths.root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+            )
         except OSError:
             raise BmadUnavailable("uv_missing", "เรียก uv ไม่ได้ — ตรวจการติดตั้ง uv แล้วกด ลองใหม่") from None
-        if result.returncode != 0:
-            raise BmadUnavailable("script_failed",
-                                  f"สคริปต์ {script.name} ทำงานไม่สำเร็จ (exit {result.returncode}) — ตรวจไฟล์ config ของ BMAD")
         try:
-            return json.loads(result.stdout.decode("utf-8"))
+            stdout, _stderr = proc.communicate(timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            # retro epic-1 item 6: บน Windows uv แตก process ลูก (python) — ต้อง kill ทั้งต้นไม้เพื่อไม่ให้ค้าง
+            if os.name == "nt":
+                try:
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                        capture_output=True,
+                        timeout=5,
+                        shell=False,
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            try:
+                proc.kill()
+            except OSError:
+                pass
+            try:
+                proc.communicate(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            raise BmadUnavailable("timeout", f"สคริปต์ {script.name} ทำงานเกิน {self.timeout:g} วินาที") from None
+        if proc.returncode != 0:
+            raise BmadUnavailable("script_failed",
+                                  f"สคริปต์ {script.name} ทำงานไม่สำเร็จ (exit {proc.returncode}) — ตรวจไฟล์ config ของ BMAD")
+        try:
+            return json.loads(stdout.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             raise BmadUnavailable("bad_output", f"อ่านผลลัพธ์ของ {script.name} ไม่ได้") from None
 

@@ -39,8 +39,12 @@ export function GitStatusPanel() {
           const next: Record<string, string[]> = {};
           for (const repo of res.repos) {
             const valid = new Set((repo.studioFiles ?? []).map((f) => f.path));
-            const kept = (prev[repo.id] ?? []).filter((p) => valid.has(p));
-            next[repo.id] = kept.length > 0 ? kept : Array.from(valid);
+            if (Object.prototype.hasOwnProperty.call(prev, repo.id)) {
+              // คงการเลือกเดิม (รวมกรณีผู้ใช้ตั้งใจเอาติ๊กออกทั้งหมด — retro epic-8 A2)
+              next[repo.id] = prev[repo.id].filter((p) => valid.has(p));
+            } else {
+              next[repo.id] = Array.from(valid);
+            }
           }
           return next;
         });

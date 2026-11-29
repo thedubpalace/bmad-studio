@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import sys
 import uuid
 from urllib.parse import urlparse
 
@@ -82,7 +83,33 @@ def _session_ref(request: Request) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:12] if raw else ""
 
 
+def _warn_proxy_config(request: Request) -> None:
+    """retro epic-1 item 2: เตือนหนึ่งครั้งเมื่อเห็น header จาก proxy แต่ไม่ได้ตั้ง TRUSTED_PROXIES หรือ COOKIE_SECURE."""
+    if getattr(request.app.state, "_proxy_warned", False):
+        return
+    has_xff = bool(request.headers.get("x-forwarded-for"))
+    is_https_proxy = request.headers.get("x-forwarded-proto", "").lower() == "https"
+    if not has_xff and not is_https_proxy:
+        return
+    settings = request.app.state.settings
+    missing: list[str] = []
+    if has_xff and not settings.trusted_proxy_hosts():
+        missing.append("BMAD_STUDIO_TRUSTED_PROXIES")
+    if is_https_proxy and not settings.cookie_secure:
+        missing.append("BMAD_STUDIO_COOKIE_SECURE=1")
+    if not missing:
+        return
+    request.app.state._proxy_warned = True
+    request.app.state.audit.security({
+        "event": "proxy_misconfigured",
+        "missing": missing,
+        "peer": request.client.host if request.client else "unknown",
+    })
+    print(f"WARNING: bmad-studio ได้รับ header จาก reverse proxy แต่ยังไม่ได้ตั้ง {', '.join(missing)}", file=sys.stderr)
+
+
 async def guard(request: Request, call_next):
+    _warn_proxy_config(request)
     method, path = request.method.upper(), request.url.path
     if access_policy.is_static(method, path):
         return await call_next(request)

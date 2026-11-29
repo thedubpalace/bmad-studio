@@ -653,11 +653,17 @@ def _guard_line_sets(doc: AgentDoc) -> tuple[set[int], list[frozenset[int]]]:
     return locked, [frozenset(j for j in own if j not in locked) for i, own in designs if i not in locked]
 
 
-def _applied_notes(lines: list[str]) -> set[int]:
-    """บรรทัด note ของ 7-4 ที่ใช้แล้ว (ลบได้ทั้งบรรทัด = คืน guard ให้เข้มเหมือนเดิม; revert ของการใช้ข้อเสนอ)."""
+def _applied_notes(lines: list[str], locked: set[int], designs: list[frozenset[int]]) -> set[int]:
+    """บรรทัด note ของ 7-4 ที่ใช้แล้ว (ลบได้ทั้งบรรทัด = คืน guard ให้เข้มเหมือนเดิม; revert ของการใช้ข้อเสนอ).
+
+    defense-in-depth (retro epic-7 A1): ห้ามรวมบรรทัดใน ``locked`` และต้องเป็นบรรทัดลูกของ unit ``designReady`` เท่านั้น."""
     from bmad_studio.core.claude_md import _GUARD_APPLIED, _SCOPED_NOTE
 
-    return {i for i, line in enumerate(lines) if _GUARD_APPLIED in line and _SCOPED_NOTE in line}
+    children = {i for u in designs if len(u) > 1 for i in u if i > min(u)}
+    return {
+        i for i, line in enumerate(lines)
+        if i in children and i not in locked and _GUARD_APPLIED in line and _SCOPED_NOTE in line
+    }
 
 
 def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None, project: str | None = None) -> list[Issue]:
@@ -678,7 +684,7 @@ def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None, project: str 
 
     lines = old.text_lines
     _matches, _new, inserts = suggest(lines, project or DEFAULT_RESOLVER_PROJECT)
-    notes = _applied_notes(lines)
+    notes = _applied_notes(lines, locked, designs)
     a_start = 0 if old.fm_end is None else old.fm_end + 1
     b_start = 0 if new.fm_end is None else new.fm_end + 1
     a, b = lines[a_start:], new.text_lines[b_start:]

@@ -188,6 +188,31 @@ class LoginRateLimiter:
         for key in list(self._failures):
             self._prune(key, now)
 
+    def _evict_if_full(self, now: float) -> bool:
+        """กวาดของหมดอายุก่อน แล้วไล่เฉพาะ key ที่**ยังไม่ถูกบล็อก** (ล้มเหลวล่าสุดนานที่สุด) ออก —
+        ห้ามไล่ key ที่กำลังถูกบล็อกอยู่เด็ดขาด (retro epic-1 N5). คืน False ถ้าทุก key ถูกบล็อกอยู่แล้ว."""
+        if len(self._failures) < self.max_keys:
+            return True
+        self._sweep(now, force=True)
+        while len(self._failures) >= self.max_keys:
+            victim = next((k for k, b in self._failures.items() if len(b) < self.attempts), None)
+            if victim is None:
+                return False
+            del self._failures[victim]
+        return True
+
+    def _record_failure_locked(self, ip: str, username: str, now: float) -> None:
+        key = (ip, username)
+        bucket = self._prune(key, now)
+        if bucket is None:
+            if not self._evict_if_full(now):
+                return  # ทุก slot ถูกบล็อกอยู่ — ไม่ไล่ของที่ถูกบล็อกออก
+            bucket = deque()
+        else:
+            del self._failures[key]  # ย้ายไปท้าย = ล้มเหลวล่าสุด
+        bucket.append(now)
+        self._failures[key] = bucket
+
     def retry_after(self, ip: str, username: str, now: float | None = None) -> int | None:
         """วินาทีที่ต้องรอ ถ้าถูกบล็อกอยู่; ``None`` ถ้าลองได้."""
         now = time.time() if now is None else now
@@ -202,18 +227,26 @@ class LoginRateLimiter:
         now = time.time() if now is None else now
         with self._lock:
             self._sweep(now)
-            key = (ip, username)
-            bucket = self._prune(key, now)
-            if bucket is None:
-                if len(self._failures) >= self.max_keys:
-                    self._sweep(now, force=True)
-                while len(self._failures) >= self.max_keys:
-                    del self._failures[next(iter(self._failures))]  # ล้มเหลวล่าสุดนานที่สุด
-                bucket = deque()
-            else:
-                del self._failures[key]  # ย้ายไปท้าย = ล้มเหลวล่าสุด
-            bucket.append(now)
-            self._failures[key] = bucket
+            self._record_failure_locked(ip, username, now)
+
+    def check_and_verify(self, ip: str, username: str, verify_fn, now: float | None = None) -> tuple[bool, int | None]:
+        """ตรวจ rate limit + รัน ``verify_fn()`` + บันทึก fail ใน critical section เดียว (retro epic-1 N2).
+
+        คืน ``(ok, retry_after)``:
+        - ``(False, wait)`` เมื่อถูกบล็อกอยู่แล้ว (``verify_fn`` ไม่ถูกเรียก)
+        - ``(False, None)`` เมื่อ ``verify_fn()`` คืน False (บันทึก failure แล้วใต้ lock เดียวกัน)
+        - ``(True, None)`` เมื่อผ่าน (ยังไม่ได้ล้าง bucket — ผู้เรียกเรียก ``succeeded`` หลัง audit ผ่าน)
+        """
+        now = time.time() if now is None else now
+        with self._lock:
+            self._sweep(now)
+            bucket = self._prune((ip, username), now)
+            if bucket is not None and len(bucket) >= self.attempts:
+                return False, max(1, math.ceil(bucket[0] + self.window - now))
+            if verify_fn():
+                return True, None
+            self._record_failure_locked(ip, username, now)
+            return False, None
 
     def succeeded(self, ip: str, username: str) -> None:
         with self._lock:

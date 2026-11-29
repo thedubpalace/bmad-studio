@@ -39,21 +39,29 @@ def login(body: LoginBody, request: Request) -> JSONResponse:
     ip = auth.client_ip(request)
     username = body.username
 
-    wait = state.rate_limiter.retry_after(ip, username)
+    try:
+        creds = state.credentials.current()
+    except CredentialsUnavailable:
+        wait = state.rate_limiter.retry_after(ip, username)
+        if wait is not None:
+            state.audit.security({"event": "login", "status": 429, "code": "rate_limited", "actor": username[:100],
+                                  "ip": ip, "method": "POST", "path": "/api/login"})
+            _safe_audit(request, username, "rate_limited", ip, 429)
+            return error_response(429, "rate_limited", "พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่",
+                                  {"retry_after": wait}, headers={"Retry-After": str(wait)})
+        _safe_audit(request, username, "credentials_unavailable", ip, 503)
+        return error_response(503, "credentials_unavailable", "ระบบตรวจรหัสผ่านไม่พร้อม ยังเข้าสู่ระบบไม่ได้")
+
+    matched, wait = state.rate_limiter.check_and_verify(
+        ip, username, lambda: auth.credentials_match(creds, username, body.password),
+    )
     if wait is not None:
         state.audit.security({"event": "login", "status": 429, "code": "rate_limited", "actor": username[:100],
                               "ip": ip, "method": "POST", "path": "/api/login"})
         _safe_audit(request, username, "rate_limited", ip, 429)
         return error_response(429, "rate_limited", "พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่",
                               {"retry_after": wait}, headers={"Retry-After": str(wait)})
-    try:
-        creds = state.credentials.current()
-    except CredentialsUnavailable:
-        _safe_audit(request, username, "credentials_unavailable", ip, 503)
-        return error_response(503, "credentials_unavailable", "ระบบตรวจรหัสผ่านไม่พร้อม ยังเข้าสู่ระบบไม่ได้")
-
-    if not auth.credentials_match(creds, username, body.password):
-        state.rate_limiter.failed(ip, username)
+    if not matched:
         _safe_audit(request, username, "fail", ip, 401)
         state.audit.security({"event": "login", "status": 401, "code": "invalid_credentials",
                               "actor": username[:100], "ip": ip, "method": "POST", "path": "/api/login"})

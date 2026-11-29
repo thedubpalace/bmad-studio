@@ -1,5 +1,5 @@
-// GitBadge — แสดงสถานะ git รวมใน header/sidebar (REQ-044, UX-DR11)
-import { useCallback, useEffect, useState } from "react";
+// GitBadge — แสดงสถานะ git รวมใน header/sidebar โดยใช้ store ร่วมกันเพื่อยิง GET /api/git/status ครั้งเดียวต่อการเปลี่ยนหน้า (REQ-044, UX-DR11, retro epic-8 A1)
+import { useEffect, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
 
 import { api } from "../api/client";
@@ -9,44 +9,67 @@ import { th } from "../i18n/th";
 
 export const GIT_REFRESH_EVENT = "bmad-git-refresh";
 
+interface BadgeSnapshot {
+  status: GitStatus | null;
+  failed: boolean;
+}
+
+let snapshot: BadgeSnapshot = { status: null, failed: false };
+let inflight: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+function emit(next: BadgeSnapshot): void {
+  snapshot = next;
+  listeners.forEach((fn) => fn());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot(): BadgeSnapshot {
+  return snapshot;
+}
+
+function fetchStatus(): void {
+  if (inflight) return;
+  inflight = api
+    .get<GitStatus>("/api/git/status")
+    .then(
+      (data) => {
+        emit({ status: data, failed: false });
+      },
+      () => {
+        emit({ status: snapshot.status, failed: true });
+      },
+    )
+    .finally(() => {
+      inflight = null;
+    });
+}
+
+export function resetGitBadgeStore(): void {
+  snapshot = { status: null, failed: false };
+  inflight = null;
+}
+
 export function notifyGitChanged(): void {
-  window.dispatchEvent(new CustomEvent(GIT_REFRESH_EVENT));
+  if (listeners.size > 0) {
+    fetchStatus();
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(GIT_REFRESH_EVENT));
+  }
 }
 
 export function GitBadge() {
   const location = useLocation();
-  const [status, setStatus] = useState<GitStatus | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  const load = useCallback(() => {
-    let active = true;
-    api.get<GitStatus>("/api/git/status").then(
-      (data) => {
-        if (!active) return;
-        setStatus(data);
-        setFailed(false);
-      },
-      () => {
-        if (!active) return;
-        setFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { status, failed } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
-    const cancel = load();
-    const onRefresh = () => {
-      load();
-    };
-    window.addEventListener(GIT_REFRESH_EVENT, onRefresh);
-    return () => {
-      cancel();
-      window.removeEventListener(GIT_REFRESH_EVENT, onRefresh);
-    };
-  }, [load, location.pathname]);
+    fetchStatus();
+  }, [location.pathname]);
 
   if (failed || status?.badgeState === "error") {
     return (

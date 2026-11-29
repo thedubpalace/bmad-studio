@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setCsrfToken } from "../api/client";
 import type { GitStatus } from "../api/types";
-import { GitBadge } from "./GitBadge";
+import { GitBadge, resetGitBadgeStore } from "./GitBadge";
 import { GitStatusPanel } from "./GitStatusPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +66,7 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
+    resetGitBadgeStore();
     setCsrfToken("csrf");
     container = document.createElement("div");
     document.body.append(container);
@@ -97,8 +98,25 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
       });
       expect(container.textContent).toContain(expected);
       act(() => root.unmount());
+      resetGitBadgeStore();
       root = createRoot(container);
     }
+  });
+
+  it("two mounted GitBadge instances share a single GET /api/git/status request", async () => {
+    fetchMock.mockResolvedValue(
+      json(200, { ok: true, data: { badgeState: "clean", studioDirtyCount: 0, submodulePointerChanged: false, repos: [] } }),
+    );
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <GitBadge />
+          <GitBadge />
+        </MemoryRouter>,
+      );
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("สะอาด");
   });
 
   it("GitStatusPanel shows both repos, dimmed non-studio files, ahead count, and two-step CommitDialog without push", async () => {
