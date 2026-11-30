@@ -7,3 +7,4 @@ Web UI ครอบ BMAD Method ให้ config pipeline, เพิ่ม agent
 
 - Local port (วางแผน): 5024
 - Health check (วางแผน): `GET http://127.0.0.1:5024/health`
+- Reverse proxy / subpath (`X-Forwarded-Prefix`, `--no-proxy-headers`, `BMAD_STUDIO_TRUSTED_PROXIES`): see [docs/reverse-proxy.md](docs/reverse-proxy.md)
