@@ -120,6 +120,15 @@ def test_prefix_from_trusted_proxy_adds_meta_and_rewrites_assets(settings: Setti
     assert response.headers["cache-control"] == "no-cache"
 
 
+@pytest.mark.parametrize("trusted, prefix", [("testclient", "/studio"), ("testclient", None), ("", "/studio")])
+def test_shell_varies_on_forwarded_prefix(settings: Settings, prefix_dist: Path, trusted: str, prefix: str | None) -> None:
+    """review ab26aa7 N4: shared caches must not reuse one prefix's HTML for another (or for the root)."""
+    headers = {"X-Forwarded-Prefix": prefix} if prefix else {}
+    response = _prefix_client(settings, prefix_dist, trusted=trusted).get("/p/x", headers=headers)
+    vary = [item.strip().lower() for item in response.headers.get("vary", "").split(",")]
+    assert "x-forwarded-prefix" in vary
+
+
 @pytest.mark.parametrize("raw, expected", [("/studio/", "/studio"), ("/team/studio", "/team/studio"),
                                            ("  /studio  ", "/studio"), ("/s_1-x", "/s_1-x")])
 def test_prefix_is_normalised(settings: Settings, prefix_dist: Path, raw: str, expected: str) -> None:

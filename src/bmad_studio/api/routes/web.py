@@ -43,6 +43,8 @@ def shell(path: str, request: Request) -> Response:
     if not index.is_file():
         return HTMLResponse(NOT_BUILT, status_code=503, headers={"Cache-Control": "no-store"})
     prefix = _forwarded_prefix(request)
+    # the same URL gives different HTML per trusted X-Forwarded-Prefix: shared caches must key on it (review ab26aa7 N4)
+    headers = {"Cache-Control": "no-cache", "Vary": "X-Forwarded-Prefix"}
     if prefix:
         html = index.read_text(encoding="utf-8")
         meta = f'<meta name="bmad-base" content="{prefix}" />'
@@ -51,8 +53,8 @@ def shell(path: str, request: Request) -> Response:
         else:
             html = meta + html
         html = html.replace('"/assets/', f'"{prefix}/assets/')
-        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
-    return FileResponse(index, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(html, headers=headers)
+    return FileResponse(index, media_type="text/html; charset=utf-8", headers=headers)
 
 
 def install_shell(app: FastAPI) -> None:
