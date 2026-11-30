@@ -1,0 +1,6 @@
+# Byte-exact templates: tests compare the bytes the app writes (LF, from read_text) with these files, so they
+# must be LF on every checkout whatever core.autocrlf says (review ab26aa7 N5). A CRLF checkout of
+# defaults/flow.default.yaml fails tests/test_flow_revert.py.
+src/bmad_studio/defaults/** text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
