@@ -11,6 +11,11 @@ export function getBasePath(): string {
   return raw.endsWith("/") ? raw.slice(0, -1) : raw;
 }
 
+/** BrowserRouter basename: undefined at the root so the router keeps its default. */
+export function routerBasename(): string | undefined {
+  return getBasePath() || undefined;
+}
+
 export type AuthProblem = "expired" | "csrf";
 
 export class ApiError extends Error {

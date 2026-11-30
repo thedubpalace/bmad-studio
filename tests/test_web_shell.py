@@ -78,6 +78,77 @@ def test_session_exposes_review_url(settings: Settings, client: TestClient) -> N
     assert "review_url" not in client.post("/api/logout", headers={"X-CSRF-Token": data["csrf"]}).json()["data"]
 
 
+# --- subpath reverse proxy: X-Forwarded-Prefix (review ab26aa7 B1) ---
+
+PREFIX_INDEX = ('<!doctype html><html lang="en"><head><meta charset="utf-8" />'
+                '<script type="module" crossorigin src="/assets/app.js"></script>'
+                '<link rel="stylesheet" crossorigin href="/assets/app.css"></head>'
+                '<body><div id="root"></div></body></html>')
+
+# value as the proxy sends it -> nothing may reach the HTML (no meta, no asset rewrite)
+HOSTILE_PREFIXES = [
+    '/a"><script>alert(1)</script>', "/a'b", "/a<b", "//evil.com", "/\\evil.com", "/a/../b", "/..", "/%2e%2e",
+    "/a b", "/a;b", "/a?x", "/a#x", "/a//b", "/a,/b", "studio", "/", "", "   ", "https://evil.com/x",
+    "javascript:alert(1)", "/caf\xe9".encode("utf-8"), "/ส".encode("utf-8"), "/a/./b", "/a:b", "/a@b",
+]
+
+
+@pytest.fixture
+def prefix_dist(tmp_path: Path) -> Path:
+    root = tmp_path / "pdist"
+    (root / "assets").mkdir(parents=True)
+    (root / "index.html").write_text(PREFIX_INDEX, encoding="utf-8")
+    (root / "assets" / "app.js").write_text("console.log('x')", encoding="utf-8")
+    return root
+
+
+def _prefix_client(settings: Settings, dist: Path, *, trusted: str) -> TestClient:
+    return TestClient(create_app(settings.model_copy(update={"web_dist": dist, "trusted_proxies": trusted})))
+
+
+@pytest.mark.parametrize("path", ["/", "/p/bmad-studio/flow"])
+def test_prefix_from_trusted_proxy_adds_meta_and_rewrites_assets(settings: Settings, prefix_dist: Path, path: str) -> None:
+    client = _prefix_client(settings, prefix_dist, trusted="testclient")
+    response = client.get(path, headers={"X-Forwarded-Prefix": "/studio"})
+    assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
+    html = response.text
+    assert html.count('<meta name="bmad-base" content="/studio" />') == 1
+    assert html.index("<head>") < html.index('name="bmad-base"')
+    assert 'src="/studio/assets/app.js"' in html and 'href="/studio/assets/app.css"' in html
+    assert '"/assets/' not in html
+    assert response.headers["cache-control"] == "no-cache"
+
+
+@pytest.mark.parametrize("raw, expected", [("/studio/", "/studio"), ("/team/studio", "/team/studio"),
+                                           ("  /studio  ", "/studio"), ("/s_1-x", "/s_1-x")])
+def test_prefix_is_normalised(settings: Settings, prefix_dist: Path, raw: str, expected: str) -> None:
+    html = _prefix_client(settings, prefix_dist, trusted="testclient").get("/", headers={"X-Forwarded-Prefix": raw}).text
+    assert f'<meta name="bmad-base" content="{expected}" />' in html
+    assert f'src="{expected}/assets/app.js"' in html
+
+
+def test_prefix_from_untrusted_peer_is_ignored(settings: Settings, prefix_dist: Path) -> None:
+    for trusted in ("", "10.0.0.1", "127.0.0.1", "TESTCLIENT"):
+        response = _prefix_client(settings, prefix_dist, trusted=trusted).get("/", headers={"X-Forwarded-Prefix": "/studio"})
+        assert response.status_code == 200
+        assert response.content == PREFIX_INDEX.encode("utf-8"), trusted  # byte-identical index.html
+
+
+@pytest.mark.parametrize("value", HOSTILE_PREFIXES)
+def test_hostile_prefix_never_reaches_html(settings: Settings, prefix_dist: Path, value: str | bytes) -> None:
+    response = _prefix_client(settings, prefix_dist, trusted="testclient").get("/", headers={"X-Forwarded-Prefix": value})
+    assert response.status_code == 200
+    assert response.content == PREFIX_INDEX.encode("utf-8")
+    assert "bmad-base" not in response.text and "Location" not in response.headers
+
+
+def test_prefix_never_changes_api_or_assets(settings: Settings, prefix_dist: Path) -> None:
+    client = _prefix_client(settings, prefix_dist, trusted="testclient")
+    headers = {"X-Forwarded-Prefix": "/studio"}
+    assert client.get("/assets/app.js", headers=headers).text == "console.log('x')"
+    assert client.get("/api/unknown", headers=headers).json()["code"] == "not_allowed"
+
+
 def test_generated_ts_types_are_current() -> None:
     schema = create_app(Settings(_env_file=None), check=False).openapi()
     generated = render_ts(schema)
