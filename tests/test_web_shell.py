@@ -1,6 +1,7 @@
 """Story 1.4 — FastAPI เสิร์ฟ SPA shell, deep link, static assets, OpenAPI → TS types."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -147,6 +148,31 @@ def test_prefix_never_changes_api_or_assets(settings: Settings, prefix_dist: Pat
     headers = {"X-Forwarded-Prefix": "/studio"}
     assert client.get("/assets/app.js", headers=headers).text == "console.log('x')"
     assert client.get("/api/unknown", headers=headers).json()["code"] == "not_allowed"
+
+
+REAL_DIST = REPO_ROOT / "web" / "dist"
+
+
+@pytest.mark.skipif(not (REAL_DIST / "index.html").is_file(), reason="web/dist not built (npm --prefix web run build)")
+def test_real_build_has_no_root_absolute_asset_url_under_prefix(settings: Settings) -> None:
+    """review ab26aa7 B2: every asset reference in the shell and in CSS must resolve under the subpath."""
+    client = _prefix_client(settings, REAL_DIST, trusted="testclient")
+    html = client.get("/p/x/flow", headers={"X-Forwarded-Prefix": "/studio"}).text
+    assert '"/assets/' not in html and "'/assets/" not in html
+    css_files = sorted((REAL_DIST / "assets").glob("*.css"))
+    assert css_files
+    for css in css_files:
+        served = client.get(f"/assets/{css.name}", headers={"X-Forwarded-Prefix": "/studio"})
+        assert served.status_code == 200
+        urls = re.findall(r"url\(\s*['\"]?([^'\")]+)", served.text)
+        root_absolute = [u for u in urls if u.startswith("/") or "://" in u]
+        assert not root_absolute, f"{css.name}: {root_absolute} breaks under a subpath (relative url expected)"
+
+
+def test_vite_emits_relative_css_urls() -> None:
+    """Guard for builds made elsewhere (CI/Docker): CSS asset URLs must stay relative to the CSS file (B2)."""
+    config = (REPO_ROOT / "web" / "vite.config.ts").read_text(encoding="utf-8")
+    assert "renderBuiltUrl" in config and 'hostType === "css"' in config and "relative: true" in config
 
 
 def test_generated_ts_types_are_current() -> None:

@@ -13,6 +13,14 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     assetsInlineLimit: 0,
   },
+  experimental: {
+    // CSS url() relative to the CSS file (both live in /assets/), so it still resolves when a reverse proxy serves
+    // the app under a subpath (X-Forwarded-Prefix). index.html stays root-absolute and is rewritten by the server;
+    // a relative base for everything would break deep links. (review ab26aa7 B2)
+    renderBuiltUrl(_filename, { hostType }) {
+      return hostType === "css" ? { relative: true } : undefined;
+    },
+  },
   server: {
     host: "127.0.0.1",
     proxy: { "/api": backend, "/health": backend },
