@@ -57,7 +57,9 @@ def main(argv: list[str] | None = None) -> int:
 
         from bmad_studio.api.app import build_checked_app
 
-        uvicorn.run(build_checked_app(), host=DEFAULT_HOST, port=args.port, workers=1)
+        # proxy_headers=False: keep request.client.host as the real TCP peer so BMAD_STUDIO_TRUSTED_PROXIES decides
+        # which X-Forwarded-* to trust (same as start-service.ps1 --no-proxy-headers; review ab26aa7 N1)
+        uvicorn.run(build_checked_app(), host=DEFAULT_HOST, port=args.port, workers=1, proxy_headers=False)
         return 0
     if args.command == "openapi":
         from bmad_studio.cli.openapi_ts import render_ts
