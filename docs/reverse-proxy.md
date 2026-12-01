@@ -32,14 +32,15 @@ If bmad-studio receives `X-Forwarded-For` while `BMAD_STUDIO_TRUSTED_PROXIES` is
 
 ## 3. Headers bmad-studio reads
 
-These are read **only when the TCP peer is listed in `BMAD_STUDIO_TRUSTED_PROXIES`**. From any other peer they
-are ignored.
+These are **acted on only when the TCP peer is listed in `BMAD_STUDIO_TRUSTED_PROXIES`**. From any other peer
+they change no decision. One exception: bmad-studio also checks `X-Forwarded-For` and `X-Forwarded-Proto` from
+**every** peer, only to raise the misconfiguration warning in section 2.
 
 | Header | Used for |
 |---|---|
 | `X-Forwarded-For` | Client IP for the login rate limit and the audit log (rightmost hop that is not a trusted proxy). |
 | `X-Forwarded-Host` | Extra host names accepted by the `Origin` check on mutations. Send the public host name. |
-| `X-Forwarded-Proto` | Only for the misconfiguration warning above. |
+| `X-Forwarded-Proto` | Only for the misconfiguration warning in section 2. |
 | `X-Forwarded-Prefix` | Subpath the app is served under (see below). |
 
 ## 4. Serving under a subpath (`X-Forwarded-Prefix`)
