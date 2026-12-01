@@ -151,7 +151,7 @@ def read_doc(path: Path | str, max_bytes: int = MAX_BYTES) -> TextDoc:
 
 
 def _too_large() -> StudioError:
-    return StudioError("file_too_large", "File is too large to edit in Studio", 413, {"max_bytes": MAX_BYTES})
+    return StudioError("file_too_large", "File is too large to edit in bmad-studio", 413, {"max_bytes": MAX_BYTES})
 
 
 def _not_a_file() -> StudioError:
@@ -159,7 +159,7 @@ def _not_a_file() -> StudioError:
 
 
 def _unsupported() -> StudioError:
-    return StudioError("unsupported_encoding", "File encoding is not supported — cannot edit in Studio", 422)
+    return StudioError("unsupported_encoding", "File encoding is not supported — cannot edit in bmad-studio", 422)
 
 
 def write_bytes_atomic(path: Path | str, data: bytes) -> None:

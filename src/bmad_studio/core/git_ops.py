@@ -210,7 +210,7 @@ class GitService:
         elif agents_studio:
             can_commit_veda = False
             veda_blocked_reason = (
-                f"Submodule .claude/agents has {len(agents_studio)} uncommitted Studio file(s) — "
+                f"Submodule .claude/agents has {len(agents_studio)} uncommitted bmad-studio file(s) — "
                 "commit .claude/agents first"
             )
         else:
@@ -275,7 +275,7 @@ class GitService:
         if repo == "veda" and not repo_info["canCommit"]:
             raise StudioError(
                 "git_submodule_dirty",
-                repo_info["blockedReason"] or "Submodule .claude/agents has uncommitted Studio files — commit it first",
+                repo_info["blockedReason"] or "Submodule .claude/agents has uncommitted bmad-studio files — commit it first",
                 409,
             )
         allowed = {f["path"]: f for f in repo_info["studioFiles"]}
@@ -283,7 +283,7 @@ class GitService:
         if rejected:
             raise StudioError(
                 "git_file_not_allowed",
-                "Some selected files were not edited in Studio or have no pending changes — only dirty Studio files can be committed",
+                "Some selected files were not edited in bmad-studio or have no pending changes — only dirty bmad-studio files can be committed",
                 422,
                 {"files": rejected[:20]},
             )

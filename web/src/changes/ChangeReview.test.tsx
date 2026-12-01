@@ -170,7 +170,7 @@ describe("ChangeReview", () => {
     expect(panel.textContent).toContain("Effective values changed for 3 keys");
     expect(panel.textContent).toContain("Thai");
     expect(panel.textContent).toContain("(removed)");
-    expect(panel.textContent).toContain("and 1 more keys");
+    expect(panel.textContent).toContain("and 1 more key (");
     expect(panel.textContent).toContain("personal override");
     expect(Array.from(container.querySelectorAll(".issue-keys__key")).map((k) => k.textContent)).toEqual(["core.document_output_language"]);
   });

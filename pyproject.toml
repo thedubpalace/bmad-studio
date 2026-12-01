@@ -1,7 +1,7 @@
 [project]
 name = "bmad-studio"
 version = "0.1.0"
-description = "Web UI ครอบ BMAD Method ของ Veda: config pipeline, agent และ flow ต่อโปรเจกต์"
+description = "Web UI around the BMAD Method in Veda: pipeline config, agents and per-project flows"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [

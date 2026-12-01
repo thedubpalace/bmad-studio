@@ -56,13 +56,13 @@ def _pipeline(request: Request):
 
 @router.get("/api/changes", response_model=ChangeListEnvelope, responses=CHANGE_ERRORS)
 def history(request: Request, limit: int = Query(default=200, ge=1, le=500)) -> JSONResponse:
-    """ประวัติการเขียนของแอป ล่าสุดก่อน (REQ-043, story 2-4)."""
+    """The app's write history, newest first (REQ-043, story 2-4)."""
     return ok(_pipeline(request).history(limit))
 
 
 @router.get("/api/changes/{change_id}", response_model=ChangeDiffEnvelope, responses=CHANGE_ERRORS)
 def change_diff(change_id: str, request: Request) -> JSONResponse:
-    """diff ของรายการหนึ่งแบบอ่านอย่างเดียว."""
+    """Read-only diff of one history entry."""
     return ok(_pipeline(request).change_diff(change_id))
 
 

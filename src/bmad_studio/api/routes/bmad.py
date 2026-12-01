@@ -50,5 +50,5 @@ def inventory(request: Request) -> JSONResponse:
 
 @router.get("/api/bmad/config", response_model=ConfigViewEnvelope, responses=ERRORS)
 async def bmad_config(request: Request) -> JSONResponse:
-    """config 3 ชั้น (REQ-040): base/effective จาก resolve_config.py เท่านั้น (AD-10)."""
+    """Three-layer config (REQ-040): base/effective come only from resolve_config.py (AD-10)."""
     return ok(await run_in_threadpool(config_view, request.app.state.bmad))

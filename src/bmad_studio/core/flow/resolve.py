@@ -222,7 +222,7 @@ def resolve_entry(paths: VedaPaths, entry: dict[str, Any], track: str, catalog: 
     }
 
 
-STATUS_TH = {DONE: "done", ACTIVE: "active", PENDING: "pending", SKIPPED: "skipped"}
+STATUS_LABEL = {DONE: "done", ACTIVE: "active", PENDING: "pending", SKIPPED: "skipped"}
 
 
 def render_text(result: dict[str, Any]) -> str:
@@ -244,7 +244,7 @@ def render_text(result: dict[str, Any]) -> str:
         mark = " [locked]" if row["locked"] else ""
         extra = row["skipReason"] or row["note"]
         over = " [overlay]" if row["overridden"] else ""
-        lines.append(f"  - {row['id']} ({row['agent']}): {STATUS_TH[row['status']]}{over}{mark}"
+        lines.append(f"  - {row['id']} ({row['agent']}): {STATUS_LABEL[row['status']]}{over}{mark}"
                      + (f" — {extra}" if extra else ""))
     for hint in result.get("hints", []):
         lines.append(f"Hint: {hint}")

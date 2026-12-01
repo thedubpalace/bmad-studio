@@ -187,7 +187,7 @@ describe("GitBadge & GitStatusPanel (Epic 8)", () => {
     expect(container.textContent).toContain("veda");
     expect(container.textContent).toContain(".claude/agents");
     expect(container.textContent).toContain("Not pushed (2 commits ahead of remote)");
-    expect(container.textContent).toContain("Not edited by studio");
+    expect(container.textContent).toContain("Not edited by bmad-studio");
     expect(container.querySelectorAll(".git-file--other input[type='checkbox']").length).toBe(0);
 
     // เปิด CommitDialog ของ .claude/agents

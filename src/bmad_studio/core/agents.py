@@ -365,7 +365,7 @@ def semantic_issues(old_description: str | None, new_description: str,
     out: list[Issue] = []
     if old_description is not None and new_description != old and             (ANY_FLAG.search(skeleton(old)) or ANY_FLAG.search(skeleton(new_description))):
         out.append(issue("agent_description_gate_locked",
-                         "Descriptions referencing requirementsReady/planReady/designReady cannot be edited in Studio — edit manually"))
+                         "Descriptions referencing requirementsReady/planReady/designReady cannot be edited in bmad-studio — edit manually"))
     added = semantic_keys(new_description) - semantic_keys(old)
     if added:
         out.append(issue("agent_description_instruction",
@@ -594,14 +594,14 @@ def guard_issues(old: AgentDoc | None, new: AgentDoc | None) -> tuple[list[Issue
     if old is None:
         if new_locked:
             warnings.append(_unit_issue(new_locked, "agent_new_gate_reference",
-                                        "New agent references locked gates (requirementsReady/planReady) — once saved, those clauses cannot be edited in Studio"))
+                                        "New agent references locked gates (requirementsReady/planReady) — once saved, those clauses cannot be edited in bmad-studio"))
     elif [u.key for u in old_locked] != [u.key for u in new_locked]:
         new_keys = Counter(u.key for u in new_locked)
         old_keys = Counter(u.key for u in old_locked)
         gone = [u for u in old_locked if old_keys[u.key] > new_keys[u.key]] or old_locked
         added = [u for u in new_locked if new_keys[u.key] > old_keys[u.key]]
         errors.append(_unit_issue(gone + added, "agent_locked_guard",
-                                  "Guards referencing requirementsReady/planReady cannot be modified, deleted, moved, or added in Studio "
+                                  "Guards referencing requirementsReady/planReady cannot be modified, deleted, moved, or added in bmad-studio "
                                   "(including rewording, splitting bullets, adding comments/code fences, or changing section headings) — edit manually"))
     old_design = Counter(u.key for u in before if u.flag == "design")
     new_design = Counter(u.key for u in after if u.flag == "design")
@@ -704,7 +704,7 @@ def locked_body_issues(old: AgentDoc | None, new: AgentDoc | None, project: str 
     if not bad:
         return []
     return [issue("agent_locked_body",
-                  "This file has guards referencing requirementsReady/planReady — Studio only allows removing an entire designReady clause "
+                  "This file has guards referencing requirementsReady/planReady — bmad-studio only allows removing an entire designReady clause "
                   "or applying the exact designReady resolver suggestion from /changes; edit other text manually",
                   lines=bad[:MAX_LISTED])]
 
@@ -830,7 +830,7 @@ def validate_change(old: bytes | None, new: bytes | None, *, rel: str,
                                   [o for o in context.others if o != stem])
     if old_doc is None and _normal_body(new_doc) and _normal_body(new_doc) in context.locked_bodies:
         errors.append(issue("agent_copy_of_locked", "body duplicates an existing agent with locked guards verbatim — cloning gated agents "
-                            "via Studio is not allowed (use git outside Studio)"))
+                            "via bmad-studio is not allowed (use git outside bmad-studio)"))
     if old_doc is None:
         clash = sorted(o for o in context.others if o != stem and _names_confusable(stem, o))
         if clash:
@@ -1173,7 +1173,7 @@ def compose(current: fs.TextDoc, fields: Mapping[str, str | None], body: str) ->
 def _check_name(target_stem: str, fields: Mapping[str, str | None]) -> list[Issue]:
     name = fields.get("name")
     if name is not None and name is not KEEP and name != target_stem:
-        return [issue("agent_name_mismatch", "name must match filename (renaming agents via Studio is not supported)")]
+        return [issue("agent_name_mismatch", "name must match filename (renaming agents via bmad-studio is not supported)")]
     return []
 
 
@@ -1289,7 +1289,7 @@ def check_draft(paths: VedaPaths, name: str, payload: Mapping[str, Any],
     if payload.get("create") and current.exists:
         return {"errors": [issue("agent_name_taken", "An agent with this name already exists")], "warnings": [], "exists": True}
     if current.exists and parse(current.raw).issues:
-        return {"errors": [issue("agent_not_editable", "This agent file has a format Studio cannot edit — edit manually first")],
+        return {"errors": [issue("agent_not_editable", "This agent file has a format bmad-studio cannot edit — edit manually first")],
                 "warnings": [], "exists": True}
     fields, body, errors = _payload_fields(payload)
     errors += _check_name(name, fields)

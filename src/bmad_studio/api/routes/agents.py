@@ -36,7 +36,7 @@ class AgentDraftBody(BaseModel):
 
 @router.post("/api/agents/{name}/validate", response_model=AgentDraftCheckEnvelope, responses=ERRORS)
 async def validate_draft(name: str, body: AgentDraftBody, request: Request) -> JSONResponse:
-    """ตรวจ draft ของฟอร์ม agent ทันที (REQ-042 b, story 7-2) ด้วย validator ตัวเดียวกับ pipeline — ไม่เขียนไฟล์."""
+    """Validate an agent form draft live (REQ-042 b, story 7-2) with the same validator as the pipeline; writes nothing."""
     payload = {"fields": body.fields, "create": body.create}
     return ok(await run_in_threadpool(check_draft, request.app.state.bmad.paths, name, payload,
                                       request.app.state.settings.resolver_project))

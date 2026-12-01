@@ -3,24 +3,34 @@
 AC (d) served HTML has ``lang="en"`` · (e) no Thai (U+0E00-U+0E7F) in user-facing strings of the UI and of the
 server/CLI · (f) the i18n module is named after its language and nothing imports ``i18n/th``.
 
+The web sources are scanned by ``web/src/language.test.ts`` (vitest, real parser for comments). This file covers
+the server, the CLI (including ``openapi`` and ``flow schema`` output), package metadata, stylesheets, the
+default flow template and the HTML entry page.
+
 Thai stays allowed where it is data, not product text: content the app writes into veda (CLAUDE.md marker
-blocks, the new-agent template; veda docs are Thai) and detectors that must recognise Thai wording. Those are
-listed by name in ``PY_ALLOWED`` so a new Thai error message in the same module still fails.
+blocks, the new-agent template; veda docs are Thai) and regex patterns that must recognise Thai wording. Those are
+listed by name in ``PY_ALLOWED`` so a new Thai error message in the same module still fails. Comments and
+docstrings may be in any language, except docstrings that reach users (OpenAPI is checked separately).
 """
 from __future__ import annotations
 
 import ast
+import json
 import re
+import tomllib
 from pathlib import Path
 
-import pytest
+from ruamel.yaml import YAML
 
+from bmad_studio.cli.main import _openapi
 from bmad_studio.core.flow.schema import json_schema_text
 from bmad_studio.core.settings import REPO_ROOT
 
 THAI = re.compile("[฀-๿]")
 WEB_SRC = REPO_ROOT / "web" / "src"
 PY_SRC = REPO_ROOT / "src" / "bmad_studio"
+REGEX_CALLS = {"re.compile", "re.search", "re.match", "re.fullmatch", "re.finditer", "re.findall", "re.sub",
+               "re.split"}
 
 # (module path relative to src/bmad_studio, enclosing def or assignment target) -> why Thai is allowed
 PY_ALLOWED: dict[tuple[str, str], str] = {
@@ -34,59 +44,16 @@ PY_ALLOWED: dict[tuple[str, str], str] = {
 }
 
 
-def _strip_ts_comments(source: str) -> str:
-    """Blank out // and /* */ comments; keep string, template and JSX text (comments may be in any language)."""
-    out: list[str] = []
-    i, n, quote = 0, len(source), None
-    while i < n:
-        ch = source[i]
-        if quote is None:
-            if source.startswith("//", i):
-                end = source.find("\n", i)
-                end = n if end < 0 else end
-                out.append(" " * (end - i))
-                i = end
-                continue
-            if source.startswith("/*", i):
-                end = source.find("*/", i + 2)
-                end = n if end < 0 else end + 2
-                out.append(re.sub(r"[^\n]", " ", source[i:end]))
-                i = end
-                continue
-            if ch in "\"'`":
-                quote = ch
-            out.append(ch)
-            i += 1
-        else:
-            if ch == "\\":
-                out.append(source[i:i + 2])
-                i += 2
-                continue
-            if ch == quote or (ch == "\n" and quote != "`"):
-                quote = None
-            out.append(ch)
-            i += 1
-    return "".join(out)
-
-
-def _ts_sources() -> list[Path]:
-    return [p for p in sorted(WEB_SRC.rglob("*.ts*")) if ".test." not in p.name and p.suffix in {".ts", ".tsx"}]
-
-
-def test_ts_comment_stripper_keeps_strings_and_drops_comments() -> None:
-    stripped = _strip_ts_comments('const a = "ก"; // ข\n/* ค */ const b = `ง ${x}`; const c = "http://x";\n<p>จ</p>')
-    assert "ก" in stripped and "ง" in stripped and "จ" in stripped and "http://x" in stripped
-    assert "ข" not in stripped and "ค" not in stripped
-
-
-def test_web_ui_sources_have_no_thai_outside_comments() -> None:
-    files = _ts_sources()
-    assert any(p.name == "en.ts" for p in files)
-    hits = [f"{p.relative_to(REPO_ROOT)}:{k}"
-            for p in files
-            for k, line in enumerate(_strip_ts_comments(p.read_text(encoding="utf-8")).splitlines(), 1)
-            if THAI.search(line)]
-    assert hits == []
+def _is_regex_pattern(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    """True only for the pattern argument of a ``re`` call (review 964f3d5 N2: not the subject string)."""
+    call = parents.get(node)
+    while isinstance(call, (ast.BinOp, ast.JoinedStr, ast.FormattedValue)):  # pattern built from pieces
+        node, call = call, parents.get(call)
+    if isinstance(call, ast.keyword):  # re.search(pattern=...)
+        return call.arg == "pattern" and isinstance(parents.get(call), ast.Call) and \
+            ast.unparse(parents[call].func) in REGEX_CALLS
+    return isinstance(call, ast.Call) and ast.unparse(call.func) in REGEX_CALLS and \
+        bool(call.args) and call.args[0] is node
 
 
 def _py_thai_strings(path: Path) -> list[tuple[int, str]]:
@@ -104,11 +71,11 @@ def _py_thai_strings(path: Path) -> list[tuple[int, str]]:
             continue
         if id(node) in docstrings or len(node.value) == 1:  # single characters = Unicode range bounds
             continue
+        if _is_regex_pattern(node, parents):
+            found.append((node.lineno, "<regex>"))
+            continue
         context, parent = "<module>", parents.get(node)
         while parent is not None:
-            if isinstance(parent, ast.Call) and ast.unparse(parent.func) in {"re.compile", "re.search", "re.match"}:
-                context = "<regex>"  # detectors that must recognise Thai wording
-                break
             if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 context = parent.name
                 break
@@ -118,7 +85,7 @@ def _py_thai_strings(path: Path) -> list[tuple[int, str]]:
                 break
             parent = parents.get(parent)
         found.append((node.lineno, context))
-    return found
+    return sorted(found)
 
 
 def test_server_and_cli_strings_have_no_thai_except_veda_content_and_detectors() -> None:
@@ -134,19 +101,60 @@ def test_server_and_cli_strings_have_no_thai_except_veda_content_and_detectors()
 
 def test_python_scan_catches_a_new_thai_message(tmp_path: Path) -> None:
     probe = tmp_path / "probe.py"
-    probe.write_text('MESSAGES = {"x": "ไม่พบไฟล์"}\nPAT = re.compile("ข้าม")\ndef f():\n    return "ผิด"\n',
-                     encoding="utf-8")
-    assert _py_thai_strings(probe) == [(1, "MESSAGES"), (2, "<regex>"), (4, "f")]
+    probe.write_text(
+        'MESSAGES = {"x": "ไม่พบไฟล์"}\n'
+        'PAT = re.compile("ข้าม")\n'
+        'def f():\n    return "ผิด"\n'
+        'MSG = re.match(r"(.*)", "ไม่อนุญาต").group(1)\n'  # the subject of a regex call is not a pattern
+        'P2 = re.compile("(?:" + "ส่ง" + ")")\n'
+        'P3 = re.search(pattern="แทน", string=s)\n',
+        encoding="utf-8")
+    assert _py_thai_strings(probe) == [
+        (1, "MESSAGES"), (2, "<regex>"), (4, "f"), (5, "MSG"), (6, "<regex>"), (7, "<regex>")]
+
+
+def test_docstrings_are_never_used_as_messages() -> None:
+    """Docstrings are exempt from the scan, so nothing may turn one into a message (review 964f3d5 N3)."""
+    hits = [f"{p.relative_to(PY_SRC).as_posix()}" for p in sorted(PY_SRC.rglob("*.py"))
+            if "__doc__" in p.read_text(encoding="utf-8") or "getdoc(" in p.read_text(encoding="utf-8")]
+    assert hits == []
+
+
+def test_openapi_output_is_english() -> None:
+    """``bmad-studio openapi`` prints route docstrings as descriptions: CLI output (REQ-052 scope 3)."""
+    text = json.dumps(_openapi(), ensure_ascii=False)
+    assert THAI.findall(text) == []
 
 
 def test_flow_json_schema_is_english() -> None:
     assert not THAI.search(json_schema_text())
 
 
-@pytest.mark.parametrize("page", [REPO_ROOT / "web" / "index.html"])
-def test_html_sources_declare_english(page: Path) -> None:
-    text = page.read_text(encoding="utf-8")
-    assert '<html lang="en">' in text and not THAI.search(text)
+def test_default_flow_template_values_are_english() -> None:
+    """Comments in the template may be Thai (it is copied into veda); loaded values are shown in the UI."""
+    data = YAML(typ="safe").load((PY_SRC / "defaults" / "flow.default.yaml").read_text(encoding="utf-8"))
+    assert not THAI.search(json.dumps(data, ensure_ascii=False))
+
+
+def test_package_metadata_is_english() -> None:
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert not THAI.search(project["description"])
+    assert not THAI.search(ast.get_docstring(ast.parse((PY_SRC / "__init__.py").read_text(encoding="utf-8"))) or "")
+
+
+def test_stylesheets_have_no_thai_outside_comments() -> None:
+    """CSS ``content:`` is user-visible text."""
+    hits = []
+    for path in sorted((WEB_SRC / "styles").glob("*.css")):
+        code = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+        hits += [path.name for line in code.splitlines() if THAI.search(line)]
+    assert hits == []
+
+
+def test_scripts_and_html_entry_are_english() -> None:
+    for path in (REPO_ROOT / "start-service.ps1", REPO_ROOT / "web" / "index.html"):
+        assert not THAI.search(path.read_text(encoding="utf-8")), path.name
+    assert '<html lang="en">' in (REPO_ROOT / "web" / "index.html").read_text(encoding="utf-8")
 
 
 def test_i18n_module_is_named_after_its_language() -> None:
@@ -155,3 +163,4 @@ def test_i18n_module_is_named_after_its_language() -> None:
     importers = [p.relative_to(REPO_ROOT).as_posix() for p in sorted(WEB_SRC.rglob("*.ts*"))
                  if re.search(r"""i18n/th["']""", p.read_text(encoding="utf-8"))]
     assert importers == []
+    assert (WEB_SRC / "language.test.ts").is_file()  # the web-source scan lives there

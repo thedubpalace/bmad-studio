@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 from bmad_studio.core.errors import StudioError
 
 FORBIDDEN = "path_forbidden"
-_MESSAGE_TH = "Writing to this file is not allowed"
+_MESSAGE = "Writing to this file is not allowed"
 
 # deny ถาวร (ชนะ allowlist) — เทียบกับ path สัมพัทธ์ตัวพิมพ์เล็กแบบ posix
 #: ``_bmad/config.user.toml`` ก็ installer-managed (ค่าตอบของผู้ใช้ตอนติดตั้ง) — ไม่อยู่ใน allowlist อยู่แล้ว แต่ deny ชัด ๆ
@@ -70,7 +70,7 @@ class GuardedPath:
 
 
 def _forbidden(reason: str) -> StudioError:
-    return StudioError(FORBIDDEN, _MESSAGE_TH, 403, {"reason": reason})
+    return StudioError(FORBIDDEN, _MESSAGE, 403, {"reason": reason})
 
 
 def _normcase(value: str) -> str:

@@ -45,20 +45,20 @@ def _git(request: Request):
 
 @router.get("/api/git/status", response_model=GitStatusEnvelope, responses=CHANGE_ERRORS)
 def git_status(request: Request) -> JSONResponse:
-    """สถานะ git ของ veda และ submodule .claude/agents แยกกัน (REQ-044, story 8-1)."""
+    """Git status of veda and of the .claude/agents submodule, separately (REQ-044, story 8-1)."""
     return ok(_git(request).status())
 
 
 @router.post("/api/git/{repo}/preview", response_model=GitPreviewEnvelope, responses=CHANGE_ERRORS)
 def git_preview(repo: str, body: GitPreviewBody, request: Request) -> JSONResponse:
-    """สร้างตัวอย่าง commit + confirm token kind ``git-commit`` (REQ-044, story 8-2)."""
+    """Preview a commit and issue a confirm token of kind ``git-commit`` (REQ-044, story 8-2)."""
     session: auth.Session = request.state.session
     return ok(_git(request).preview_commit(repo, body.files, body.message, session_fingerprint(session), session.username))
 
 
 @router.post("/api/git/{repo}/commit", response_model=GitCommitEnvelope, responses=CHANGE_ERRORS)
 def git_commit(repo: str, body: GitCommitBody, request: Request) -> JSONResponse:
-    """commit เฉพาะไฟล์ที่เลือกด้วย confirm token — ไม่ push ทุกกรณี (REQ-044, story 8-2)."""
+    """Commit only the selected files with a confirm token; never pushes (REQ-044, story 8-2)."""
     session: auth.Session = request.state.session
     audit = request.app.state.audit
 

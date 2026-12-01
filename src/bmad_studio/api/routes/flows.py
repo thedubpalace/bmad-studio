@@ -59,7 +59,7 @@ async def validate_draft(request: Request, project: str, body: FlowDraftBody) ->
 
 @router.get("/api/flow-default", response_model=FlowEditorEnvelope, responses=ERRORS)
 async def default_flow_editor(request: Request) -> JSONResponse:
-    """flow เริ่มต้น (story 4-3) — แยก path จาก ``/api/flows/<project>`` เพื่อไม่ชนกับโปรเจกต์ชื่อ default."""
+    """The default flow (story 4-3). Separate from ``/api/flows/<project>`` so it never clashes with a project named default."""
     return ok(await run_in_threadpool(default_view, _paths(request)))
 
 
@@ -75,24 +75,24 @@ async def list_agent_names(request: Request) -> JSONResponse:
 
 @router.get("/api/skills", response_model=SkillNameListEnvelope, responses=ERRORS)
 async def list_skills(request: Request, usage: int = Query(default=1, ge=0, le=1)) -> JSONResponse:
-    """catalog ของ skill (4-1 + 6-2: กลุ่ม, override, ที่ใช้ใน flow) — field เดิม id/description คงรูป.
-    ``?usage=0`` = ไม่ merge flow ทุกโปรเจกต์ (ตัวเลือก skill ของ flow editor)."""
+    """Skill catalog (4-1 + 6-2: group, override, flow usage); the original id/description fields keep their shape.
+    ``?usage=0`` skips merging every project's flow (the flow editor's skill picker)."""
     return ok(await run_in_threadpool(lambda: skill_catalog(_paths(request), with_usage=bool(usage))))
 
 
 @router.get("/api/skill-references", response_model=SkillReferencesEnvelope, responses=ERRORS)
 async def skill_references(request: Request) -> JSONResponse:
-    """skill ที่ flow อ้างแต่ไม่มีโฟลเดอร์ (REQ-051 a)."""
+    """Skills that a flow references but that have no folder (REQ-051 a)."""
     return ok(await run_in_threadpool(missing_skills, _paths(request)))
 
 
 @router.get("/api/skills/{skill}", response_model=SkillDetailEnvelope, responses=FLOW_ERRORS)
 async def get_skill(request: Request, skill: str) -> JSONResponse:
-    """รายละเอียด skill + SKILL.md อ่านอย่างเดียว (ไม่มี API แก้/ลบ SKILL.md — REQ-051 b)."""
+    """Skill details and SKILL.md, read-only (there is no API to edit or delete SKILL.md, REQ-051 b)."""
     return ok(await run_in_threadpool(skill_detail, _paths(request), skill))
 
 
 @router.get("/api/skills/{skill}/override", response_model=SkillOverrideEnvelope, responses=FLOW_ERRORS)
 async def get_skill_override(request: Request, skill: str) -> JSONResponse:
-    """ฟิลด์ที่ปรับได้จาก customize.toml + ค่า team/user + effective จาก resolve_customization.py (REQ-041)."""
+    """Customizable fields from customize.toml, team/user values and the effective result from resolve_customization.py (REQ-041)."""
     return ok(await run_in_threadpool(override_view, request.app.state.bmad, skill))

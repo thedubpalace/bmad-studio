@@ -60,7 +60,8 @@ describe("BmadOverview", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("6.12.4");
     expect(text).toContain("2 skills");
-    expect(text).toContain("1 agents");
+    expect(text).toContain("1 agent");
+    expect(text).not.toContain("1 agents");
     expect(text).toContain("uv found");
     expect(text).toContain("resolve_config.py working");
     expect(text).toContain("Override (team)");

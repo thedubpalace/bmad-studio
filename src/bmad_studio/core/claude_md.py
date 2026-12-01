@@ -194,12 +194,12 @@ def parse(raw: bytes) -> Parsed:
     try:
         body.decode("utf-8")
     except UnicodeDecodeError:
-        parsed.issues.append(issue("claude_md_unsupported_encoding", "CLAUDE.md is not valid UTF-8 — cannot edit in Studio"))
+        parsed.issues.append(issue("claude_md_unsupported_encoding", "CLAUDE.md is not valid UTF-8 — cannot edit in bmad-studio"))
         return parsed
     lone = re.search(rb"\r(?!\n)", body)
     if lone is not None:  # review 5-1 N1: CR เดี่ยวเป็น EOL ของ CommonMark แต่ไม่ใช่ของ parser
         line_no = body.count(b"\n", 0, lone.start()) + 1
-        parsed.issues.append(issue("claude_md_lone_cr", f"Line {line_no}: contains lone CR (\\r) not followed by LF — Studio may "
+        parsed.issues.append(issue("claude_md_lone_cr", f"Line {line_no}: contains lone CR (\\r) not followed by LF — bmad-studio may "
                                    "split lines differently from Markdown; fix line endings manually first",
                                    line=line_no))
         return parsed
@@ -257,7 +257,7 @@ def parse(raw: bytes) -> Parsed:
         open_block = None
     if fence is not None:
         parsed.issues.append(issue("claude_md_unclosed_fence",
-                                   "CLAUDE.md has an unclosed code fence — Studio cannot tell which markers are fenced; fix manually first"))
+                                   "CLAUDE.md has an unclosed code fence — bmad-studio cannot tell which markers are fenced; fix manually first"))
     if open_block is not None:
         parsed.issues.append(issue("claude_md_marker_unbalanced",
                                    f"Line {open_block[1] + 1}: block {open_block[0]} is missing a closing marker",
@@ -300,7 +300,7 @@ def _capped(issues: list[dict[str, Any]], limit: int = 20) -> list[dict[str, Any
 def validate_change(current: bytes | None, proposed: bytes) -> list[dict[str, Any]]:
     """validator ของ rule ``claude-md`` (AD-9): ทุก kind รวม revert — bytes นอก marker ต้องเท่าไฟล์ปัจจุบัน."""
     if current is None:
-        return [issue("claude_md_missing", "CLAUDE.md not found — Studio does not create this file")]
+        return [issue("claude_md_missing", "CLAUDE.md not found — bmad-studio does not create this file")]
     now = parse(current)
     if now.issues:  # แก้มือก่อน — แอปไม่เดาว่า marker ที่ผิดรูปตั้งใจหมายถึงอะไร
         return _capped([{**i, "error": f"Current CLAUDE.md: {i['error']}"} for i in now.issues])
@@ -312,12 +312,12 @@ def validate_change(current: bytes | None, proposed: bytes) -> list[dict[str, An
     if before != after or (owned_before and owned_after and owned_before != owned_after):
         return [issue("claude_md_outside_changed",
                       f"This edit modifies text outside bmad-studio markers (starting at line {_first_diff_line(before, after)}) "
-                      "— Studio can only edit inside managed blocks")]
+                      "— bmad-studio can only edit inside managed blocks")]
     return []
 
 
 def delete_issues() -> list[dict[str, Any]]:
-    return [issue("claude_md_delete_forbidden", "Deleting CLAUDE.md via Studio is not allowed")]
+    return [issue("claude_md_delete_forbidden", "Deleting CLAUDE.md via bmad-studio is not allowed")]
 
 
 # -- generate ---------------------------------------------------------------------------------------
@@ -466,7 +466,7 @@ class ClaudeMdKind:
         if getattr(target, "rel", TARGET) != TARGET:
             raise StudioError("path_forbidden", "claude-md kind can only write CLAUDE.md at veda root", 403)
         if not current.exists:
-            raise StudioError("claude_md_missing", "CLAUDE.md not found — Studio does not create this file", 422)
+            raise StudioError("claude_md_missing", "CLAUDE.md not found — bmad-studio does not create this file", 422)
         parsed = parse(current.raw)
         if parsed.issues:
             return Proposal(current.raw, [], validate_change(current.raw, current.raw), {"block": block})

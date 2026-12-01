@@ -581,7 +581,7 @@ def proposed_text(current: fs.TextDoc, payload: Mapping[str, Any]) -> tuple[str,
             raise StudioError("invalid_request", "Raw text mode only accepts payload.text", 422)
         text = payload["text"]
         if len(text) > fs.MAX_BYTES:
-            raise StudioError("file_too_large", "File is too large to edit in Studio", 413)
+            raise StudioError("file_too_large", "File is too large to edit in bmad-studio", 413)
         new_text = fs.to_lf(text)
         lost = sum((Counter(comments(current.text)) - Counter(comments(new_text))).values())
         # โหมดข้อความก็เตือน comment ที่หาย (AD-6, review 6-1 N4)

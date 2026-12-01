@@ -48,7 +48,7 @@ class AgentItem(BaseModel):
 
 
 class ResolvedConfig(BaseModel):
-    """ส่วนที่มาจาก resolve_config.py — ``error`` ไม่ว่างเมื่อสคริปต์ใช้ไม่ได้ (ส่วนอื่นยังแสดงได้)."""
+    """The part that comes from resolve_config.py; ``error`` is set when the script is unusable (the rest still shows)."""
     ok: bool
     agents: list[AgentItem] = []
     core: dict[str, Any] = {}

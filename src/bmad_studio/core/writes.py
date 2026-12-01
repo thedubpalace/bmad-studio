@@ -112,7 +112,7 @@ class TextKind:
         if not isinstance(text, str):
             raise StudioError("invalid_request", "payload.text must be a string", 422)
         if len(text) > fs.MAX_BYTES or len(text.encode("utf-8", "surrogatepass")) > fs.MAX_BYTES:
-            raise StudioError("file_too_large", "File is too large to edit in Studio", 413)
+            raise StudioError("file_too_large", "File is too large to edit in bmad-studio", 413)
         return Proposal(current.encode(text))
 
 
@@ -169,7 +169,7 @@ class RevertKind:
         if existed and isinstance(archived, str) and entry.get("op") == "delete":
             if archived.startswith(LEGACY_ARCHIVE_PREFIX):
                 warnings.append({"code": "legacy_archive_left",
-                                 "error": f"This change archived the file to {archived[:120]} (legacy format) — Studio can restore from backup, "
+                                 "error": f"This change archived the file to {archived[:120]} (legacy format) — bmad-studio can restore from backup, "
                                           "but will not delete that old archive; remove it manually if unneeded"})
             else:
                 # คืนไฟล์ + ลบสำเนาใน .veda/agent-backups ใน op เดียวกัน (AD-14) — ตรวจ path guard ตอน commit ใต้ lock
@@ -344,7 +344,7 @@ class WritePipeline:
         if check is not None:
             return list(check())
         if rule in VALIDATED_RULES and rule not in DELETE_WITHOUT_VALIDATOR:
-            return [{"code": "delete_forbidden", "error": "Deleting this file via Studio is not allowed"}]
+            return [{"code": "delete_forbidden", "error": "Deleting this file via bmad-studio is not allowed"}]
         return []
 
     @staticmethod
@@ -413,7 +413,7 @@ class WritePipeline:
         if not delete and cap is not None and len(proposal.proposed) > cap:
             raise too_large
         if not delete and len(proposal.proposed) > self.max_bytes:
-            raise StudioError("file_too_large", "File is too large to edit in Studio", 413)
+            raise StudioError("file_too_large", "File is too large to edit in bmad-studio", 413)
         errors = list(proposal.errors)
         if delete and not current.exists and not errors:
             errors.append({"code": "no_change", "error": "No file to remove"})

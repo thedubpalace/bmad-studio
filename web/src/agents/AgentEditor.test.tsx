@@ -133,7 +133,7 @@ describe("AgentEditor", () => {
       ? json({ errors: [], warnings: [], exists: true }) : json(detail)));
     await render("developer");
     expect(container.querySelector<HTMLInputElement>("input.mono")!.readOnly).toBe(true);
-    expect(container.textContent).toContain("cannot be edited, deleted, or moved via the app");
+    expect(container.textContent).toContain("cannot be edited, deleted, or moved via bmad-studio");
     expect(container.textContent).toContain("requirementsReady != true");
   });
 
@@ -141,7 +141,7 @@ describe("AgentEditor", () => {
     route((url) => (url.endsWith("/api/agents") ? json(list) : json({ ...detail, editable: false,
       issues: [{ code: "agent_frontmatter_key", error: "Unknown key 'color'" }] })));
     await render("developer");
-    expect(container.textContent).toContain("This agent file has a format studio cannot edit");
+    expect(container.textContent).toContain("This agent file has a format bmad-studio cannot edit");
     expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);
     const review = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Review changes")!;
     expect(review.disabled).toBe(true);
@@ -171,7 +171,7 @@ describe("AgentEditor", () => {
     await render("developer");
     expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);
     expect(container.querySelector<HTMLTextAreaElement>(".agent-editor__description")!.readOnly).toBe(true);
-    expect(container.textContent).toContain("edit body via git/editor outside the app");
+    expect(container.textContent).toContain("edit body via git/editor outside bmad-studio");
     expect(container.textContent).toContain("this description references a gate");
     expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(false);
   });
