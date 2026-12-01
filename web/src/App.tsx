@@ -8,7 +8,7 @@ import { ChangeDetail, ChangesPage } from "./changes/ChangesPage";
 import { AppShell } from "./components/AppShell";
 import { EmptyState } from "./components/EmptyState";
 import { SessionExpiredModal } from "./components/SessionDialogs";
-import { th } from "./i18n/th";
+import { en } from "./i18n/en";
 import { ConfigEditor } from "./bmad/ConfigEditor";
 import { SkillCatalog } from "./bmad/SkillCatalog";
 import { SkillDetail } from "./bmad/SkillDetail";
@@ -36,13 +36,13 @@ function Splash() {
       <section className="login-card glass" aria-live="polite">
         {status === "error" ? (
           <>
-            <p className="form-error">{th.errors.offline}</p>
+            <p className="form-error">{en.errors.offline}</p>
             <button type="button" className="button button--primary button--block" onClick={() => void refresh()}>
-              {th.errors.retry}
+              {en.errors.retry}
             </button>
           </>
         ) : (
-          <p>{th.session.loading}</p>
+          <p>{en.session.loading}</p>
         )}
       </section>
     </main>
@@ -68,7 +68,7 @@ export function App() {
         <Route
           path="/"
           element={
-            <AppShell title={th.nav.projects}>
+            <AppShell title={en.nav.projects}>
               <ProjectsPage />
             </AppShell>
           }
@@ -76,7 +76,7 @@ export function App() {
         <Route
           path="/p/:name"
           element={
-            <AppShell title={th.nav.projects}>
+            <AppShell title={en.nav.projects}>
               <ProjectFlowPage />
             </AppShell>
           }
@@ -84,16 +84,16 @@ export function App() {
         <Route
           path="/p/:name/flow"
           element={
-            <AppShell title={th.nav.projects}>
+            <AppShell title={en.nav.projects}>
               <ProjectFlowEditorPage />
             </AppShell>
           }
         />
-        <Route path="/p/*" element={<Section title={th.empty.notFound.title} empty={th.empty.notFound} />} />
+        <Route path="/p/*" element={<Section title={en.empty.notFound.title} empty={en.empty.notFound} />} />
         <Route
           path="/flow/default"
           element={
-            <AppShell title={th.nav.defaultFlow}>
+            <AppShell title={en.nav.defaultFlow}>
               <DefaultFlowEditorPage />
             </AppShell>
           }
@@ -101,7 +101,7 @@ export function App() {
         <Route
           path="/agents"
           element={
-            <AppShell title={th.nav.agents}>
+            <AppShell title={en.nav.agents}>
               <AgentList />
             </AppShell>
           }
@@ -109,7 +109,7 @@ export function App() {
         <Route
           path="/agents/new"
           element={
-            <AppShell title={th.nav.agents}>
+            <AppShell title={en.nav.agents}>
               <AgentEditorPage create />
             </AppShell>
           }
@@ -117,16 +117,16 @@ export function App() {
         <Route
           path="/agents/:name"
           element={
-            <AppShell title={th.nav.agents}>
+            <AppShell title={en.nav.agents}>
               <AgentEditorPage />
             </AppShell>
           }
         />
-        <Route path="/agents/*" element={<Section title={th.nav.agents} empty={th.empty.agents} />} />
+        <Route path="/agents/*" element={<Section title={en.nav.agents} empty={en.empty.agents} />} />
         <Route
           path="/bmad"
           element={
-            <AppShell title={th.nav.bmad}>
+            <AppShell title={en.nav.bmad}>
               <BmadOverview />
             </AppShell>
           }
@@ -134,7 +134,7 @@ export function App() {
         <Route
           path="/bmad/skills"
           element={
-            <AppShell title={th.nav.bmad}>
+            <AppShell title={en.nav.bmad}>
               <SkillCatalog />
             </AppShell>
           }
@@ -142,7 +142,7 @@ export function App() {
         <Route
           path="/bmad/skills/:id"
           element={
-            <AppShell title={th.nav.bmad}>
+            <AppShell title={en.nav.bmad}>
               <SkillDetail />
             </AppShell>
           }
@@ -150,16 +150,16 @@ export function App() {
         <Route
           path="/bmad/config"
           element={
-            <AppShell title={th.nav.bmad}>
+            <AppShell title={en.nav.bmad}>
               <ConfigEditor />
             </AppShell>
           }
         />
-        <Route path="/bmad/*" element={<Section title={th.nav.bmad} empty={th.empty.bmad} />} />
+        <Route path="/bmad/*" element={<Section title={en.nav.bmad} empty={en.empty.bmad} />} />
         <Route
           path="/changes/review"
           element={
-            <AppShell title={th.nav.changes}>
+            <AppShell title={en.nav.changes}>
               <ChangeReview />
             </AppShell>
           }
@@ -167,7 +167,7 @@ export function App() {
         <Route
           path="/changes/:changeId"
           element={
-            <AppShell title={th.nav.changes}>
+            <AppShell title={en.nav.changes}>
               <ChangeDetail />
             </AppShell>
           }
@@ -175,12 +175,12 @@ export function App() {
         <Route
           path="/changes"
           element={
-            <AppShell title={th.nav.changes}>
+            <AppShell title={en.nav.changes}>
               <ChangesPage />
             </AppShell>
           }
         />
-        <Route path="*" element={<Section title={th.empty.notFound.title} empty={th.empty.notFound} />} />
+        <Route path="*" element={<Section title={en.empty.notFound.title} empty={en.empty.notFound} />} />
       </Routes>
       <SessionExpiredModal />
     </>

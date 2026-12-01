@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { SkillDetail as Detail } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { BmadNav } from "./BmadNav";
 import { OverrideEditor } from "./OverrideEditor";
 import { stageLink } from "./SkillCatalog";
@@ -28,7 +28,7 @@ export function SkillDetail({ children }: { children?: (data: Detail) => React.R
     } catch (cause) {
       const error = cause instanceof ApiError ? cause : null;
       // id ที่ไม่ match route (เช่น มี /) = 403 deny-by-default — ผู้ใช้เห็นเป็น "ไม่พบ" เหมือน 404
-      setState({ kind: "error", message: error?.message ?? th.skills.loadFailed,
+      setState({ kind: "error", message: error?.message ?? en.skills.loadFailed,
                  notFound: error?.status === 404 || (error?.status === 403 && error.code === "not_allowed") });
     }
   }, [id]);
@@ -41,7 +41,7 @@ export function SkillDetail({ children }: { children?: (data: Detail) => React.R
     return (
       <>
         <BmadNav />
-        <section className="panel glass" aria-busy="true"><p className="muted">{th.bmad.loading}</p></section>
+        <section className="panel glass" aria-busy="true"><p className="muted">{en.bmad.loading}</p></section>
       </>
     );
   }
@@ -50,9 +50,9 @@ export function SkillDetail({ children }: { children?: (data: Detail) => React.R
       <>
         <BmadNav />
         <section className="panel surface-solid error-panel" role="alert">
-          <p className="error-panel__title"><Icon name="alert" /><span>{state.notFound ? th.skills.notFound : th.skills.loadFailed}</span></p>
+          <p className="error-panel__title"><Icon name="alert" /><span>{state.notFound ? en.skills.notFound : en.skills.loadFailed}</span></p>
           <p>{state.message}</p>
-          <Link className="button button--secondary" to="/bmad/skills">{th.skills.back}</Link>
+          <Link className="button button--secondary" to="/bmad/skills">{en.skills.back}</Link>
         </section>
       </>
     );
@@ -62,11 +62,11 @@ export function SkillDetail({ children }: { children?: (data: Detail) => React.R
     <>
       <BmadNav />
       <section className="panel glass skill-detail" aria-labelledby="skill-title">
-        <Link className="back-link" to="/bmad/skills">← {th.skills.back}</Link>
+        <Link className="back-link" to="/bmad/skills">← {en.skills.back}</Link>
         <h2 id="skill-title" className="section-title mono">{data.id}</h2>
-        <p className="item__desc skill-detail__desc">{data.description || th.bmad.noDescription}</p>
+        <p className="item__desc skill-detail__desc">{data.description || en.bmad.noDescription}</p>
         {data.customizable ? (
-          <div className="segmented" role="tablist" aria-label={th.override.tabsLabel}
+          <div className="segmented" role="tablist" aria-label={en.override.tabsLabel}
                onKeyDown={(e) => {
                  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
                  const next = tab === "override" ? "detail" : "override";
@@ -77,7 +77,7 @@ export function SkillDetail({ children }: { children?: (data: Detail) => React.R
               <button key={t} id={`${tabsId}-${t}`} type="button" role="tab" className="segmented__item"
                       aria-selected={tab === t} aria-controls={`${tabsId}-panel`} tabIndex={tab === t ? 0 : -1}
                       onClick={() => setParams(t === "override" ? { tab: t } : {}, { replace: true })}>
-                {t === "override" ? th.override.tab : th.override.tabDetail}
+                {t === "override" ? en.override.tab : en.override.tabDetail}
               </button>
             ))}
           </div>
@@ -87,43 +87,43 @@ export function SkillDetail({ children }: { children?: (data: Detail) => React.R
           {data.customizable && tab === "override" ? <OverrideEditor skill={data.id} /> : (
             <>
         <p className="item__tags">
-          {data.overrideTeam ? <span className="tag tag--warn">{th.bmad.overrideTeam}</span> : null}
-          {data.overrideUser ? <span className="tag tag--warn">{th.bmad.overrideUser}</span> : null}
-          <span className="tag">{data.group === "veda" ? th.skills.groupVedaShort : th.skills.groupBmadShort}</span>
+          {data.overrideTeam ? <span className="tag tag--warn">{en.bmad.overrideTeam}</span> : null}
+          {data.overrideUser ? <span className="tag tag--warn">{en.bmad.overrideUser}</span> : null}
+          <span className="tag">{data.group === "veda" ? en.skills.groupVedaShort : en.skills.groupBmadShort}</span>
         </p>
-        <h3 className="skill-group__title">{th.skills.usedInTitle}</h3>
+        <h3 className="skill-group__title">{en.skills.usedInTitle}</h3>
         {(data.unreadable ?? []).length ? (
           <p className="form-error" role="status">
-            <Icon name="alert" size={16} /> {th.skills.unreadable((data.unreadable ?? []).map((u) => u.flow).join(", "))}
+            <Icon name="alert" size={16} /> {en.skills.unreadable((data.unreadable ?? []).map((u) => u.flow).join(", "))}
           </p>
         ) : null}
         {(data.usedIn ?? []).length ? (
           <ul className="skill-uses">
             {(data.usedIn ?? []).map((u) => (
               <li key={JSON.stringify([u.kind, u.flow, u.track, u.stage])}>
-                <Link to={stageLink(u)} className="mono">{th.skills.useLabel(u, u.track, u.stage)}</Link>
-                {!u.enabled ? <span className="tag">{th.skills.stageOff}</span> : null}
+                <Link to={stageLink(u)} className="mono">{en.skills.useLabel(u, u.track, u.stage)}</Link>
+                {!u.enabled ? <span className="tag">{en.skills.stageOff}</span> : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted">{data.usageKnown ? th.skills.unusedLong : th.skills.usageUnknown}</p>
+          <p className="muted">{data.usageKnown ? en.skills.unusedLong : en.skills.usageUnknown}</p>
         )}
         <div className="skill-detail__md">
           <button type="button" className="button button--secondary" aria-expanded={showMd} aria-controls={showMd ? mdId : undefined}
                   onClick={() => setShowMd((v) => !v)}>
-            <Icon name="eye" size={18} /> {showMd ? th.skills.hideMd : th.skills.viewMd}
+            <Icon name="eye" size={18} /> {showMd ? en.skills.hideMd : en.skills.viewMd}
           </button>
-          <p className="hint"><Icon name="lock" size={14} /> {th.skills.mdReadOnly}</p>
+          <p className="hint"><Icon name="lock" size={14} /> {en.skills.mdReadOnly}</p>
           {showMd ? (
             <div id={mdId} className="skill-md" role="region" aria-label={data.skillMdPath}>
               <p className="mono muted">{data.skillMdPath}</p>
               {data.skillMdError ? (
-                <p className="form-error"><Icon name="alert" size={16} /> {th.skills.mdError(data.skillMdError)}</p>
+                <p className="form-error"><Icon name="alert" size={16} /> {en.skills.mdError(data.skillMdError)}</p>
               ) : (
                 <pre className="mono skill-md__text" tabIndex={0}>{data.skillMd}</pre>
               )}
-              {data.skillMdTruncated ? <p className="muted">{th.skills.mdTruncated(data.skillMdLimit)}</p> : null}
+              {data.skillMdTruncated ? <p className="muted">{en.skills.mdTruncated(data.skillMdLimit)}</p> : null}
             </div>
           ) : null}
         </div>

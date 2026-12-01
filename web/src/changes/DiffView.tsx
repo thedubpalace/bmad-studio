@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { Diff, DiffLine } from "../api/types";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { lineCount, numberWidth, segments, splitRows, unifiedRows, VIRTUALIZE_OVER, visibleWindow } from "./diffModel";
 
 export type DiffMode = "unified" | "split";
@@ -33,7 +33,7 @@ function Sign({ type }: { type: DiffLine["type"] }) {
     return (
       <span className="diff__sign">
         <span aria-hidden="true">{type === "add" ? "+" : "−"}</span>
-        <span className="sr-only">{type === "add" ? th.review.added : th.review.removed}</span>
+        <span className="sr-only">{type === "add" ? en.review.added : en.review.removed}</span>
       </span>
     );
   }
@@ -45,7 +45,7 @@ function Num({ value }: { value: number | null | undefined }) {
 }
 
 function Fold({ count }: { count: number }) {
-  return <div className="diff__row diff__fold">{th.review.fold(count)}</div>;
+  return <div className="diff__row diff__fold">{en.review.fold(count)}</div>;
 }
 
 function UnifiedLine({ line }: { line: DiffLine }) {
@@ -103,12 +103,12 @@ export function DiffView({ diff, path, mode, wrap }: DiffViewProps) {
   if (diff.truncated) {
     return (
       <p className="diff__empty" role="note">
-        {th.review.diffTruncated(diff.added, diff.removed)}
+        {en.review.diffTruncated(diff.added, diff.removed)}
       </p>
     );
   }
   if (diff.hunks.length === 0) {
-    return <p className="diff__empty">{th.review.noHunks}</p>;
+    return <p className="diff__empty">{en.review.noHunks}</p>;
   }
 
   const win = virtual ? visibleWindow(view.top, view.height, ROW_HEIGHT, rows.length) : { start: 0, end: rows.length };
@@ -131,11 +131,11 @@ export function DiffView({ diff, path, mode, wrap }: DiffViewProps) {
     <div className={className} style={style}>
       {mode === "split" ? (
         <div className="diff__sides" aria-hidden="true">
-          <span>{th.review.oldSide}</span>
-          <span>{th.review.newSide}</span>
+          <span>{en.review.oldSide}</span>
+          <span>{en.review.newSide}</span>
         </div>
       ) : null}
-      <div ref={scrollRef} className="diff__scroll" role="region" aria-label={th.review.diffLabel(path)} tabIndex={0}>
+      <div ref={scrollRef} className="diff__scroll" role="region" aria-label={en.review.diffLabel(path)} tabIndex={0}>
         {virtual ? (
           <div style={{ height: rows.length * ROW_HEIGHT, position: "relative" }}>
             <div style={{ position: "absolute", top: win.start * ROW_HEIGHT, left: 0, right: 0 }}>{rendered}</div>
@@ -145,7 +145,7 @@ export function DiffView({ diff, path, mode, wrap }: DiffViewProps) {
         )}
       </div>
       {diff.old_eof_newline !== diff.new_eof_newline ? (
-        <p className="diff__eof">{diff.new_eof_newline ? th.review.eofAdded : th.review.eofRemoved}</p>
+        <p className="diff__eof">{diff.new_eof_newline ? en.review.eofAdded : en.review.eofRemoved}</p>
       ) : null}
     </div>
   );

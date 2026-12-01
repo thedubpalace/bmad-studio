@@ -14,7 +14,7 @@ vi.mock("../auth/SessionContext", () => ({
   useSession: () => ({ session: { authenticated: true, username: "admin", role: "admin", csrf: "c", review_url: "https://example.test/review" } }),
 }));
 
-const GATE_REASON = "ขั้นอนุมัติ requirement โดยคนถูกล็อก — อนุมัติที่ /review ของ app-dashboard เท่านั้น";
+const GATE_REASON = "The human requirement approval stage is locked — approve only at app-dashboard /review";
 
 function stage(id: string, after: string[], over: Partial<EditorStage> = {}): EditorStage {
   const base = { id, agent: "ba", skill: null, enabled: true, optional: false, after, gate: "none" as const, produces: [], condition: null };
@@ -44,7 +44,7 @@ function makeView(over: Partial<EditorView> = {}, lockedId = "requirements-revie
     tracks: {
       full: { entry_condition: null, stages: full, lockedFields: [] },
       quick: { entry_condition: { requirementsReady: true, status: ["developing"] }, stages: quick,
-               lockedFields: [{ field: "entry_condition", reason: "เงื่อนไขเข้า quick track ถูกล็อก" }] },
+               lockedFields: [{ field: "entry_condition", reason: "The quick track entry condition is locked" }] },
     },
     defaultFlow: { version: 1, tracks: { full: { entry_condition: null, stages: full.map(strip) },
                                          quick: { entry_condition: { requirementsReady: true, status: ["developing"] }, stages: quick.map(strip) } } },
@@ -99,8 +99,8 @@ describe("FlowEditor (story 4-2)", () => {
         const gate = draft.tracks.full.stages.find((s) => s.id === "requirements-review");
         const uxOff = ux && !ux.enabled && view.hasFrontend !== false;
         return json(200, { ok: true, data: {
-          errors: gate && !gate.enabled ? [{ code: "locked_gate_violation", error: "ข้าม gate", track: "full", stage: "requirements-review" }] : [],
-          warnings: uxOff ? [{ code: "ux_disabled_frontend", error: "ปิด ux", track: "full" }] : [],
+          errors: gate && !gate.enabled ? [{ code: "locked_gate_violation", error: "Skips the gate", track: "full", stage: "requirements-review" }] : [],
+          warnings: uxOff ? [{ code: "ux_disabled_frontend", error: "ux disabled", track: "full" }] : [],
           ackRequired: uxOff ? ["ux_disabled_frontend"] : [], overrides: 2, resetsToDefault: false, overlay: {}, tracks: view.tracks,
         } });
       }
@@ -340,7 +340,7 @@ describe("FlowEditor (story 4-2)", () => {
   });
 
   it("cancel on the review-button prompt keeps the draft as it is", async () => {
-    view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "ปิด ux อยู่แล้ว", track: "full" }] });
+    view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "ux is already disabled", track: "full" }] });
     view.tracks.full.stages = view.tracks.full.stages.map((s) => (s.id === "ux-design" ? { ...s, enabled: false } : s));
     await render();
     await click(row("devops").querySelector("input[type=checkbox]") as Element);
@@ -353,7 +353,7 @@ describe("FlowEditor (story 4-2)", () => {
   });
 
   it("confirming from the review button goes straight to DiffPreview (N2)", async () => {
-    view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "โปรเจกต์ demo: ปิด ux อยู่แล้ว", track: "full" }] });
+    view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "Project demo: ux is already disabled", track: "full" }] });
     view.tracks.full.stages = view.tracks.full.stages.map((s) => (s.id === "ux-design" ? { ...s, enabled: false } : s));
     await render();
     expect(container.textContent).toContain("Current state has warnings"); // ไม่ยืนยันแทน — แสดงเป็นแบนเนอร์
@@ -388,14 +388,14 @@ describe("FlowEditor (story 4-2)", () => {
   it("hand-edited flow that skips the lock: red banner, blocked review, fix to policy", async () => {
     const broken = makeView();
     broken.tracks.full.stages = broken.tracks.full.stages.map((s) => (s.id === "requirements-review" ? { ...s, enabled: false } : s));
-    view = { ...broken, issues: [{ code: "locked_gate_violation", error: "ข้าม gate", stage: "requirements-review", track: "full" }],
+    view = { ...broken, issues: [{ code: "locked_gate_violation", error: "Skips the gate", stage: "requirements-review", track: "full" }],
              policyFix: makeView().defaultFlow };
     await render();
     expect(container.textContent).toContain("This flow bypasses a locked gate — unusable");
     const primary = byText("Validate & review changes");
     expect(primary.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(String(primary.getAttribute("aria-describedby")))?.textContent).toContain("Fix to policy");
-    expect(row("requirements-review").querySelector(".flow-row__errors")?.textContent).toContain("ข้าม gate");
+    expect(row("requirements-review").querySelector(".flow-row__errors")?.textContent).toContain("Skips the gate");
     await click(byText("Fix to policy"));
     await settle();
     expect(byText("Validate & review changes").getAttribute("aria-disabled")).toBe("false");
@@ -540,7 +540,7 @@ describe("FlowEditor inspector and edge cases (review 4-2)", () => {
   });
 
   it("a saved file that already disables ux does not prompt on unrelated edits, only on review", async () => {
-    view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "ปิด ux อยู่แล้ว", track: "full" }] });
+    view = makeView({ warnings: [{ code: "ux_disabled_frontend", error: "ux is already disabled", track: "full" }] });
     await render();
     await act(async () => (row("devops").querySelector("input[type=checkbox]") as HTMLElement).click());
     await settle();

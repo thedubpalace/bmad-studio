@@ -70,13 +70,13 @@ describe("BmadOverview", () => {
   it("shows a local error panel with retry when the script is unavailable, skills still listed", async () => {
     const broken: Inventory = {
       ...base,
-      config: { ok: false, agents: [], core: {}, error: { code: "bmad_unavailable", error: "ไม่พบ uv — ติดตั้ง uv แล้วกด ลองใหม่", reason: "uv_missing" } },
+      config: { ok: false, agents: [], core: {}, error: { code: "bmad_unavailable", error: "uv not found — install uv and press Retry", reason: "uv_missing" } },
       tools: { uv: false, resolve_script: true },
     };
     fetchMock.mockResolvedValueOnce(reply(broken)).mockResolvedValueOnce(reply(base));
     await render();
     const text = container.textContent ?? "";
-    expect(text).toContain("ไม่พบ uv — ติดตั้ง uv แล้วกด ลองใหม่");
+    expect(text).toContain("uv not found — install uv and press Retry");
     expect(text).toContain("bmad-build");
     const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry");
     expect(retry).toBeTruthy();

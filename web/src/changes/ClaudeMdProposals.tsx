@@ -6,10 +6,10 @@ import { Link, useNavigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AgentGuardSuggestion, ClaudeMdBlock, ClaudeMdProposals as Proposals } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { startChange } from "./changeStore";
 
-const t = th.claudeMd;
+const t = en.claudeMd;
 
 function stateTag(state: ClaudeMdBlock["state"]) {
   const warn = state === "stale" || state === "invalid" || state === "unavailable";
@@ -44,7 +44,7 @@ function BlockRow({ item, base }: { item: ClaudeMdBlock; base: string | null }) 
               () => navigate("/changes/review?step=review"),
               (cause: unknown) => {
                 setBusy(false);
-                setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+                setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
               },
             );
           }}
@@ -88,7 +88,7 @@ function GuardRow({ item, onStale }: { item: AgentGuardSuggestion; onStale: () =
           setStale(true);
           return;
         }
-        setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+        setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
       },
     );
   };
@@ -138,7 +138,7 @@ export function ClaudeMdProposals() {
   const load = useCallback(() => {
     setError(null);
     api.get<Proposals>("/api/claude-md/proposals").then(setData, (cause: unknown) => {
-      setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+      setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
     });
   }, []);
   useEffect(load, [load]);
@@ -159,7 +159,7 @@ export function ClaudeMdProposals() {
           </p>
           <p>{error}</p>
           <button type="button" className="button button--secondary" onClick={load}>
-            {th.errors.retry}
+            {en.errors.retry}
           </button>
         </div>
       ) : data === null ? (

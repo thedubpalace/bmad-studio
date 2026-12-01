@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AgentList as AgentListData, AgentSummary } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 
 type State = { kind: "loading" } | { kind: "ready"; data: AgentListData } | { kind: "error"; message: string };
 
@@ -14,18 +14,18 @@ export function AgentTags({ agent }: { agent: AgentSummary }) {
   return (
     <p className="item__tags">
       {agent.referencesKnown === false ? (
-        <span className="tag tag--warn">{th.agents.referencesUnknown}</span>
+        <span className="tag tag--warn">{en.agents.referencesUnknown}</span>
       ) : count > 0 ? (
-        <span className="tag">{th.agents.referenced(count)}</span>
+        <span className="tag">{en.agents.referenced(count)}</span>
       ) : (
-        <span className="tag">{th.agents.unreferenced}</span>
+        <span className="tag">{en.agents.unreferenced}</span>
       )}
-      {agent.inDispatchTable === false ? <span className="tag tag--warn">{th.agents.notInDispatch}</span> : null}
+      {agent.inDispatchTable === false ? <span className="tag tag--warn">{en.agents.notInDispatch}</span> : null}
       {agent.descriptionIssues?.length ? (
-        <span className="tag tag--danger"><Icon name="alert" size={14} /> {th.agents.descriptionNeedsFix}</span>
+        <span className="tag tag--danger"><Icon name="alert" size={14} /> {en.agents.descriptionNeedsFix}</span>
       ) : null}
       {agent.issues?.length && !agent.descriptionIssues?.length ? (
-        <span className="tag tag--danger"><Icon name="alert" size={14} /> {th.agents.fileIssues}</span>
+        <span className="tag tag--danger"><Icon name="alert" size={14} /> {en.agents.fileIssues}</span>
       ) : null}
     </p>
   );
@@ -37,11 +37,11 @@ function AgentRow({ agent }: { agent: AgentSummary }) {
       <p className="item__name">
         <Link className="mono agent-row__link" to={`/agents/${encodeURIComponent(agent.name)}`}>{agent.name}</Link>
       </p>
-      <p className="item__desc">{agent.description || th.agents.noDescription}</p>
+      <p className="item__desc">{agent.description || en.agents.noDescription}</p>
       <p className="agent-row__meta muted">
-        <span className="mono">{agent.model ?? th.agents.modelInherit}</span>
+        <span className="mono">{agent.model ?? en.agents.modelInherit}</span>
         {" · "}
-        <span>{agent.tools ? agent.tools.join(", ") : th.agents.toolsAll}</span>
+        <span>{agent.tools ? agent.tools.join(", ") : en.agents.toolsAll}</span>
       </p>
       <AgentTags agent={agent} />
     </li>
@@ -50,8 +50,8 @@ function AgentRow({ agent }: { agent: AgentSummary }) {
 
 export function SubmoduleBadge() {
   return (
-    <span className="tag tag--warn agent-submodule" title={th.agents.submoduleHint}>
-      {th.agents.submodule}
+    <span className="tag tag--warn agent-submodule" title={en.agents.submoduleHint}>
+      {en.agents.submodule}
     </span>
   );
 }
@@ -66,7 +66,7 @@ export function AgentList() {
     try {
       setState({ kind: "ready", data: await api.get<AgentListData>("/api/agents") });
     } catch (cause) {
-      setState({ kind: "error", message: cause instanceof ApiError ? cause.message : th.agents.loadFailed });
+      setState({ kind: "error", message: cause instanceof ApiError ? cause.message : en.agents.loadFailed });
     }
   }, []);
 
@@ -81,14 +81,14 @@ export function AgentList() {
   }, [state, query]);
 
   if (state.kind === "loading") {
-    return <section className="panel glass" aria-busy="true"><p className="muted">{th.agents.loading}</p></section>;
+    return <section className="panel glass" aria-busy="true"><p className="muted">{en.agents.loading}</p></section>;
   }
   if (state.kind === "error") {
     return (
       <section className="panel surface-solid error-panel" role="alert">
-        <p className="error-panel__title"><Icon name="alert" /><span>{th.agents.loadFailed}</span></p>
+        <p className="error-panel__title"><Icon name="alert" /><span>{en.agents.loadFailed}</span></p>
         <p>{state.message}</p>
-        <button type="button" className="button button--secondary" onClick={() => void load()}>{th.errors.retry}</button>
+        <button type="button" className="button button--secondary" onClick={() => void load()}>{en.errors.retry}</button>
       </section>
     );
   }
@@ -96,26 +96,26 @@ export function AgentList() {
   return (
     <section className="panel glass agent-list" aria-labelledby="agents-title">
       <div className="agent-list__head">
-        <h2 id="agents-title" className="section-title">{th.agents.title} <SubmoduleBadge /></h2>
-        <Link className="button button--primary" to="/agents/new">{th.agents.create}</Link>
+        <h2 id="agents-title" className="section-title">{en.agents.title} <SubmoduleBadge /></h2>
+        <Link className="button button--primary" to="/agents/new">{en.agents.create}</Link>
       </div>
-      <p className="muted">{th.agents.lead}</p>
+      <p className="muted">{en.agents.lead}</p>
       {state.data.legacyBackup ? (
-        <p className="form-error" role="status"><Icon name="alert" size={16} /> {th.agents.legacyBackup}</p>
+        <p className="form-error" role="status"><Icon name="alert" size={16} /> {en.agents.legacyBackup}</p>
       ) : null}
       {unreadable.length ? (
         <p className="form-error" role="status">
-          <Icon name="alert" size={16} /> {th.agents.unreadableFlows(unreadable.map((u) => u.flow).join(", "))}
+          <Icon name="alert" size={16} /> {en.agents.unreadableFlows(unreadable.map((u) => u.flow).join(", "))}
         </p>
       ) : null}
       <div className="field">
-        <label className="field__label" htmlFor={searchId}>{th.agents.search}</label>
+        <label className="field__label" htmlFor={searchId}>{en.agents.search}</label>
         <input id={searchId} className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {visible.length ? (
         <ul className="item-list">{visible.map((a) => <AgentRow key={a.name} agent={a} />)}</ul>
       ) : (
-        <p className="muted">{state.data.agents.length ? th.agents.noMatch : th.agents.empty}</p>
+        <p className="muted">{state.data.agents.length ? en.agents.noMatch : en.agents.empty}</p>
       )}
     </section>
   );

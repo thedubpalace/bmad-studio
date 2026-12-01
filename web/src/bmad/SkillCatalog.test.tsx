@@ -137,7 +137,7 @@ describe("SkillCatalog / SkillDetail", () => {
   });
 
   it("unknown skill shows not found", async () => {
-    fetchMock.mockResolvedValueOnce(json({ ok: false, code: "skill_not_found", error: "ไม่พบ skill นี้ใน .claude/skills" }, 404));
+    fetchMock.mockResolvedValueOnce(json({ ok: false, code: "skill_not_found", error: "This skill was not found in .claude/skills" }, 404));
     await render("/bmad/skills/nope");
     expect(container.textContent).toContain("Skill not found");
   });

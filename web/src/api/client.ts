@@ -1,5 +1,5 @@
 // HTTP client ตัวเดียวของ web: ใส่ X-CSRF-Token ให้ทุก mutation อัตโนมัติ และแปลง envelope (AD-12)
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import type { ErrorEnvelope } from "./types";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -82,7 +82,7 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
     });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
-    throw new ApiError(0, "network_error", th.errors.offline);
+    throw new ApiError(0, "network_error", en.errors.offline);
   }
 
   let payload: unknown = null;
@@ -100,7 +100,7 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
   const error = new ApiError(
     response.status,
     typeof envelope.code === "string" ? envelope.code : "http_error",
-    typeof envelope.error === "string" && envelope.error ? envelope.error : th.errors.unexpected,
+    typeof envelope.error === "string" && envelope.error ? envelope.error : en.errors.unexpected,
     envelope.details ?? null,
     parseRetryAfter(response.headers.get("Retry-After")),
   );

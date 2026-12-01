@@ -12,7 +12,7 @@ import { groupOf, ProjectsPage } from "./ProjectsPage";
 const chips = [
   { id: "requirements", agent: "ba", status: "done", skipReason: null, gate: "none" },
   { id: "requirements-review", agent: "human", status: "active", skipReason: null, gate: "human" },
-  { id: "ux-design", agent: "ux-designer", status: "skipped", skipReason: "condition hasFrontend ไม่เป็นจริงใน registry", gate: "none" },
+  { id: "ux-design", agent: "ux-designer", status: "skipped", skipReason: "condition hasFrontend is not true in the registry", gate: "none" },
 ] as ProjectSummary["stages"];
 
 const projects: ProjectSummary[] = [
@@ -33,14 +33,14 @@ function row(over: Partial<StageRow>): StageRow {
 
 const status: FlowStatus = {
   project: "gatey", hasSprint: false, flow: { default: "packaged", overlay: ".veda/projects/gatey/flow.yaml" },
-  registry: {}, track: "full", complete: false, hints: [], warnings: [{ code: "condition_unknown", error: "registry ไม่มี hasFrontend" }],
+  registry: {}, track: "full", complete: false, hints: [], warnings: [{ code: "condition_unknown", error: "registry has no hasFrontend" }],
   reviewUrl: "https://example.test/review",
   next: { stage: "requirements-review", agent: "human", gate: "human", optional: false, status: "active", note: "รอคน" },
-  locked: [{ stage: "requirements-review", reason: "ล็อกโดยนโยบาย" }],
+  locked: [{ stage: "requirements-review", reason: "Locked by policy" }],
   stages: [
     row({ id: "requirements", agent: "ba", status: "done" }),
-    row({ id: "requirements-review", agent: "human", gate: "human", status: "active", locked: true, lockReason: "ล็อกโดยนโยบาย" }),
-    row({ id: "ux-design", agent: "ux-designer", status: "skipped", skipReason: "ปิดไว้ใน flow (enabled: false)", overridden: true }),
+    row({ id: "requirements-review", agent: "human", gate: "human", status: "active", locked: true, lockReason: "Locked by policy" }),
+    row({ id: "ux-design", agent: "ux-designer", status: "skipped", skipReason: "Disabled in flow (enabled: false)", overridden: true }),
   ],
 };
 
@@ -140,9 +140,9 @@ describe("projects views", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=full");
     expect(container.querySelector(".callout")?.textContent).toContain("Next stage:");
     expect(container.querySelector(".callout")?.textContent).toContain("requirements-review · Human approval (gate: Human approval)");
-    expect(text()).toContain("ปิดไว้ใน flow (enabled: false)");
+    expect(text()).toContain("Disabled in flow (enabled: false)");
     expect(container.querySelector(".stage-row--skipped")).not.toBeNull();
-    expect(container.querySelector(".stage-row--locked")?.textContent).toContain("ล็อกโดยนโยบาย");
+    expect(container.querySelector(".stage-row--locked")?.textContent).toContain("Locked by policy");
     const links = [...container.querySelectorAll<HTMLAnchorElement>("a[target=_blank]")];
     expect(links.length).toBeGreaterThan(0);
     expect(links.every((a) => a.href === "https://example.test/review" && a.rel.includes("noopener"))).toBe(true);
@@ -150,15 +150,15 @@ describe("projects views", () => {
     expect(buttons.some((b) => b.toLowerCase().includes("approve"))).toBe(false);
     expect(buttons.filter((b) => !["full", "quick"].includes(b))).toEqual([]); // ไม่มีปุ่มที่เขียนอะไร
     expect(text()).toContain("No sprint plan yet");
-    expect(text()).toContain("registry ไม่มี hasFrontend");
+    expect(text()).toContain("registry has no hasFrontend");
     expect(fetchMock.mock.calls.every(([, init]) => !init || !init.method || init.method === "GET")).toBe(true);
   });
 
   it("switches track via the query string", async () => {
-    fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, track: "quick", next: null, entry: { ok: false, requirementsReady: true, status: ["running"], reason: "เข้า track quick ไม่ได้" } } }));
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, track: "quick", next: null, entry: { ok: false, requirementsReady: true, status: ["running"], reason: "cannot enter track quick" } } }));
     await render("/p/gatey?track=quick");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=quick");
-    expect(text()).toContain("Track entry condition not met — เข้า track quick ไม่ได้");
+    expect(text()).toContain("Track entry condition not met — cannot enter track quick");
   });
 
   it("clicking the track toggle refetches and ignores stale responses", async () => {
@@ -199,20 +199,20 @@ describe("projects views", () => {
   });
 
   it("shows field-level locks from the API", async () => {
-    fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, locked: [...status.locked, { field: "entry_condition", reason: "ล็อกเงื่อนไขเข้า quick" }] } }));
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, locked: [...status.locked, { field: "entry_condition", reason: "Quick entry condition locked" }] } }));
     await render("/p/gatey");
     expect(container.querySelector(".flow-status__lock")?.textContent).toContain("entry_condition");
   });
 
   it("renders flow_invalid issues and not-found", async () => {
     fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: "flow_invalid", error: "x",
-      details: { source: ".veda/projects/broken/flow.yaml", issues: [{ code: "locked_gate_violation", stage: "develop", error: "ข้าม gate ไม่ได้" }] } }));
+      details: { source: ".veda/projects/broken/flow.yaml", issues: [{ code: "locked_gate_violation", stage: "develop", error: "cannot skip the gate" }] } }));
     await render("/p/broken");
     expect(text()).toContain("This project's flow is invalid");
-    expect(text()).toContain("locked_gate_violation · develop: ข้าม gate ไม่ได้");
+    expect(text()).toContain("locked_gate_violation · develop: cannot skip the gate");
     act(() => root.unmount());
     root = createRoot(container);
-    fetchMock.mockResolvedValueOnce(json(404, { ok: false, code: "project_not_found", error: "ไม่พบ" }));
+    fetchMock.mockResolvedValueOnce(json(404, { ok: false, code: "project_not_found", error: "Not found" }));
     await render("/p/ghost");
     expect(text()).toContain("Project not found in registry");
   });

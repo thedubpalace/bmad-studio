@@ -5,7 +5,7 @@ import { Link, useLocation } from "react-router";
 import { api } from "../api/client";
 import type { GitStatus } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 
 export const GIT_REFRESH_EVENT = "bmad-git-refresh";
 
@@ -76,7 +76,7 @@ export function GitBadge() {
       <Link to="/changes" className="git-badge git-badge--error">
         <span className="git-badge__dot" aria-hidden="true" />
         <Icon name="alert" size={16} />
-        <span>{th.git.badgeError}</span>
+        <span>{en.git.badgeError}</span>
       </Link>
     );
   }
@@ -85,7 +85,7 @@ export function GitBadge() {
       <Link to="/changes" className="git-badge">
         <span className="git-badge__dot" aria-hidden="true" />
         <Icon name="git" size={16} />
-        <span>{th.git.loading}</span>
+        <span>{en.git.loading}</span>
       </Link>
     );
   }
@@ -94,7 +94,7 @@ export function GitBadge() {
       <Link to="/changes" className="git-badge git-badge--submodule">
         <span className="git-badge__dot" aria-hidden="true" />
         <Icon name="link" size={16} />
-        <span>{th.git.badgeSubmodule}</span>
+        <span>{en.git.badgeSubmodule}</span>
       </Link>
     );
   }
@@ -103,7 +103,7 @@ export function GitBadge() {
       <Link to="/changes" className="git-badge git-badge--dirty">
         <span className="git-badge__dot" aria-hidden="true" />
         <Icon name="git" size={16} />
-        <span>{th.git.badgeDirty(status.studioDirtyCount ?? 0)}</span>
+        <span>{en.git.badgeDirty(status.studioDirtyCount ?? 0)}</span>
       </Link>
     );
   }
@@ -111,7 +111,7 @@ export function GitBadge() {
     <Link to="/changes" className="git-badge git-badge--clean">
       <span className="git-badge__dot" aria-hidden="true" />
       <Icon name="check" size={16} />
-      <span>{th.git.badgeClean}</span>
+      <span>{en.git.badgeClean}</span>
     </Link>
   );
 }

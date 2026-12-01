@@ -6,17 +6,17 @@ import { api, ApiError } from "../api/client";
 import type { ChangeDiff, ChangeEntry } from "../api/types";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { startChange } from "./changeStore";
 import { ClaudeMdProposals } from "./ClaudeMdProposals";
 import { DiffView, type DiffMode } from "./DiffView";
 import { GitStatusPanel } from "./GitStatusPanel";
 
 export function typeLabel(entry: Pick<ChangeEntry, "kind" | "op">): string {
-  if (entry.kind === "revert") return th.changes.typeRevert;
-  if (entry.op === "create") return th.changes.typeCreate;
-  if (entry.op === "delete") return th.changes.typeDelete;
-  return th.changes.typeModify;
+  if (entry.kind === "revert") return en.changes.typeRevert;
+  if (entry.op === "create") return en.changes.typeCreate;
+  if (entry.op === "delete") return en.changes.typeDelete;
+  return en.changes.typeModify;
 }
 
 export function formatTime(iso: string): string {
@@ -46,12 +46,12 @@ function RevertButton({ entry }: { entry: ChangeEntry }) {
             () => navigate("/changes/review?step=review"),
             (cause: unknown) => {
               setBusy(false);
-              setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+              setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
             },
           );
         }}
       >
-        {busy ? th.changes.reverting : th.changes.revert}
+        {busy ? en.changes.reverting : en.changes.revert}
       </button>
       {error ? (
         <p className="form-error" role="alert">
@@ -69,7 +69,7 @@ function ChangeHistory() {
   const load = useCallback(() => {
     setError(null);
     api.get<ChangeEntry[]>("/api/changes").then(setItems, (cause: unknown) => {
-      setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+      setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
     });
   }, []);
   useEffect(load, [load]);
@@ -79,11 +79,11 @@ function ChangeHistory() {
       <section className="panel glass">
         <div className="error-panel" role="alert">
           <p className="error-panel__title">
-            <Icon name="alert" /> {th.changes.loadFailed}
+            <Icon name="alert" /> {en.changes.loadFailed}
           </p>
           <p>{error}</p>
           <button type="button" className="button button--secondary" onClick={load}>
-            {th.errors.retry}
+            {en.errors.retry}
           </button>
         </div>
       </section>
@@ -92,20 +92,20 @@ function ChangeHistory() {
   if (items === null) {
     return (
       <section className="panel glass" aria-busy="true">
-        <p className="muted">{th.changes.loading}</p>
+        <p className="muted">{en.changes.loading}</p>
       </section>
     );
   }
   if (items.length === 0) {
     return (
       <section className="panel glass">
-        <EmptyState title={th.empty.changes.title} body={th.empty.changes.body} />
+        <EmptyState title={en.empty.changes.title} body={en.empty.changes.body} />
       </section>
     );
   }
   return (
     <section className="panel glass">
-      <h2 className="section-title">{th.changes.historyTitle}</h2>
+      <h2 className="section-title">{en.changes.historyTitle}</h2>
       <ul className="item-list change-list">
         {items.map((entry) => (
           <li key={entry.change_id} className="item change-item">
@@ -114,19 +114,19 @@ function ChangeHistory() {
               <p className="change-item__meta">
                 <time dateTime={entry.at}>{formatTime(entry.at)}</time>
                 <span className="tag">{typeLabel(entry)}</span>
-                <span className="mono">{th.review.lineStats(entry.added, entry.removed)}</span>
-                {entry.impact === "high" ? <span className="tag tag--warn">{th.changes.high}</span> : null}
+                <span className="mono">{en.review.lineStats(entry.added, entry.removed)}</span>
+                {entry.impact === "high" ? <span className="tag tag--warn">{en.changes.high}</span> : null}
               </p>
               {entry.reverts ? (
                 <p className="hint">
-                  <Link to={`/changes/${entry.reverts}`}>{th.changes.revertOf}</Link>
+                  <Link to={`/changes/${entry.reverts}`}>{en.changes.revertOf}</Link>
                 </p>
               ) : null}
-              {entry.changed_since ? <p className="hint">{th.changes.changedSince}</p> : null}
+              {entry.changed_since ? <p className="hint">{en.changes.changedSince}</p> : null}
             </div>
             <div className="change-item__actions">
               <Link className="button button--secondary" to={`/changes/${entry.change_id}`}>
-                {th.changes.viewDiff}
+                {en.changes.viewDiff}
               </Link>
               <RevertButton entry={entry} />
             </div>
@@ -159,7 +159,7 @@ export function ChangeDetail() {
     setData(null);
     setError(null);
     api.get<ChangeDiff>(`/api/changes/${encodeURIComponent(changeId)}`).then(setData, (cause: unknown) => {
-      setError(cause instanceof ApiError ? cause : new ApiError(0, "network_error", th.errors.unexpected));
+      setError(cause instanceof ApiError ? cause : new ApiError(0, "network_error", en.errors.unexpected));
     });
   }, [changeId, attempt]);
 
@@ -168,17 +168,17 @@ export function ChangeDetail() {
     return (
       <section className="panel glass">
         <EmptyState
-          title={notFound ? th.changes.notFound : th.changes.loadDiffFailed}
+          title={notFound ? en.changes.notFound : en.changes.loadDiffFailed}
           body={error.message}
           action={
             <div className="banner__actions">
               {notFound ? null : (
                 <button type="button" className="button button--secondary" onClick={() => setAttempt((n) => n + 1)}>
-                  {th.errors.retry}
+                  {en.errors.retry}
                 </button>
               )}
               <Link className="button button--secondary" to="/changes">
-                {th.changes.back}
+                {en.changes.back}
               </Link>
             </div>
           }
@@ -189,14 +189,14 @@ export function ChangeDetail() {
   if (!data) {
     return (
       <section className="panel glass" aria-busy="true">
-        <p className="muted">{th.changes.loading}</p>
+        <p className="muted">{en.changes.loading}</p>
       </section>
     );
   }
   return (
     <section className="review surface-solid">
-      <p className="review__step">{th.changes.readOnly}</p>
-      <h2 className="review__title">{th.changes.detailTitle}</h2>
+      <p className="review__step">{en.changes.readOnly}</p>
+      <h2 className="review__title">{en.changes.detailTitle}</h2>
       <div className="review-summary">
         <p className="mono path">{data.path}</p>
         <ul className="review-summary__meta">
@@ -204,23 +204,23 @@ export function ChangeDetail() {
             <time dateTime={data.at}>{formatTime(data.at)}</time>
           </li>
           <li className="tag">{typeLabel(data)}</li>
-          <li className="mono">{th.review.lineStats(data.diff.added, data.diff.removed)}</li>
+          <li className="mono">{en.review.lineStats(data.diff.added, data.diff.removed)}</li>
         </ul>
       </div>
-      <div className="diff-toolbar" role="group" aria-label={th.review.viewLabel}>
+      <div className="diff-toolbar" role="group" aria-label={en.review.viewLabel}>
         <div className="segmented">
           <button type="button" className="segmented__item" aria-pressed={mode === "unified"} onClick={() => setMode("unified")}>
-            {th.review.viewUnified}
+            {en.review.viewUnified}
           </button>
           <button type="button" className="segmented__item" aria-pressed={mode === "split"} onClick={() => setMode("split")}>
-            {th.review.viewSplit}
+            {en.review.viewSplit}
           </button>
         </div>
       </div>
       <DiffView diff={data.diff} path={data.path} mode={mode} wrap={false} />
       <div className="review-actions">
         <Link className="button button--secondary" to="/changes">
-          {th.changes.back}
+          {en.changes.back}
         </Link>
       </div>
     </section>

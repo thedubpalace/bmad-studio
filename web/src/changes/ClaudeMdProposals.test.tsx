@@ -63,7 +63,7 @@ describe("ClaudeMdProposals (/changes)", () => {
       if (url === "/api/changes") return Promise.resolve(json(200, { ok: true, data: [] }));
       if (url === "/api/changes/preview") {
         return Promise.resolve(previewStale
-          ? json(409, { ok: false, code: "suggestion_stale", error: "ล้าสมัย" })
+          ? json(409, { ok: false, code: "suggestion_stale", error: "Stale" })
           : json(200, { ok: true, data: preview }));
       }
       return Promise.resolve(json(404, { ok: false, code: "not_found", error: "x" }));
@@ -141,11 +141,11 @@ describe("ClaudeMdProposals (/changes)", () => {
   });
 
   it("stale and invalid states", async () => {
-    proposals = { ...data, issues: [{ code: "claude_md_marker_duplicate", error: "บรรทัด 3: block dispatch-table ซ้ำ" }],
+    proposals = { ...data, issues: [{ code: "claude_md_marker_duplicate", error: "Line 3: duplicate dispatch-table block" }],
       blocks: [{ block: "flow-resolver-rule", state: "invalid" }, { block: "dispatch-table", state: "invalid" }] };
     await render();
     expect(text()).toContain("Invalid markers");
-    expect(text()).toContain("บรรทัด 3: block dispatch-table ซ้ำ");
+    expect(text()).toContain("Line 3: duplicate dispatch-table block");
     expect(buttons("View diff").slice(0, 2).every((b) => b.getAttribute("aria-disabled") === "true")).toBe(true);
     act(() => root.unmount());
     root = createRoot(container);

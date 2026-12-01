@@ -4,22 +4,22 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { GitCommitResult, GitFile, GitRepoStatus, GitStatus } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { CommitDialog } from "./CommitDialog";
 import { notifyGitChanged } from "./GitBadge";
 
 function fileStatusTag(status: GitFile["status"]): string {
   switch (status) {
     case "added":
-      return th.git.statusAdded;
+      return en.git.statusAdded;
     case "deleted":
-      return th.git.statusDeleted;
+      return en.git.statusDeleted;
     case "renamed":
-      return th.git.statusRenamed;
+      return en.git.statusRenamed;
     case "untracked":
-      return th.git.statusUntracked;
+      return en.git.statusUntracked;
     default:
-      return th.git.statusModified;
+      return en.git.statusModified;
   }
 }
 
@@ -50,7 +50,7 @@ export function GitStatusPanel() {
         });
       },
       (cause: unknown) => {
-        setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+        setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
       },
     );
   }, []);
@@ -82,7 +82,7 @@ export function GitStatusPanel() {
   const handleCommitted = (result: GitCommitResult) => {
     const label = result.repo === "agents" ? ".claude/agents" : "veda";
     setDialogRepo(null);
-    setBanner(th.git.commitSuccess(label, result.commit_sha ?? null));
+    setBanner(en.git.commitSuccess(label, result.commit_sha ?? null));
     notifyGitChanged();
     load();
   };
@@ -92,11 +92,11 @@ export function GitStatusPanel() {
       <section className="panel glass git-panel">
         <div className="error-panel" role="alert">
           <p className="error-panel__title">
-            <Icon name="alert" /> {th.git.loadFailed}
+            <Icon name="alert" /> {en.git.loadFailed}
           </p>
           <p>{error}</p>
           <button type="button" className="button button--secondary" onClick={load}>
-            {th.errors.retry}
+            {en.errors.retry}
           </button>
         </div>
       </section>
@@ -106,7 +106,7 @@ export function GitStatusPanel() {
   if (!data) {
     return (
       <section className="panel glass git-panel" aria-busy="true">
-        <p className="muted">{th.git.loading}</p>
+        <p className="muted">{en.git.loading}</p>
       </section>
     );
   }
@@ -114,14 +114,14 @@ export function GitStatusPanel() {
   const vedaRepo = data.repos.find((r) => r.id === "veda");
 
   return (
-    <section className="panel glass git-panel" aria-label={th.git.title}>
+    <section className="panel glass git-panel" aria-label={en.git.title}>
       <div className="git-panel__header">
         <div>
-          <h2 className="section-title">{th.git.title}</h2>
-          <p className="muted">{th.git.lead}</p>
+          <h2 className="section-title">{en.git.title}</h2>
+          <p className="muted">{en.git.lead}</p>
         </div>
         <button type="button" className="button button--secondary" onClick={load}>
-          <Icon name="reset" size={16} /> {th.git.refresh}
+          <Icon name="reset" size={16} /> {en.git.refresh}
         </button>
       </div>
 
@@ -136,11 +136,11 @@ export function GitStatusPanel() {
       {data.submodulePointerChanged ? (
         <div className="git-banner git-banner--warn" role="status">
           <p className="git-banner__text">
-            <Icon name="link" size={18} /> {th.git.submodulePointerBanner}
+            <Icon name="link" size={18} /> {en.git.submodulePointerBanner}
           </p>
           {vedaRepo?.canCommit && (vedaRepo.studioFiles?.length ?? 0) > 0 ? (
             <button type="button" className="button button--primary" onClick={openVedaPointerCommit}>
-              {th.git.goToVedaCommit}
+              {en.git.goToVedaCommit}
             </button>
           ) : null}
         </div>
@@ -160,16 +160,16 @@ export function GitStatusPanel() {
                   <span className="mono">{repo.label}</span>
                 </h3>
                 <div className="git-repo__meta">
-                  {repo.branch ? <span className="tag mono">{th.git.branch(repo.branch)}</span> : null}
+                  {repo.branch ? <span className="tag mono">{en.git.branch(repo.branch)}</span> : null}
                   {typeof repo.ahead === "number" && repo.ahead > 0 ? (
-                    <span className="tag tag--warn">{th.git.ahead(repo.ahead)}</span>
+                    <span className="tag tag--warn">{en.git.ahead(repo.ahead)}</span>
                   ) : null}
                 </div>
               </div>
 
               {!repo.available ? (
                 <p className="form-error" role="alert">
-                  <Icon name="alert" size={16} /> {repo.error ?? th.git.loadFailed}
+                  <Icon name="alert" size={16} /> {repo.error ?? en.git.loadFailed}
                 </p>
               ) : (
                 <>
@@ -180,9 +180,9 @@ export function GitStatusPanel() {
                   ) : null}
 
                   <div>
-                    <p className="hint">{th.git.studioHeading}</p>
+                    <p className="hint">{en.git.studioHeading}</p>
                     {studioFiles.length === 0 ? (
-                      <p className="muted">{th.git.noStudioFiles}</p>
+                      <p className="muted">{en.git.noStudioFiles}</p>
                     ) : (
                       <ul className="git-file-list">
                         {studioFiles.map((file) => (
@@ -198,7 +198,7 @@ export function GitStatusPanel() {
                             </label>
                             <span className="git-file__tags">
                               {file.isSubmodulePointer ? (
-                                <span className="tag tag--warn">{th.git.submodulePointerTag}</span>
+                                <span className="tag tag--warn">{en.git.submodulePointerTag}</span>
                               ) : null}
                               <span className="tag">{fileStatusTag(file.status)}</span>
                             </span>
@@ -210,13 +210,13 @@ export function GitStatusPanel() {
 
                   {otherFiles.length > 0 ? (
                     <div>
-                      <p className="hint">{th.git.otherHeading}</p>
+                      <p className="hint">{en.git.otherHeading}</p>
                       <ul className="git-file-list">
                         {otherFiles.map((file) => (
                           <li key={file.path} className="git-file git-file--other">
                             <span className="mono git-file__path">{file.path}</span>
                             <span className="git-file__tags">
-                              <span className="tag">{th.git.notFromStudio}</span>
+                              <span className="tag">{en.git.notFromStudio}</span>
                               <span className="tag">{fileStatusTag(file.status)}</span>
                             </span>
                           </li>
@@ -235,9 +235,9 @@ export function GitStatusPanel() {
                         setDialogRepo({ repo, files: selected });
                       }}
                     >
-                      {th.git.prepareCommit(selected.length)}
+                      {en.git.prepareCommit(selected.length)}
                     </button>
-                    <span className="tag">{th.git.noPushTag}</span>
+                    <span className="tag">{en.git.noPushTag}</span>
                   </div>
                 </>
               )}

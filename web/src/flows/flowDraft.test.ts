@@ -8,7 +8,7 @@ function s(id: string, after: string[], over: Partial<Stage> = {}): Stage {
 
 const chain = [s("a", []), s("b", ["a"]), s("gate", ["b"]), s("c", ["gate"]), s("d", ["c"]), s("e", ["d"])];
 const meta = (id: string): Meta | undefined =>
-  ({ locked: id === "gate", lockReason: id === "gate" ? "ล็อก" : null, mustFollowLocked: false, overridden: false, default: null });
+  ({ locked: id === "gate", lockReason: id === "gate" ? "Locked" : null, mustFollowLocked: false, overridden: false, default: null });
 
 describe("flowDraft", () => {
   it("orders by after, not by list position", () => {

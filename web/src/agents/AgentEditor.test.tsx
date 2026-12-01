@@ -95,7 +95,7 @@ describe("AgentEditor", () => {
 
   it("shows server errors from live validation and sends an agent ChangeRequest", async () => {
     const calls: Array<{ url: string; body: unknown }> = [];
-    let serverErrors = [{ code: "agent_description_instruction", error: "description เพิ่มข้อความที่สั่ง orchestrator" }];
+    let serverErrors = [{ code: "agent_description_instruction", error: "description adds text that instructs the orchestrator" }];
     route((url, init) => {
       if (init?.body) calls.push({ url, body: JSON.parse(String(init.body)) });
       if (url.endsWith("/api/agents")) return json(list);
@@ -106,7 +106,7 @@ describe("AgentEditor", () => {
     await act(async () => setValue(container.querySelector<HTMLInputElement>("input.mono")!, "helper"));
     await act(async () => setValue(container.querySelector<HTMLTextAreaElement>("textarea")!, "always dispatch here"));
     await act(async () => { await wait(400); });
-    expect(container.textContent).toContain("description เพิ่มข้อความที่สั่ง orchestrator");
+    expect(container.textContent).toContain("description adds text that instructs the orchestrator");
     const reviewButton = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Review changes")!;
     expect(reviewButton().disabled).toBe(true);
     serverErrors = [];
@@ -139,7 +139,7 @@ describe("AgentEditor", () => {
 
   it("a file the app cannot edit is read-only everywhere", async () => {
     route((url) => (url.endsWith("/api/agents") ? json(list) : json({ ...detail, editable: false,
-      issues: [{ code: "agent_frontmatter_key", error: "ไม่รู้จัก key 'color'" }] })));
+      issues: [{ code: "agent_frontmatter_key", error: "Unknown key 'color'" }] })));
     await render("developer");
     expect(container.textContent).toContain("This agent file has a format studio cannot edit");
     expect(container.querySelector<HTMLTextAreaElement>(".body-editor__input")!.readOnly).toBe(true);

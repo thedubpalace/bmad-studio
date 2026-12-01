@@ -3,7 +3,7 @@
 import { api } from "../api/client";
 import type { FlowDraftCheck, FlowEditor as EditorView } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { FlowEditor, type FlowEditorSource } from "./FlowEditor";
 
 export const defaultSource: FlowEditorSource = {
@@ -17,15 +17,15 @@ export const defaultSource: FlowEditorSource = {
     base_sha256: baseSha,
   }),
   returnTo: "/flow/default",
-  title: th.defaultFlow.title,
-  backTo: { href: "/", label: th.defaultFlow.back },
-  sourceLabel: (n, view) => th.defaultFlow.source(n, view.exists),
+  title: en.defaultFlow.title,
+  backTo: { href: "/", label: en.defaultFlow.back },
+  sourceLabel: (n, view) => en.defaultFlow.source(n, view.exists),
   notice: (view) => (
     <>
       <p className="banner banner--warn" role="note">
-        <Icon name="alert" size={18} /> <span>{th.defaultFlow.impact}</span>
+        <Icon name="alert" size={18} /> <span>{en.defaultFlow.impact}</span>
       </p>
-      {!view.exists ? <p className="muted">{th.defaultFlow.noFile}</p> : null}
+      {!view.exists ? <p className="muted">{en.defaultFlow.noFile}</p> : null}
     </>
   ),
 };

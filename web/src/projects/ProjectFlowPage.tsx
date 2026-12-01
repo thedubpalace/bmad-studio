@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { FlowStatus, StageRow } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { gateText, nextText, StatusBadge } from "./stageView";
 
 type FlowIssue = { code: string; error: string; stage?: string | null };
@@ -17,10 +17,10 @@ type State =
 function ReviewLink({ href }: { href: string }) {
   return (
     <a className="button button--secondary stage-row__review" href={href} target="_blank" rel="noopener noreferrer"
-       title={th.flow.goReviewHint}>
+       title={en.flow.goReviewHint}>
       <Icon name="external" size={18} />
-      <span>{th.flow.goReview}</span>
-      <span className="sr-only"> — {th.flow.goReviewHint}</span>
+      <span>{en.flow.goReview}</span>
+      <span className="sr-only"> — {en.flow.goReviewHint}</span>
     </a>
   );
 }
@@ -34,20 +34,20 @@ function StageItem({ stage, reviewUrl }: { stage: StageRow; reviewUrl: string | 
       <div className="stage-row__main">
         <StatusBadge status={status} />
         <span className="stage-row__id mono">{stage.id}</span>
-        <span className="stage-row__agent">{stage.agent === "human" ? th.flow.gate.human : stage.agent}</span>
+        <span className="stage-row__agent">{stage.agent === "human" ? en.flow.gate.human : stage.agent}</span>
         {stage.skill ? <span className="tag mono">{stage.skill}</span> : null}
         {stage.gate !== "none" ? (
           <span className="tag">
-            {stage.gate === "human" ? <Icon name="person" size={14} /> : null} {th.flow.gateLabel}: {gateText(stage.gate)}
+            {stage.gate === "human" ? <Icon name="person" size={14} /> : null} {en.flow.gateLabel}: {gateText(stage.gate)}
           </span>
         ) : null}
-        {stage.optional ? <span className="tag">{th.flow.optional}</span> : null}
+        {stage.optional ? <span className="tag">{en.flow.optional}</span> : null}
         {stage.locked ? (
           <span className="tag tag--lock">
-            <Icon name="lock" size={14} /> {th.flow.locked}
+            <Icon name="lock" size={14} /> {en.flow.locked}
           </span>
         ) : null}
-        {stage.overridden ? <span className="tag tag--warn">{th.flow.overridden}</span> : null}
+        {stage.overridden ? <span className="tag tag--warn">{en.flow.overridden}</span> : null}
       </div>
       {reason || stage.lockReason ? (
         <p className="stage-row__reason">
@@ -86,7 +86,7 @@ export function ProjectFlowPage() {
       } else {
         set({
           kind: "error",
-          message: error instanceof ApiError ? error.message : th.flow.loadFailed,
+          message: error instanceof ApiError ? error.message : en.flow.loadFailed,
           notFound: error instanceof ApiError && error.status === 404,
         });
       }
@@ -102,19 +102,19 @@ export function ProjectFlowPage() {
   const header = (
     <div className="flow-head">
       <Link className="flow-head__back" to="/">
-        ← {th.flow.back}
+        ← {en.flow.back}
       </Link>
       <h2 id="flow-project-name" className="flow-head__name mono">
         {name}
       </h2>
       <Link className="button button--secondary" to={`/p/${encodeURIComponent(name)}/flow`}>
-        <Icon name="flow" size={18} /> {th.flowEditor.editLink}
+        <Icon name="flow" size={18} /> {en.flowEditor.editLink}
       </Link>
-      <div className="segmented" role="group" aria-label={th.flow.track}>
+      <div className="segmented" role="group" aria-label={en.flow.track}>
         {(["full", "quick"] as const).map((t) => (
           <button key={t} type="button" className="segmented__item" aria-pressed={track === t}
                   onClick={() => setParams(t === "full" ? {} : { track: t })}>
-            {t === "full" ? th.flow.trackFull : th.flow.trackQuick}
+            {t === "full" ? en.flow.trackFull : en.flow.trackQuick}
           </button>
         ))}
       </div>
@@ -125,7 +125,7 @@ export function ProjectFlowPage() {
     return (
       <section className="panel glass" aria-busy="true" aria-live="polite" aria-labelledby="flow-project-name">
         {header}
-        {state.slow ? <p className="muted">{th.flow.loading}</p> : null}
+        {state.slow ? <p className="muted">{en.flow.loading}</p> : null}
       </section>
     );
   }
@@ -135,13 +135,13 @@ export function ProjectFlowPage() {
         {header}
         <p className="error-panel__title">
           <Icon name="alert" />
-          <span>{state.notFound ? th.flow.notFound : th.flow.loadFailed}</span>
+          <span>{state.notFound ? en.flow.notFound : en.flow.loadFailed}</span>
         </p>
         {!state.notFound ? (
           <>
             <p>{state.message}</p>
             <button type="button" className="button button--secondary" onClick={() => void load()}>
-              {th.errors.retry}
+              {en.errors.retry}
             </button>
           </>
         ) : null}
@@ -154,10 +154,10 @@ export function ProjectFlowPage() {
         {header}
         <div className="issue-box issue-box--error">
           <p className="issue-box__title">
-            <Icon name="alert" /> {th.flow.invalidTitle}
+            <Icon name="alert" /> {en.flow.invalidTitle}
           </p>
           <p>
-            {th.flow.invalidBody}
+            {en.flow.invalidBody}
             {state.source ? <span className="path mono"> ({state.source})</span> : null}
           </p>
           <ul>
@@ -178,19 +178,19 @@ export function ProjectFlowPage() {
   return (
     <section className="panel glass flow-status" aria-labelledby="flow-project-name">
       {header}
-      <p className="muted flow-status__source mono">{th.flow.flowSource(data.flow.default, data.flow.overlay ?? null)}</p>
+      <p className="muted flow-status__source mono">{en.flow.flowSource(data.flow.default, data.flow.overlay ?? null)}</p>
       <div className="callout" id="flow-next" aria-live="polite">
-        <strong>{th.flow.nextStep}:</strong>{" "}
+        <strong>{en.flow.nextStep}:</strong>{" "}
         {data.entry && !data.entry.ok ? (
           <span>
-            {th.flow.entryBlocked} — {data.entry.reason}
+            {en.flow.entryBlocked} — {data.entry.reason}
           </span>
         ) : data.next ? (
           <span className="mono-mix">{nextText(data.next)}</span>
         ) : data.complete ? (
-          <span>{th.flow.nextNone}</span>
+          <span>{en.flow.nextNone}</span>
         ) : (
-          <span>{th.flow.nextBlocked}</span>
+          <span>{en.flow.nextBlocked}</span>
         )}
         {data.next?.gate === "human" && reviewUrl ? <ReviewLink href={reviewUrl} /> : null}
       </div>
@@ -200,23 +200,23 @@ export function ProjectFlowPage() {
           <p key={item.field ?? item.reason} className="banner flow-status__lock">
             <Icon name="lock" size={18} />
             <span>
-              {th.flow.locked}
+              {en.flow.locked}
               {item.field ? <span className="mono"> {item.field}</span> : null}: {item.reason}
             </span>
           </p>
         ))}
-      {!data.hasSprint && track === "full" ? <p className="muted">{th.flow.noSprint}</p> : null}
+      {!data.hasSprint && track === "full" ? <p className="muted">{en.flow.noSprint}</p> : null}
       {data.hints?.map((hint) => (
         <p key={hint} className="banner">
-          <Icon name="flow" size={18} /> <span>{th.flow.hint}: {hint}</span>
+          <Icon name="flow" size={18} /> <span>{en.flow.hint}: {hint}</span>
         </p>
       ))}
       {data.warnings?.map((warning, index) => (
         <p key={index} className="banner banner--warn">
-          <Icon name="alert" size={18} /> <span>{th.flow.warning}: {warning.error}</span>
+          <Icon name="alert" size={18} /> <span>{en.flow.warning}: {warning.error}</span>
         </p>
       ))}
-      <ol className="stage-list" aria-label={th.flow.stagesLabel}>
+      <ol className="stage-list" aria-label={en.flow.stagesLabel}>
         {data.stages.map((stage) => (
           <StageItem key={stage.id} stage={stage} reviewUrl={reviewUrl} />
         ))}

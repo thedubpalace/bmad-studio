@@ -8,7 +8,7 @@ import { ApiError } from "../api/client";
 import type { ChangePreview } from "../api/types";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import {
   acknowledgeAndRefresh,
   clearPending,
@@ -49,19 +49,19 @@ function Summary({ preview }: { preview: ChangePreview }) {
   const high = preview.impact === "high";
   return (
     <div className="review-summary">
-      <p className="review-summary__label">{th.review.fileLabel}</p>
+      <p className="review-summary__label">{en.review.fileLabel}</p>
       <p className="mono path">{preview.path}</p>
       <ul className="review-summary__meta">
-        <li>{preview.op === "create" ? th.review.opCreate : preview.op === "delete" ? th.review.opDelete : th.review.opModify}</li>
-        <li className="mono">{th.review.lineStats(preview.diff.added, preview.diff.removed)}</li>
+        <li>{preview.op === "create" ? en.review.opCreate : preview.op === "delete" ? en.review.opDelete : en.review.opModify}</li>
+        <li className="mono">{en.review.lineStats(preview.diff.added, preview.diff.removed)}</li>
         <li className={high ? "tag tag--warn" : "tag"}>
           <Icon name={high ? "alert" : "check"} size={16} />
-          <span>{high ? th.review.impactHigh : th.review.impactNormal}</span>
+          <span>{high ? en.review.impactHigh : en.review.impactNormal}</span>
         </li>
       </ul>
       {preview.path === "CLAUDE.md" ? (
         <p className="review-summary__note">
-          <Icon name="lock" size={16} /> {th.review.claudeMdUntouched}
+          <Icon name="lock" size={16} /> {en.review.claudeMdUntouched}
         </p>
       ) : null}
     </div>
@@ -77,9 +77,9 @@ function Issues({ preview }: { preview: ChangePreview }) {
       {errors.length ? (
         <section className="issue-box issue-box--error" aria-labelledby="review-errors">
           <h3 id="review-errors" className="issue-box__title">
-            <Icon name="cross" size={18} /> {th.review.errorsTitle}
+            <Icon name="cross" size={18} /> {en.review.errorsTitle}
           </h3>
-          {whitespace ? <p className="issue-box__lead">{th.review.whitespaceOnly}</p> : null}
+          {whitespace ? <p className="issue-box__lead">{en.review.whitespaceOnly}</p> : null}
           <ul>
             {errors.map((e, i) => (
               <li key={`${e.code}-${i}`}>{e.error}</li>
@@ -90,7 +90,7 @@ function Issues({ preview }: { preview: ChangePreview }) {
       {warnings.length ? (
         <section className="issue-box issue-box--warn" aria-labelledby="review-warnings">
           <h3 id="review-warnings" className="issue-box__title">
-            <Icon name="alert" size={18} /> {th.review.warningsTitle}
+            <Icon name="alert" size={18} /> {en.review.warningsTitle}
           </h3>
           <ul>
             {warnings.map((w, i) => (
@@ -98,7 +98,7 @@ function Issues({ preview }: { preview: ChangePreview }) {
                 {w.error}
                 {w.keys?.length ? (
                   <span className="issue-keys">
-                    <span className="sr-only">{th.effective.keys}: </span>
+                    <span className="sr-only">{en.effective.keys}: </span>
                     {w.keys.map((k) => (
                       <code key={k} className="mono issue-keys__key">
                         {k}
@@ -136,21 +136,21 @@ function EffectivePanel({ preview }: { preview: ChangePreview }) {
   return (
     <section className="effective-panel surface-solid" aria-labelledby="review-effective">
       <h3 id="review-effective" className="issue-box__title">
-        {th.effective.title}
+        {en.effective.title}
       </h3>
-      <p className="muted">{view.beforeAvailable === false ? th.effective.beforeUnknown : th.effective.changed(total)}</p>
-      {textual ? <p className="hint">{th.effective.localNote}</p> : null}
+      <p className="muted">{view.beforeAvailable === false ? en.effective.beforeUnknown : en.effective.changed(total)}</p>
+      {textual ? <p className="hint">{en.effective.localNote}</p> : null}
       {view.changed.length ? (
         <dl className="effective-list">
           {view.changed.map((c) => (
             <div key={c.key} className="effective-list__row">
               <dt className="mono">{c.key}</dt>
-              <dd className="mono">{c.removed ? th.effective.removed : showValue(c.value)}</dd>
+              <dd className="mono">{c.removed ? en.effective.removed : showValue(c.value)}</dd>
             </div>
           ))}
         </dl>
       ) : null}
-      {hidden > 0 ? <p className="muted">{th.effective.more(hidden)}</p> : null}
+      {hidden > 0 ? <p className="muted">{en.effective.more(hidden)}</p> : null}
     </section>
   );
 }
@@ -165,18 +165,18 @@ function OutsideAck({ preview }: { preview: ChangePreview }) {
   const keys = (preview.warnings ?? []).find((w) => w.code === OUTSIDE)?.keys ?? [];
   return (
     <section className="issue-box issue-box--warn" aria-labelledby="review-outside">
-      <h3 id="review-outside" className="issue-box__title"><Icon name="alert" size={18} /> {th.override.outsideTitle}</h3>
-      <p>{th.override.outsideBody}</p>
+      <h3 id="review-outside" className="issue-box__title"><Icon name="alert" size={18} /> {en.override.outsideTitle}</h3>
+      <p>{en.override.outsideBody}</p>
       <span className="issue-keys">{keys.map((k) => <code key={k} className="mono issue-keys__key">{k}</code>)}</span>
       <button type="button" className="button button--secondary" aria-disabled={busy}
               onClick={() => {
                 if (busy) return;
                 setBusy(true);
                 setFailed(null);
-                acknowledgeAndRefresh(OUTSIDE).catch((cause) => setFailed(cause instanceof ApiError ? cause.message : th.errors.unexpected))
+                acknowledgeAndRefresh(OUTSIDE).catch((cause) => setFailed(cause instanceof ApiError ? cause.message : en.errors.unexpected))
                   .finally(() => setBusy(false));
               }}>
-        {th.override.outsideAckRefresh}
+        {en.override.outsideAckRefresh}
       </button>
       {failed ? <p className="form-error" role="alert">{failed}</p> : null}
     </section>
@@ -200,10 +200,10 @@ function ReviewStep({ pending, onNext }: { pending: PendingChange; onNext: () =>
       <Issues preview={preview} />
       <OutsideAck preview={preview} />
       <EffectivePanel preview={preview} />
-      <div className="diff-toolbar" role="group" aria-label={th.review.viewLabel}>
+      <div className="diff-toolbar" role="group" aria-label={en.review.viewLabel}>
         <div className="segmented">
           <button type="button" className="segmented__item" aria-pressed={effectiveMode === "unified"} onClick={() => setMode("unified")}>
-            {th.review.viewUnified}
+            {en.review.viewUnified}
           </button>
           <button
             type="button"
@@ -212,20 +212,20 @@ function ReviewStep({ pending, onNext }: { pending: PendingChange; onNext: () =>
             aria-disabled={!wide}
             onClick={() => wide && setMode("split")}
           >
-            {th.review.viewSplit}
+            {en.review.viewSplit}
           </button>
         </div>
         <label className="check">
           <input type="checkbox" checked={wrap && !long} disabled={long} onChange={(e) => setWrap(e.target.checked)} />
-          <span>{th.review.wrap}</span>
+          <span>{en.review.wrap}</span>
         </label>
-        {!wide ? <p className="hint">{th.review.splitNeedsWidth}</p> : null}
-        {long ? <p className="hint">{th.review.wrapDisabledLong}</p> : null}
+        {!wide ? <p className="hint">{en.review.splitNeedsWidth}</p> : null}
+        {long ? <p className="hint">{en.review.wrapDisabledLong}</p> : null}
       </div>
       <DiffView diff={preview.diff} path={preview.path} mode={effectiveMode} wrap={wrap} />
       <div className="review-actions">
         <button type="button" className="button button--secondary" onClick={() => navigate(pending.returnTo)}>
-          {th.review.back}
+          {en.review.back}
         </button>
         <div className="review-actions__primary">
           <button
@@ -235,11 +235,11 @@ function ReviewStep({ pending, onNext }: { pending: PendingChange; onNext: () =>
             aria-describedby={blocked ? blockedId : undefined}
             onClick={() => !blocked && onNext()}
           >
-            {th.review.next}
+            {en.review.next}
           </button>
           {blocked ? (
             <p id={blockedId} className="form-error">
-              {th.review.nextBlocked}
+              {en.review.nextBlocked}
             </p>
           ) : null}
         </div>
@@ -302,7 +302,7 @@ function HoldButton({ enabled, busy, onConfirm, describedBy, label }: { enabled:
       }}
     >
       <span className="hold-button__ring" aria-hidden="true" />
-      {busy ? th.review.writing : label}
+      {busy ? en.review.writing : label}
     </button>
   );
 }
@@ -319,8 +319,8 @@ function ConfirmStep({ pending, onBack }: { pending: PendingChange; onBack: () =
   const missingPhrase = high && phrase === null;
   const typedOk = phrase !== null && typed.trim() === phrase;
   // ข้อความปุ่มตรงกับการกระทำ (design.md): เขียนไฟล์ / คืนค่าไฟล์
-  const label = pending.request.kind === "revert" ? th.review.writeRevert
-    : pending.request.kind === "agent-delete" ? th.review.writeAgentDelete : th.review.write;
+  const label = pending.request.kind === "revert" ? en.review.writeRevert
+    : pending.request.kind === "agent-delete" ? en.review.writeAgentDelete : en.review.write;
   // กดค้างเป็นทางเลือกที่ design.md อนุญาตแทนการพิมพ์ — ส่งชื่อที่ server กำหนดให้ server ตรวจ
   const submit = () => {
     if (missingPhrase) return;
@@ -331,8 +331,8 @@ function ConfirmStep({ pending, onBack }: { pending: PendingChange; onBack: () =
     <>
       <ul className="confirm-summary">
         <li className="mono path">{preview.path}</li>
-        <li className="mono">{th.review.lineStats(preview.diff.added, preview.diff.removed)}</li>
-        <li>{preview.op === "delete" ? th.review.willMoveToBackup : th.review.willBackup}</li>
+        <li className="mono">{en.review.lineStats(preview.diff.added, preview.diff.removed)}</li>
+        <li>{preview.op === "delete" ? en.review.willMoveToBackup : en.review.willBackup}</li>
         {(preview.warnings ?? []).map((w, i) => (
           <li key={`${w.code}-${i}`} className="confirm-summary__warn">
             <Icon name="alert" size={16} /> {w.error}
@@ -341,13 +341,13 @@ function ConfirmStep({ pending, onBack }: { pending: PendingChange; onBack: () =
       </ul>
       {missingPhrase ? (
         <p className="form-error" role="alert">
-          {th.review.missingPhrase}
+          {en.review.missingPhrase}
         </p>
       ) : null}
       {high && phrase !== null ? (
         <div className="field confirm-field">
           <label className="field__label" htmlFor={inputId}>
-            {th.review.typeToConfirm(phrase)}
+            {en.review.typeToConfirm(phrase)}
           </label>
           <input
             id={inputId}
@@ -360,12 +360,12 @@ function ConfirmStep({ pending, onBack }: { pending: PendingChange; onBack: () =
               if (e.key === "Enter" && typedOk && !busy) submit();
             }}
           />
-          {reduced ? null : <p className="hint">{th.review.holdHint}</p>}
+          {reduced ? null : <p className="hint">{en.review.holdHint}</p>}
         </div>
       ) : null}
       <div className="review-actions">
         <button type="button" className="button button--secondary" onClick={onBack} disabled={busy}>
-          {th.review.backToReview}
+          {en.review.backToReview}
         </button>
         <div className="review-actions__primary">
           {high && !reduced && !missingPhrase ? (
@@ -380,12 +380,12 @@ function ConfirmStep({ pending, onBack }: { pending: PendingChange; onBack: () =
                 if (!busy && (!high || typedOk)) submit();
               }}
             >
-              {busy ? th.review.writing : label}
+              {busy ? en.review.writing : label}
             </button>
           )}
           {high && !typedOk && !missingPhrase ? (
             <p id={reasonId} className="hint">
-              {reduced ? th.review.writeBlockedReduced : th.review.writeBlocked}
+              {reduced ? en.review.writeBlockedReduced : en.review.writeBlocked}
             </p>
           ) : null}
         </div>
@@ -422,12 +422,12 @@ function RefreshButton() {
             },
             (cause: unknown) => {
               setBusy(false);
-              setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+              setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
             },
           );
         }}
       >
-        {busy ? th.review.refreshing : th.review.refresh}
+        {busy ? en.review.refreshing : en.review.refresh}
       </button>
       {error ? <p className="form-error">{error}</p> : null}
     </div>
@@ -443,11 +443,11 @@ function Outcome({ pending }: { pending: PendingChange }) {
     return (
       <div className="banner banner--ok" role="status">
         <Icon name="check" />
-        <p>{outcome.result.replayed ? th.review.savedReplayed : th.review.savedBanner(outcome.result.backup)}</p>
-        {outcome.result.archived_to ? <p className="mono">{th.review.archivedTo(outcome.result.archived_to)}</p> : null}
-        {outcome.result.archive_left ? <p>{th.review.archiveLeft(outcome.result.archive_left)}</p> : null}
+        <p>{outcome.result.replayed ? en.review.savedReplayed : en.review.savedBanner(outcome.result.backup)}</p>
+        {outcome.result.archived_to ? <p className="mono">{en.review.archivedTo(outcome.result.archived_to)}</p> : null}
+        {outcome.result.archive_left ? <p>{en.review.archiveLeft(outcome.result.archive_left)}</p> : null}
         <Link className="button button--secondary" to="/changes" onClick={() => clearPending()}>
-          {th.review.toChanges}
+          {en.review.toChanges}
         </Link>
       </div>
     );
@@ -457,8 +457,8 @@ function Outcome({ pending }: { pending: PendingChange }) {
       <div className="banner banner--danger" role="alert">
         <Icon name="alert" />
         <div>
-          <p className="banner__title">{th.review.conflictTitle}</p>
-          <p>{th.review.conflictBody}</p>
+          <p className="banner__title">{en.review.conflictTitle}</p>
+          <p>{en.review.conflictBody}</p>
         </div>
         <div className="banner__actions">
           <button
@@ -470,7 +470,7 @@ function Outcome({ pending }: { pending: PendingChange }) {
               navigate(to, { replace: true });
             }}
           >
-            {th.review.reload}
+            {en.review.reload}
           </button>
           {pending.draft !== undefined ? (
             <button
@@ -488,7 +488,7 @@ function Outcome({ pending }: { pending: PendingChange }) {
                 );
               }}
             >
-              {copy === "ok" ? th.review.copied : copy === "fail" ? th.review.copyFailed : th.review.copyDraft}
+              {copy === "ok" ? en.review.copied : copy === "fail" ? en.review.copyFailed : en.review.copyDraft}
             </button>
           ) : null}
         </div>
@@ -500,8 +500,8 @@ function Outcome({ pending }: { pending: PendingChange }) {
       <div className="banner banner--warn" role="alert">
         <Icon name="alert" />
         <div>
-          <p className="banner__title">{th.review.expiredTitle}</p>
-          <p>{th.review.expiredBody}</p>
+          <p className="banner__title">{en.review.expiredTitle}</p>
+          <p>{en.review.expiredBody}</p>
         </div>
         <RefreshButton />
       </div>
@@ -513,9 +513,9 @@ function Outcome({ pending }: { pending: PendingChange }) {
       <div className="banner banner--warn" role="alert">
         <Icon name="alert" />
         <div>
-          <p className="banner__title">{th.review.reaskTitle}</p>
-          <p>{th.review.reaskBody}</p>
-          {projects.length > 0 ? <p>{th.review.reaskProjects(projects)}</p> : null}
+          <p className="banner__title">{en.review.reaskTitle}</p>
+          <p>{en.review.reaskBody}</p>
+          {projects.length > 0 ? <p>{en.review.reaskProjects(projects)}</p> : null}
         </div>
         <RefreshButton />
       </div>
@@ -526,11 +526,11 @@ function Outcome({ pending }: { pending: PendingChange }) {
       <div className="banner banner--danger" role="alert">
         <Icon name="alert" />
         <div>
-          <p className="banner__title">{th.review.unknownTitle}</p>
-          <p>{th.review.unknownBody}</p>
+          <p className="banner__title">{en.review.unknownTitle}</p>
+          <p>{en.review.unknownBody}</p>
         </div>
         <Link className="button button--secondary" to="/changes">
-          {th.review.toChanges}
+          {en.review.toChanges}
         </Link>
       </div>
     );
@@ -540,9 +540,9 @@ function Outcome({ pending }: { pending: PendingChange }) {
       <div className="banner banner--danger" role="alert">
         <Icon name="alert" />
         <div>
-          <p className="banner__title">{th.review.failedTitle}</p>
+          <p className="banner__title">{en.review.failedTitle}</p>
           <p>{outcome.error.message}</p>
-          <p>{th.review.nothingChanged}</p>
+          <p>{en.review.nothingChanged}</p>
         </div>
       </div>
     );
@@ -580,15 +580,15 @@ export function ChangeReview() {
   if (!pending) {
     return (
       <section className="panel glass">
-        <EmptyState title={th.review.noPendingTitle} body={th.review.noPendingBody} />
+        <EmptyState title={en.review.noPendingTitle} body={en.review.noPendingBody} />
       </section>
     );
   }
 
-  const title = outcome === "done" ? th.review.doneTitle : step === "confirm" ? th.review.confirmTitle : th.review.reviewTitle;
+  const title = outcome === "done" ? en.review.doneTitle : step === "confirm" ? en.review.confirmTitle : en.review.reviewTitle;
   return (
     <section className={`review surface-solid review--${step}`} key={`${step}-${pending.preview.preview_id}`}>
-      <p className="review__step">{th.review.stepLabel(step === "confirm" ? 2 : 1)}</p>
+      <p className="review__step">{en.review.stepLabel(step === "confirm" ? 2 : 1)}</p>
       <h2 className="review__title" tabIndex={-1} ref={heading}>
         {title}
       </h2>

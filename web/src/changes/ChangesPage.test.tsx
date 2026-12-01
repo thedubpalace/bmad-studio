@@ -107,7 +107,7 @@ describe("ChangesPage", () => {
       preview_id: "c".repeat(32), path: ".claude/agents/developer.md", kind: "revert", op: "delete", impact: "high",
       confirm_phrase: "developer", base_sha256: "3".repeat(64), proposed_sha256: null,
       diff: { hunks: [], added: 0, removed: 3 },
-      warnings: [{ code: "changed_since", error: "ไฟล์ถูกแก้ต่อหลังรายการนี้ — การคืนค่าจะทับการแก้เหล่านั้นด้วย" }],
+      warnings: [{ code: "changed_since", error: "The file was edited after this entry — reverting overwrites those edits too" }],
       errors: [], confirm_token: "1.x", expires_at: "t",
     };
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, data: entries })).mockResolvedValueOnce(json(200, { ok: true, data: preview }));
@@ -123,7 +123,7 @@ describe("ChangesPage", () => {
       kind: "revert", target: ".claude/agents/developer.md", payload: { change_id: "a".repeat(32) }, base_sha256: "3".repeat(64),
     });
     expect(location).toBe("/changes/review?step=review");
-    expect(text()).toContain("ไฟล์ถูกแก้ต่อหลังรายการนี้ — การคืนค่าจะทับการแก้เหล่านั้นด้วย");
+    expect(text()).toContain("The file was edited after this entry — reverting overwrites those edits too");
     expect(text()).toContain("Move to backup");
     expect(getPending()?.returnTo).toBe("/changes");
     await act(async () => {
@@ -131,19 +131,19 @@ describe("ChangesPage", () => {
     });
     expect(button("Revert file")).toBeTruthy();
     expect(text()).toContain("This file will be moved to backup");
-    expect(text()).toContain("การคืนค่าจะทับการแก้เหล่านั้นด้วย");
+    expect(text()).toContain("reverting overwrites those edits too");
   });
 
   it("shows the server error when a revert preview fails", async () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { ok: true, data: entries }))
-      .mockResolvedValueOnce(json(410, { ok: false, code: "backup_missing", error: "ไม่พบไฟล์สำรองของรายการนี้" }));
+      .mockResolvedValueOnce(json(410, { ok: false, code: "backup_missing", error: "The backup file for this entry was not found" }));
     await render("/changes");
     await act(async () => {
       button("Revert this file")!.click();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(text()).toContain("ไม่พบไฟล์สำรองของรายการนี้");
+    expect(text()).toContain("The backup file for this entry was not found");
     expect(location).toBe("/changes");
   });
 
@@ -164,15 +164,15 @@ describe("ChangesPage", () => {
   });
 
   it("detail page handles an unknown id", async () => {
-    fetchMock.mockResolvedValue(json(404, { ok: false, code: "change_not_found", error: "ไม่พบรายการนี้ในประวัติ" }));
+    fetchMock.mockResolvedValue(json(404, { ok: false, code: "change_not_found", error: "This entry is not in the history" }));
     await render("/changes/zzz");
     expect(text()).toContain("Change entry not found");
   });
 
   it("detail page offers retry for non-404 errors and links a revert to the entry it undid", async () => {
     fetchMock
-      .mockResolvedValueOnce(json(410, { ok: false, code: "diff_unavailable", error: "ไม่มีข้อมูลพอสำหรับแสดง diff ของรายการนี้" }))
-      .mockResolvedValueOnce(json(410, { ok: false, code: "diff_unavailable", error: "ยังไม่ได้" }));
+      .mockResolvedValueOnce(json(410, { ok: false, code: "diff_unavailable", error: "Not enough data to show a diff for this entry" }))
+      .mockResolvedValueOnce(json(410, { ok: false, code: "diff_unavailable", error: "Not yet" }));
     await render(`/changes/${"a".repeat(32)}`);
     expect(text()).toContain("Unable to load diff for this entry");
     await act(async () => {

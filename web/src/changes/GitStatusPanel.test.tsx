@@ -29,7 +29,7 @@ const dirtyStatus: GitStatus = {
       behind: 0,
       submodulePointerChanged: false,
       canCommit: false,
-      blockedReason: "submodule .claude/agents มีไฟล์ของแอปค้างอยู่ 1 ไฟล์ — ต้อง commit ใน .claude/agents ก่อน",
+      blockedReason: "Submodule .claude/agents has 1 uncommitted app file — commit it in .claude/agents first",
       studioFiles: [
         { path: ".veda/flow.default.yaml", status: "modified", xy: ".M", staged: false, unstaged: true, untracked: false, studio: true, isSubmodulePointer: false },
       ],

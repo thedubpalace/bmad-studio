@@ -1,5 +1,5 @@
 // All user-facing UI strings live here (single i18n dictionary).
-export const th = {
+export const en = {
   appName: "bmad-studio",
   nav: {
     label: "Main navigation",
@@ -601,4 +601,4 @@ export const th = {
   },
 } as const;
 
-export type Th = typeof th;
+export type En = typeof en;

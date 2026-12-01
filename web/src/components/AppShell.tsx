@@ -3,7 +3,7 @@ import { NavLink } from "react-router";
 
 import { useSession } from "../auth/SessionContext";
 import { GitBadge } from "../changes/GitBadge";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { Icon, type IconName } from "./Icon";
 import { CsrfBanner } from "./SessionDialogs";
 
@@ -16,11 +16,11 @@ export interface NavItem {
 
 // 5 กลุ่มหลักตาม design.md (Layout & Navigation)
 export const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: th.nav.projects, icon: "projects", end: true },
-  { to: "/flow/default", label: th.nav.defaultFlow, icon: "flow" },
-  { to: "/agents", label: th.nav.agents, icon: "agent" },
-  { to: "/bmad", label: th.nav.bmad, icon: "bmad" },
-  { to: "/changes", label: th.nav.changes, icon: "changes" },
+  { to: "/", label: en.nav.projects, icon: "projects", end: true },
+  { to: "/flow/default", label: en.nav.defaultFlow, icon: "flow" },
+  { to: "/agents", label: en.nav.agents, icon: "agent" },
+  { to: "/bmad", label: en.nav.bmad, icon: "bmad" },
+  { to: "/changes", label: en.nav.changes, icon: "changes" },
 ];
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -36,10 +36,10 @@ function ReviewLink({ compact = false }: { compact?: boolean }) {
       href={session.review_url}
       target="_blank"
       rel="noopener noreferrer"
-      title={th.nav.openReviewHint}
-      aria-label={compact ? `${th.nav.openReview} — ${th.nav.openReviewHint}` : undefined}
+      title={en.nav.openReviewHint}
+      aria-label={compact ? `${en.nav.openReview} — ${en.nav.openReviewHint}` : undefined}
     >
-      {compact ? null : <span>{th.nav.openReview}</span>}
+      {compact ? null : <span>{en.nav.openReview}</span>}
       <Icon name="external" size={18} />
     </a>
   );
@@ -51,12 +51,12 @@ function UserBlock() {
   return (
     <div className="user-block">
       <p className="user-block__name">
-        <span className="user-block__label">{th.nav.signedInAs}</span> <span className="mono">{session.username}</span>
+        <span className="user-block__label">{en.nav.signedInAs}</span> <span className="mono">{session.username}</span>
       </p>
-      <p className="user-block__role">{session.role === "admin" ? th.nav.roleAdmin : th.nav.roleViewer}</p>
+      <p className="user-block__role">{session.role === "admin" ? en.nav.roleAdmin : en.nav.roleViewer}</p>
       <button type="button" className="nav-item nav-item--button" onClick={() => void logout()}>
         <Icon name="logout" />
-        <span>{th.nav.logout}</span>
+        <span>{en.nav.logout}</span>
       </button>
     </div>
   );
@@ -67,10 +67,10 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
-        {th.nav.skipToContent}
+        {en.nav.skipToContent}
       </a>
-      <aside className="sidenav glass" aria-label={th.nav.label}>
-        <p className="sidenav__brand">{th.appName}</p>
+      <aside className="sidenav glass" aria-label={en.nav.label}>
+        <p className="sidenav__brand">{en.appName}</p>
         <nav className="sidenav__nav">
           {NAV_ITEMS.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
@@ -91,7 +91,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         <div className="topbar__actions">
           <GitBadge />
           <ReviewLink compact />
-          <button type="button" className="icon-button" onClick={() => void logout()} aria-label={th.nav.logout}>
+          <button type="button" className="icon-button" onClick={() => void logout()} aria-label={en.nav.logout}>
             <Icon name="logout" />
           </button>
         </div>
@@ -103,7 +103,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         {children}
       </main>
 
-      <nav className="tabbar glass" aria-label={th.nav.label}>
+      <nav className="tabbar glass" aria-label={en.nav.label}>
         {NAV_ITEMS.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? "tab tab--active" : "tab")}>
             <Icon name={item.icon} />

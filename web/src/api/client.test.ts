@@ -53,7 +53,7 @@ describe("api client", () => {
 
   it("turns error envelopes into ApiError with Retry-After", async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse(429, { ok: false, code: "rate_limited", error: "รอ" }, { "Retry-After": "42" }),
+      jsonResponse(429, { ok: false, code: "rate_limited", error: "Wait" }, { "Retry-After": "42" }),
     );
     const error = await failure(api.post("/api/login", {}, { quietAuth: true }));
     expect(error).toBeInstanceOf(ApiError);

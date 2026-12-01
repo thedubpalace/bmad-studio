@@ -7,7 +7,7 @@ import { api, ApiError } from "../api/client";
 import type { ConfigRow, ConfigView } from "../api/types";
 import { startChange } from "../changes/changeStore";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { BmadNav } from "./BmadNav";
 import {
   type ConfigDraft,
@@ -45,9 +45,9 @@ function ValueCell({ label, value, has, strong, locked, unknown }: {
         {label}
       </span>
       <span className={`config-cell__value mono${has && !unknown ? "" : " muted"}`}>
-        {unknown ? th.config.unknownValue : has ? show(value) : th.config.notSet}
+        {unknown ? en.config.unknownValue : has ? show(value) : en.config.notSet}
       </span>
-      {locked ? <span className="config-cell__hint">{th.config.baseLocked}</span> : null}
+      {locked ? <span className="config-cell__hint">{en.config.baseLocked}</span> : null}
     </div>
   );
 }
@@ -59,7 +59,7 @@ function OverrideField({ row, layer, edit, onChange }: {
   const has = row.has[layer];
   const current = row[layer];
   const kind = scalarKind(has ? current : row.effective ?? row.base);
-  const label = th.config.colOverride(layer === "team" ? th.config.team : th.config.user);
+  const label = en.config.colOverride(layer === "team" ? en.config.team : en.config.user);
   const removing = edit?.kind === "unset";
   const shown = edit?.kind === "set" ? edit.value : has ? (current as Scalar) : "";
 
@@ -67,7 +67,7 @@ function OverrideField({ row, layer, edit, onChange }: {
     return (
       <div className="config-cell">
         <ValueCell label={label} value={current} has={has} />
-        <span className="config-cell__hint">{th.config.complexValue}</span>
+        <span className="config-cell__hint">{en.config.complexValue}</span>
       </div>
     );
   }
@@ -81,24 +81,24 @@ function OverrideField({ row, layer, edit, onChange }: {
     <div className="config-cell config-cell--override">
       <label className="config-cell__label" htmlFor={id}>
         {label}
-        {edit ? <span className="tag tag--warn config-cell__edited">{removing ? th.config.willRemove : th.config.edited}</span> : null}
+        {edit ? <span className="tag tag--warn config-cell__edited">{removing ? en.config.willRemove : en.config.edited}</span> : null}
       </label>
       {kind === "boolean" ? (
         <select id={id} className="input mono" value={removing ? "" : String(shown)} disabled={removing}
                 onChange={(e) => (e.target.value === "" ? onChange(null) : set(e.target.value === "true"))}>
-          {!has ? <option value="">{th.config.notSet}</option> : null}
-          <option value="true">{th.config.trueLabel}</option>
-          <option value="false">{th.config.falseLabel}</option>
+          {!has ? <option value="">{en.config.notSet}</option> : null}
+          <option value="true">{en.config.trueLabel}</option>
+          <option value="false">{en.config.falseLabel}</option>
         </select>
       ) : (
         <input id={id} className="input mono" value={removing ? "" : String(shown)} disabled={removing}
-               placeholder={th.config.notSet} inputMode={kind === "number" ? "decimal" : undefined}
+               placeholder={en.config.notSet} inputMode={kind === "number" ? "decimal" : undefined}
                onChange={(e) => set(e.target.value, kind === "number")} />
       )}
       {has ? (
         <button type="button" className="button button--secondary config-cell__remove"
                 onClick={() => onChange(removing ? null : { kind: "unset", path: row.path })}>
-          {removing ? th.config.undoRemove : th.config.removeOverride}
+          {removing ? en.config.undoRemove : en.config.removeOverride}
         </button>
       ) : null}
     </div>
@@ -118,7 +118,7 @@ function formPayload(edits: Record<string, Edit>): { payload: { set: unknown[]; 
     if (edit.numeric) {
       const raw = String(edit.value).trim();
       const n = Number(raw);
-      if (raw === "" || !Number.isFinite(n)) return { error: th.config.badNumber(edit.path.join(".")) };
+      if (raw === "" || !Number.isFinite(n)) return { error: en.config.badNumber(edit.path.join(".")) };
       value = n;
     }
     set.push({ path: edit.path, value });
@@ -153,7 +153,7 @@ export function ConfigEditor() {
       setLocal(restored);
       setState({ kind: "ready", data });
     } catch (cause) {
-      setState({ kind: "error", message: cause instanceof ApiError ? cause.message : th.config.loadFailed });
+      setState({ kind: "error", message: cause instanceof ApiError ? cause.message : en.config.loadFailed });
     }
   }, []);
 
@@ -166,7 +166,7 @@ export function ConfigEditor() {
       <>
         <BmadNav />
         <section className="panel glass" aria-busy="true" aria-live="polite">
-          <p className="muted">{th.bmad.loading}</p>
+          <p className="muted">{en.bmad.loading}</p>
         </section>
       </>
     );
@@ -178,11 +178,11 @@ export function ConfigEditor() {
         <section className="panel surface-solid error-panel" role="alert">
           <p className="error-panel__title">
             <Icon name="alert" />
-            <span>{th.config.loadFailed}</span>
+            <span>{en.config.loadFailed}</span>
           </p>
           <p>{state.message}</p>
           <button type="button" className="button button--secondary" onClick={() => void load()}>
-            {th.errors.retry}
+            {en.errors.retry}
           </button>
         </section>
       </>
@@ -216,7 +216,7 @@ export function ConfigEditor() {
   const submit = async () => {
     if (busy) return;
     if (!canSubmit) {
-      setError(th.config.nothingChanged);
+      setError(en.config.nothingChanged);
       return;
     }
     let payload: Record<string, unknown>;
@@ -236,7 +236,7 @@ export function ConfigEditor() {
                         "/bmad/config", mode === "text" ? (text ?? "") : JSON.stringify(payload, null, 2));
       navigate("/changes/review?step=review");
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+      setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
     } finally {
       setBusy(false);
     }
@@ -246,52 +246,52 @@ export function ConfigEditor() {
     <>
       <BmadNav />
       <section className="panel glass config-editor" aria-labelledby="config-title">
-        <h2 id="config-title" className="section-title">{th.config.title}</h2>
-        <p className="muted config-editor__lead">{th.config.lead}</p>
+        <h2 id="config-title" className="section-title">{en.config.title}</h2>
+        <p className="muted config-editor__lead">{en.config.lead}</p>
         {(data.issues ?? []).map((item, i) => (
           <p key={`${item.code}-${i}`} className="form-error" role="status">
             <Icon name="alert" size={16} /> {item.error}
           </p>
         ))}
         <div className="config-toolbar">
-          <div className="segmented" role="group" aria-label={th.config.layerLabel}>
+          <div className="segmented" role="group" aria-label={en.config.layerLabel}>
             {(["team", "user"] as Layer[]).map((l) => (
               <button key={l} type="button" className="segmented__item" aria-pressed={layer === l}
                       onClick={() => { setLayer(l); setError(null); }}>
-                {l === "team" ? th.config.team : th.config.user}
+                {l === "team" ? en.config.team : en.config.user}
                 <span className="mono config-toolbar__file">{data.targets[l].split("/").pop()}</span>
               </button>
             ))}
           </div>
-          <div className="segmented" role="group" aria-label={th.config.modeLabel}>
+          <div className="segmented" role="group" aria-label={en.config.modeLabel}>
             <button type="button" className="segmented__item" aria-pressed={mode === "form"}
                     aria-disabled={Boolean(info.issue) || (mode !== "form" && modeLocked)}
                     aria-describedby={modeLocked ? modeHintId : undefined}
                     onClick={() => { if (!info.issue) setMode("form"); }}>
-              {th.config.modeForm}
+              {en.config.modeForm}
             </button>
             <button type="button" className="segmented__item" aria-pressed={mode === "text"}
                     aria-disabled={mode !== "text" && modeLocked}
                     aria-describedby={modeLocked ? modeHintId : undefined}
                     onClick={() => setMode("text")}>
-              {th.config.modeText}
+              {en.config.modeText}
             </button>
           </div>
         </div>
-        <p className="hint">{layer === "user" ? th.config.userHint : th.config.teamHint}</p>
-        {modeLocked ? <p id={modeHintId} className="hint">{th.config.modeLocked}</p> : null}
-        {info.issue ? <p className="form-error"><Icon name="alert" size={16} /> {th.config.layerIssue}</p> : null}
+        <p className="hint">{layer === "user" ? en.config.userHint : en.config.teamHint}</p>
+        {modeLocked ? <p id={modeHintId} className="hint">{en.config.modeLocked}</p> : null}
+        {info.issue ? <p className="form-error"><Icon name="alert" size={16} /> {en.config.layerIssue}</p> : null}
 
         {mode === "form" ? (
           data.rows.length === 0 ? (
-            <p className="muted">{th.config.noRows}</p>
+            <p className="muted">{en.config.noRows}</p>
           ) : (
-            <ul className="config-rows" aria-label={th.config.rowsLabel}>
+            <ul className="config-rows" aria-label={en.config.rowsLabel}>
               {data.rows.map((row) => (
                 <li key={row.id} className="config-row">
                   <p className="config-row__key mono">{row.key}</p>
                   <div className="config-row__cells">
-                    <ValueCell label={th.config.colBase} value={row.base} has={row.has.base} locked
+                    <ValueCell label={en.config.colBase} value={row.base} has={row.has.base} locked
                                unknown={!data.baseAvailable} />
                     <OverrideField row={row} layer={layer} edit={edits[row.id]}
                                    onChange={(e) => {
@@ -300,7 +300,7 @@ export function ConfigEditor() {
                                      else delete next[row.id];
                                      update({ edits: next });
                                    }} />
-                    <ValueCell label={th.config.colEffective} value={row.effective} has={row.has.effective} strong
+                    <ValueCell label={en.config.colEffective} value={row.effective} has={row.has.effective} strong
                                unknown={!data.effectiveAvailable} />
                   </div>
                 </li>
@@ -309,10 +309,10 @@ export function ConfigEditor() {
           )
         ) : (
           <div className="field config-text">
-            <label className="field__label" htmlFor={textId}>{th.config.textLabel(target)}</label>
+            <label className="field__label" htmlFor={textId}>{en.config.textLabel(target)}</label>
             <textarea id={textId} className="input mono config-text__area" spellCheck={false} rows={14}
                       value={text ?? layerText} onChange={(e) => update({ text: e.target.value })} />
-            <p className="hint">{th.config.textHint}</p>
+            <p className="hint">{en.config.textHint}</p>
           </div>
         )}
 
@@ -320,12 +320,12 @@ export function ConfigEditor() {
           {canSubmit ? (
             <button type="button" className="button button--secondary"
                     onClick={() => update({ edits: {}, text: null, mode: info.issue ? "text" : "form" })}>
-              {th.config.discard}
+              {en.config.discard}
             </button>
           ) : null}
           <button type="button" className="button button--primary" aria-disabled={!canSubmit || busy}
                   aria-describedby={error ? errorId : undefined} onClick={() => void submit()}>
-            {busy ? th.config.reviewing : th.config.review}
+            {busy ? en.config.reviewing : en.config.review}
           </button>
         </div>
         <p id={errorId} className="form-error" role="alert">{error ?? ""}</p>

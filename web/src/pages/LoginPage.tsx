@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router";
 
 import { LoginForm } from "../components/LoginForm";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 
 /** ยอมให้กลับเฉพาะ path ภายในแอป (กัน open redirect) */
 export function safeNext(next: string | null): string {
@@ -16,9 +16,9 @@ export function LoginPage() {
     <main className="login-page">
       <section className="login-card glass" aria-labelledby="login-title">
         <h1 id="login-title" className="login-card__title">
-          {th.login.title}
+          {en.login.title}
         </h1>
-        <p className="login-card__subtitle">{th.login.subtitle}</p>
+        <p className="login-card__subtitle">{en.login.subtitle}</p>
         <LoginForm onSuccess={() => navigate(safeNext(params.get("next")), { replace: true })} />
       </section>
     </main>

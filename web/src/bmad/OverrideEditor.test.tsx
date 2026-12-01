@@ -132,8 +132,8 @@ describe("OverrideEditor (tab override of /bmad/skills/<id>)", () => {
 
   it("keys outside the surface need an explicit acknowledgement before the review opens", async () => {
     const unconfirmed = { ...basePreview,
-      warnings: [{ code: "override_outside_surface", error: "นอก surface", keys: ["workflow.extra"] }],
-      errors: [{ code: "override_outside_surface_unconfirmed", error: "ยืนยันก่อน" }] };
+      warnings: [{ code: "override_outside_surface", error: "Outside surface", keys: ["workflow.extra"] }],
+      errors: [{ code: "override_outside_surface_unconfirmed", error: "Confirm first" }] };
     await render([unconfirmed, { ...basePreview, warnings: unconfirmed.warnings }]);
     act(() => button("Raw TOML").click());
     type(container.querySelector<HTMLTextAreaElement>("textarea")!, "[workflow]\nextra = 1\n");

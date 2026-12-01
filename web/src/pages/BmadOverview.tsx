@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Inventory } from "../api/types";
 import { BmadNav } from "../bmad/BmadNav";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 
 type State = { kind: "loading"; slow: boolean } | { kind: "ready"; data: Inventory } | { kind: "error"; message: string };
 
@@ -28,7 +28,7 @@ export function BmadOverview() {
       const data = await api.get<Inventory>("/api/bmad/inventory");
       setState({ kind: "ready", data });
     } catch (error) {
-      setState({ kind: "error", message: error instanceof ApiError ? error.message : th.bmad.loadFailed });
+      setState({ kind: "error", message: error instanceof ApiError ? error.message : en.bmad.loadFailed });
     } finally {
       window.clearTimeout(slowTimer);
     }
@@ -41,7 +41,7 @@ export function BmadOverview() {
   if (state.kind === "loading") {
     return (
       <section className="panel glass" aria-busy="true" aria-live="polite">
-        {state.slow ? <p className="muted">{th.bmad.loading}</p> : null}
+        {state.slow ? <p className="muted">{en.bmad.loading}</p> : null}
       </section>
     );
   }
@@ -51,11 +51,11 @@ export function BmadOverview() {
       <section className="panel surface-solid error-panel" role="alert">
         <p className="error-panel__title">
           <Icon name="alert" />
-          <span>{th.bmad.loadFailed}</span>
+          <span>{en.bmad.loadFailed}</span>
         </p>
         <p>{state.message}</p>
         <button type="button" className="button button--secondary" onClick={() => void load()}>
-          {th.errors.retry}
+          {en.errors.retry}
         </button>
       </section>
     );
@@ -70,21 +70,21 @@ export function BmadOverview() {
       <BmadNav />
       <section className="panel glass overview" aria-labelledby="bmad-version">
         <div className="overview__version">
-          <p className="overview__label">{th.bmad.versionLabel}</p>
+          <p className="overview__label">{en.bmad.versionLabel}</p>
           <p id="bmad-version" className="overview__number mono">
-            {data.version ?? th.bmad.versionUnknown}
+            {data.version ?? en.bmad.versionUnknown}
           </p>
           <p className="overview__counts">
-            <span>{th.bmad.skillCount(data.skills.length)}</span>
+            <span>{en.bmad.skillCount(data.skills.length)}</span>
             <span aria-hidden="true">·</span>
-            <span>{data.config.ok ? th.bmad.agentCount(agents.length) : th.bmad.agentCountUnknown}</span>
+            <span>{data.config.ok ? en.bmad.agentCount(agents.length) : en.bmad.agentCountUnknown}</span>
           </p>
         </div>
         <div className="overview__tools">
-          <h2 className="section-title">{th.bmad.toolsTitle}</h2>
+          <h2 className="section-title">{en.bmad.toolsTitle}</h2>
           <ul className="status-list">
-            <StatusLine ok={data.tools.uv} okText={th.bmad.uvOk} badText={th.bmad.uvMissing} />
-            <StatusLine ok={data.config.ok} okText={th.bmad.scriptOk} badText={th.bmad.scriptFailed} />
+            <StatusLine ok={data.tools.uv} okText={en.bmad.uvOk} badText={en.bmad.uvMissing} />
+            <StatusLine ok={data.config.ok} okText={en.bmad.scriptOk} badText={en.bmad.scriptFailed} />
           </ul>
         </div>
       </section>
@@ -93,32 +93,32 @@ export function BmadOverview() {
         <section className="panel surface-solid error-panel" role="alert">
           <p className="error-panel__title">
             <Icon name="alert" />
-            <span>{th.bmad.configErrorTitle}</span>
+            <span>{en.bmad.configErrorTitle}</span>
           </p>
           <p>{configError.error}</p>
-          <p className="muted">{th.bmad.configErrorHint}</p>
+          <p className="muted">{en.bmad.configErrorHint}</p>
           <button type="button" className="button button--secondary" onClick={() => void load()}>
-            {th.errors.retry}
+            {en.errors.retry}
           </button>
         </section>
       ) : null}
 
       <section className="panel glass" aria-labelledby="bmad-skills">
         <h2 id="bmad-skills" className="section-title">
-          {th.bmad.skillsTitle}
+          {en.bmad.skillsTitle}
         </h2>
         {data.skills.length === 0 ? (
-          <p className="muted">{th.bmad.noSkills}</p>
+          <p className="muted">{en.bmad.noSkills}</p>
         ) : (
           <ul className="item-list">
             {data.skills.map((skill) => (
               <li key={skill.id} className="item">
                 <p className="item__name mono">{skill.id}</p>
-                <p className="item__desc">{skill.description || th.bmad.noDescription}</p>
+                <p className="item__desc">{skill.description || en.bmad.noDescription}</p>
                 <p className="item__tags">
-                  {skill.override_team ? <span className="tag tag--warn">{th.bmad.overrideTeam}</span> : null}
-                  {skill.override_user ? <span className="tag tag--warn">{th.bmad.overrideUser}</span> : null}
-                  {!skill.override_team && !skill.override_user ? <span className="tag">{th.bmad.noOverride}</span> : null}
+                  {skill.override_team ? <span className="tag tag--warn">{en.bmad.overrideTeam}</span> : null}
+                  {skill.override_user ? <span className="tag tag--warn">{en.bmad.overrideUser}</span> : null}
+                  {!skill.override_team && !skill.override_user ? <span className="tag">{en.bmad.noOverride}</span> : null}
                 </p>
               </li>
             ))}
@@ -129,10 +129,10 @@ export function BmadOverview() {
       {data.config.ok ? (
         <section className="panel glass" aria-labelledby="bmad-agents">
           <h2 id="bmad-agents" className="section-title">
-            {th.bmad.agentsTitle}
+            {en.bmad.agentsTitle}
           </h2>
           {agents.length === 0 ? (
-            <p className="muted">{th.bmad.noAgents}</p>
+            <p className="muted">{en.bmad.noAgents}</p>
           ) : (
             <ul className="item-list">
               {agents.map((agent) => (

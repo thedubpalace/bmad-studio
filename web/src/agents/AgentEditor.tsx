@@ -7,7 +7,7 @@ import { api, ApiError } from "../api/client";
 import type { AgentDetail, AgentDraftCheck, AgentList } from "../api/types";
 import { startChange } from "../changes/changeStore";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { AgentDelete } from "./AgentDelete";
 import { SubmoduleBadge } from "./AgentList";
 
@@ -27,9 +27,9 @@ export function clearAgentDrafts(): void {
 
 export function nameProblem(name: string, existing: string[], create: boolean): string | null {
   if (!create) return null;
-  if (!name) return th.agentEditor.nameRequired;
-  if (name.length > 64 || !NAME_RE.test(name)) return th.agentEditor.nameFormat;
-  if (existing.includes(name)) return th.agentEditor.nameTaken;
+  if (!name) return en.agentEditor.nameRequired;
+  if (name.length > 64 || !NAME_RE.test(name)) return en.agentEditor.nameFormat;
+  if (existing.includes(name)) return en.agentEditor.nameTaken;
   return null;
 }
 
@@ -63,7 +63,7 @@ function IssueList({ issues, tone }: { issues: Issue[]; tone: "error" | "warn" }
           {Array.isArray(item.guards) ? (
             <ul className="agent-issues__guards">
               {(item.guards as Array<{ line: number; text: string }>).map((g) => (
-                <li key={g.line} className="mono">{th.agentEditor.lineN(g.line)} {g.text}</li>
+                <li key={g.line} className="mono">{en.agentEditor.lineN(g.line)} {g.text}</li>
               ))}
             </ul>
           ) : null}
@@ -101,7 +101,7 @@ export function AgentEditor({ name }: { name: string | null }) {
       setState({ kind: "ready", data: { list, detail } });
     } catch (cause) {
       const notFound = cause instanceof ApiError && cause.status === 404;
-      setState({ kind: "error", message: cause instanceof ApiError ? cause.message : th.agents.loadFailed, notFound });
+      setState({ kind: "error", message: cause instanceof ApiError ? cause.message : en.agents.loadFailed, notFound });
     }
   }, [create, key, name]);
 
@@ -133,14 +133,14 @@ export function AgentEditor({ name }: { name: string | null }) {
   }, [draft, data, key, base, create, name, localProblem]);
 
   if (state.kind === "loading") {
-    return <section className="panel glass" aria-busy="true"><p className="muted">{th.agents.loading}</p></section>;
+    return <section className="panel glass" aria-busy="true"><p className="muted">{en.agents.loading}</p></section>;
   }
   if (state.kind === "error") {
     return (
       <section className="panel surface-solid error-panel" role="alert">
-        <p className="error-panel__title"><Icon name="alert" /><span>{state.notFound ? th.agentEditor.notFound : th.agents.loadFailed}</span></p>
+        <p className="error-panel__title"><Icon name="alert" /><span>{state.notFound ? en.agentEditor.notFound : en.agents.loadFailed}</span></p>
         <p>{state.message}</p>
-        <Link className="button button--secondary" to="/agents">{th.agentEditor.backToList}</Link>
+        <Link className="button button--secondary" to="/agents">{en.agentEditor.backToList}</Link>
       </section>
     );
   }
@@ -168,7 +168,7 @@ export function AgentEditor({ name }: { name: string | null }) {
                         `/agents/${create ? "new" : encodeURIComponent(target)}`, JSON.stringify(toFields(draft), null, 2));
       navigate("/changes/review?step=review");
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+      setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
     } finally {
       setBusy(false);
     }
@@ -177,56 +177,56 @@ export function AgentEditor({ name }: { name: string | null }) {
   return (
     <div className="agent-editor-layout">
       <section className="panel glass agent-editor" aria-labelledby="agent-editor-title">
-        <p><Link className="agent-back" to="/agents">{th.agentEditor.backToList}</Link></p>
+        <p><Link className="agent-back" to="/agents">{en.agentEditor.backToList}</Link></p>
         <h2 id="agent-editor-title" className="section-title">
-          {create ? th.agentEditor.createTitle : <span className="mono">{name}</span>} <SubmoduleBadge />
+          {create ? en.agentEditor.createTitle : <span className="mono">{name}</span>} <SubmoduleBadge />
         </h2>
-        {!editable ? <p className="form-error" role="status"><Icon name="alert" size={16} /> {th.agentEditor.notEditable}</p> : null}
+        {!editable ? <p className="form-error" role="status"><Icon name="alert" size={16} /> {en.agentEditor.notEditable}</p> : null}
         {(detail?.issues ?? []).map((item, i) => (
           <p key={`${item.code}-${i}`} className="form-error" role="status"><Icon name="alert" size={16} /> {item.error}</p>
         ))}
 
         <div className="field">
-          <label className="field__label" htmlFor={ids.name}>{th.agentEditor.name}</label>
+          <label className="field__label" htmlFor={ids.name}>{en.agentEditor.name}</label>
           <input id={ids.name} className="input mono" value={draft.name} readOnly={!create} autoComplete="off"
                  spellCheck={false} aria-invalid={Boolean(localProblem)} aria-describedby={`${ids.name}-hint`}
                  onChange={(e) => set({ name: e.target.value.trim() })} />
           <p id={`${ids.name}-hint`} className={localProblem ? "form-error" : "hint"}>
-            {localProblem ?? (create ? th.agentEditor.nameHint : th.agentEditor.nameFixed)}
+            {localProblem ?? (create ? en.agentEditor.nameHint : en.agentEditor.nameFixed)}
           </p>
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={ids.description}>{th.agentEditor.description}</label>
+          <label className="field__label" htmlFor={ids.description}>{en.agentEditor.description}</label>
           <textarea id={ids.description} className="input agent-editor__description" value={draft.description} rows={3}
                     disabled={!editable} readOnly={descriptionLocked} onChange={(e) => set({ description: e.target.value })}
                     aria-describedby={`${ids.description}-hint`} />
           <p id={`${ids.description}-hint`} className={descriptionLocked ? "hint agent-frozen" : "hint"}>
-            {descriptionLocked ? th.agentEditor.descriptionLocked : th.agentEditor.descriptionHint(draft.description.length)}
+            {descriptionLocked ? en.agentEditor.descriptionLocked : en.agentEditor.descriptionHint(draft.description.length)}
           </p>
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={ids.model}>{th.agentEditor.model}</label>
+          <label className="field__label" htmlFor={ids.model}>{en.agentEditor.model}</label>
           <select id={ids.model} className="input" value={draft.model} disabled={!editable}
                   onChange={(e) => set({ model: e.target.value })}>
-            <option value="">{th.agents.modelInherit}</option>
+            <option value="">{en.agents.modelInherit}</option>
             {list.models.map((m) => <option key={m} value={m}>{m}</option>)}
             {draft.model && !list.models.includes(draft.model) ? <option value={draft.model}>{draft.model}</option> : null}
           </select>
         </div>
 
         <fieldset className="field agent-tools" disabled={!editable}>
-          <legend className="field__label">{th.agentEditor.tools}</legend>
+          <legend className="field__label">{en.agentEditor.tools}</legend>
           <label className="agent-tools__all">
             <input type="checkbox" checked={draft.tools === null}
                    onChange={(e) => set({ tools: e.target.checked ? null : ["Read"] })} />
-            <span>{th.agentEditor.toolsAll}</span>
+            <span>{en.agentEditor.toolsAll}</span>
           </label>
-          <p className="hint">{draft.tools === null ? th.agentEditor.toolsAllHint
-            : draft.tools.length ? th.agentEditor.toolsSelected(draft.tools.length) : th.agentEditor.toolsNone}</p>
-          <label className="sr-only" htmlFor={ids.toolSearch}>{th.agentEditor.toolSearch}</label>
-          {draft.tools === null ? null : <input id={ids.toolSearch} className="input" type="search" placeholder={th.agentEditor.toolSearch}
+          <p className="hint">{draft.tools === null ? en.agentEditor.toolsAllHint
+            : draft.tools.length ? en.agentEditor.toolsSelected(draft.tools.length) : en.agentEditor.toolsNone}</p>
+          <label className="sr-only" htmlFor={ids.toolSearch}>{en.agentEditor.toolSearch}</label>
+          {draft.tools === null ? null : <input id={ids.toolSearch} className="input" type="search" placeholder={en.agentEditor.toolSearch}
                  value={toolQuery} onChange={(e) => setToolQuery(e.target.value)} />}
           <div className="agent-tools__chips">
             {draft.tools === null ? null : tools.map((t) => {
@@ -243,17 +243,17 @@ export function AgentEditor({ name }: { name: string | null }) {
         </fieldset>
 
         <div className="field">
-          <label className="field__label" htmlFor={ids.body}>{th.agentEditor.body}</label>
+          <label className="field__label" htmlFor={ids.body}>{en.agentEditor.body}</label>
           <BodyEditor id={ids.body} value={draft.body} onChange={(body) => set({ body })} readOnly={!editable || bodyLocked} />
           <p className={bodyLocked ? "hint agent-frozen" : "hint"}>
-            {bodyLocked ? th.agentEditor.bodyLocked : th.agentEditor.bodyCount(draft.body.split("\n").length, draft.body.length)}
+            {bodyLocked ? en.agentEditor.bodyLocked : en.agentEditor.bodyCount(draft.body.split("\n").length, draft.body.length)}
           </p>
         </div>
 
         {lockedGuards.length ? (
           <div className="agent-locked surface-solid" role="note">
-            <p className="agent-locked__title"><Icon name="lock" size={16} /> {th.agentEditor.lockedTitle}</p>
-            <ul>{lockedGuards.map((g) => <li key={g.line} className="mono">{th.agentEditor.lineN(g.line)} {g.text}</li>)}</ul>
+            <p className="agent-locked__title"><Icon name="lock" size={16} /> {en.agentEditor.lockedTitle}</p>
+            <ul>{lockedGuards.map((g) => <li key={g.line} className="mono">{en.agentEditor.lineN(g.line)} {g.text}</li>)}</ul>
           </div>
         ) : null}
 
@@ -265,15 +265,15 @@ export function AgentEditor({ name }: { name: string | null }) {
 
         {(!create && detail?.inDispatchTable === false) ? (
           <div className="info-box" role="note">
-            <p>{th.agentEditor.dispatchNotice}</p>
-            <Link to="/changes#claude-md">{th.agentEditor.dispatchLink}</Link>
+            <p>{en.agentEditor.dispatchNotice}</p>
+            <Link to="/changes#claude-md">{en.agentEditor.dispatchLink}</Link>
           </div>
         ) : null}
 
         <div className="agent-editor__sticky">
           <button type="button" className="button button--primary" disabled={blocked} aria-disabled={blocked}
                   onClick={() => void review()}>
-            {busy ? th.agentEditor.reviewing : th.agentEditor.review}
+            {busy ? en.agentEditor.reviewing : en.agentEditor.review}
           </button>
         </div>
       </section>

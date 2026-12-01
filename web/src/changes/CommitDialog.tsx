@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { GitCommitResult, GitPreview, GitRepoStatus } from "../api/types";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 
 export function suggestCommitMessage(repo: GitRepoStatus, selected: string[]): string {
   if (selected.length === 1) {
@@ -59,11 +59,11 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
   const handlePreview = () => {
     if (busy) return;
     if (selected.length === 0) {
-      setError(th.git.selectAtLeastOne);
+      setError(en.git.selectAtLeastOne);
       return;
     }
     if (!message.trim()) {
-      setError(th.git.messageRequired);
+      setError(en.git.messageRequired);
       return;
     }
     setBusy(true);
@@ -77,7 +77,7 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
         },
         (cause: unknown) => {
           setBusy(false);
-          setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+          setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
         },
       );
   };
@@ -98,7 +98,7 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
         },
         (cause: unknown) => {
           setBusy(false);
-          setError(cause instanceof ApiError ? cause.message : th.errors.unexpected);
+          setError(cause instanceof ApiError ? cause.message : en.errors.unexpected);
         },
       );
   };
@@ -108,12 +108,12 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
       <div className="commit-dialog" role="dialog" aria-modal="true" aria-labelledby="commit-dialog-title">
         <div className="commit-dialog__head">
           <div>
-            <p className="commit-dialog__step">{preview ? th.git.stepConfirm : th.git.stepCompose}</p>
+            <p className="commit-dialog__step">{preview ? en.git.stepConfirm : en.git.stepCompose}</p>
             <h2 id="commit-dialog-title" className="commit-dialog__title" tabIndex={-1} ref={titleRef}>
-              {th.git.dialogTitle(repo.label)}
+              {en.git.dialogTitle(repo.label)}
             </h2>
           </div>
-          <span className="tag tag--warn">{th.git.noPushTag}</span>
+          <span className="tag tag--warn">{en.git.noPushTag}</span>
         </div>
 
         {error ? (
@@ -125,7 +125,7 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
         {!preview ? (
           <>
             <div>
-              <p className="field__label">{th.git.filesLabel}</p>
+              <p className="field__label">{en.git.filesLabel}</p>
               <ul className="git-file-list">
                 {studioFiles.map((file) => (
                   <li key={file.path} className="git-file">
@@ -138,7 +138,7 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
                       />
                       <span className="mono git-file__path">{file.path}</span>
                     </label>
-                    {file.isSubmodulePointer ? <span className="tag tag--warn">{th.git.submodulePointerTag}</span> : null}
+                    {file.isSubmodulePointer ? <span className="tag tag--warn">{en.git.submodulePointerTag}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -146,21 +146,21 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
 
             <div className="field">
               <label className="field__label" htmlFor="commit-message-input">
-                {th.git.messageLabel}
+                {en.git.messageLabel}
               </label>
               <textarea
                 id="commit-message-input"
                 className="commit-dialog__textarea"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder={th.git.messagePlaceholder}
+                placeholder={en.git.messagePlaceholder}
                 disabled={busy}
               />
             </div>
 
             <div className="commit-dialog__actions">
               <button type="button" className="button button--secondary" onClick={onClose} disabled={busy}>
-                {th.git.cancel}
+                {en.git.cancel}
               </button>
               <button
                 type="button"
@@ -168,14 +168,14 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
                 onClick={handlePreview}
                 aria-disabled={busy || selected.length === 0 || !message.trim()}
               >
-                {busy ? th.git.previewing : th.git.previewButton}
+                {busy ? en.git.previewing : en.git.previewButton}
               </button>
             </div>
           </>
         ) : (
           <>
             <div>
-              <p className="field__label">{th.git.filesLabel}</p>
+              <p className="field__label">{en.git.filesLabel}</p>
               <ul className="git-file-list">
                 {preview.files.map((path) => (
                   <li key={path} className="git-file">
@@ -186,7 +186,7 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
             </div>
 
             <div>
-              <p className="field__label">{th.git.previewHeading}</p>
+              <p className="field__label">{en.git.previewHeading}</p>
               <pre className="commit-preview mono">{preview.message}</pre>
             </div>
 
@@ -200,10 +200,10 @@ export function CommitDialog({ repo, initialFiles, onClose, onCommitted }: Commi
                 }}
                 disabled={busy}
               >
-                {th.git.backToEdit}
+                {en.git.backToEdit}
               </button>
               <button type="button" className="button button--primary" onClick={handleConfirm} aria-disabled={busy}>
-                {busy ? th.git.committing : th.git.confirmButton}
+                {busy ? en.git.committing : en.git.confirmButton}
               </button>
             </div>
           </>

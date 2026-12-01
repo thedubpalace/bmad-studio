@@ -20,7 +20,7 @@ import type { AgentName, ChangeRequestBody, EditorTrack, FlowDraftCheck, FlowEdi
 import { useSession } from "../auth/SessionContext";
 import { startChange } from "../changes/changeStore";
 import { Icon } from "../components/Icon";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { gateText } from "../projects/stageView";
 import {
   defaultValue,
@@ -80,23 +80,23 @@ function useMedia(query: string): boolean {
 function blockText(block: MoveBlock): string | null {
   switch (block) {
     case "first":
-      return th.flowEditor.blockFirst;
+      return en.flowEditor.blockFirst;
     case "last":
-      return th.flowEditor.blockLast;
+      return en.flowEditor.blockLast;
     case "locked-prev":
-      return th.flowEditor.blockLockedPrev;
+      return en.flowEditor.blockLockedPrev;
     case "locked-next":
-      return th.flowEditor.blockLockedNext;
+      return en.flowEditor.blockLockedNext;
     case "locked-self":
-      return th.flowEditor.blockLockedSelf;
+      return en.flowEditor.blockLockedSelf;
     default:
       return null;
   }
 }
 
 function valueText(field: EditableField, value: unknown): string {
-  if (value === null || value === undefined || value === "") return th.flowEditor.none;
-  if (field === "enabled") return value ? th.flowEditor.yes : th.flowEditor.no;
+  if (value === null || value === undefined || value === "") return en.flowEditor.none;
+  if (field === "enabled") return value ? en.flowEditor.yes : en.flowEditor.no;
   if (field === "gate") return gateText(String(value));
   return String(value);
 }
@@ -207,17 +207,17 @@ function ConfirmWarning({ codes, warnings, onCancel, onConfirm }: {
     <div className="overlay">
       <div ref={ref} className="dialog surface-solid" role="alertdialog" aria-modal="true" aria-labelledby={titleId}
            aria-describedby={bodyId}>
-        <h2 id={titleId} className="dialog__title">{ux ? th.flowEditor.uxTitle : th.flowEditor.ackTitle}</h2>
+        <h2 id={titleId} className="dialog__title">{ux ? en.flowEditor.uxTitle : en.flowEditor.ackTitle}</h2>
         <div id={bodyId} className="dialog__body">
-          {ux ? <p>{th.flowEditor.uxBody}</p> : null}
+          {ux ? <p>{en.flowEditor.uxBody}</p> : null}
           {details.map((w, i) => <p key={i}>{w.error}</p>)}
         </div>
         <div className="dialog__actions">
           <button ref={cancelRef} type="button" className="button button--secondary" onClick={onCancel} data-autofocus>
-            {th.flowEditor.uxCancel}
+            {en.flowEditor.uxCancel}
           </button>
           <button type="button" className="button button--warn" onClick={onConfirm}>
-            {ux ? th.flowEditor.uxConfirm : th.flowEditor.ackConfirm}
+            {ux ? en.flowEditor.uxConfirm : en.flowEditor.ackConfirm}
           </button>
         </div>
       </div>
@@ -234,7 +234,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <div ref={ref} className="sheet surface-solid" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="sheet__head">
           <h2 id={titleId} className="sheet__title mono">{title}</h2>
-          <button type="button" className="icon-button sheet__close" onClick={onClose} aria-label={th.flowEditor.close} data-autofocus>
+          <button type="button" className="icon-button sheet__close" onClick={onClose} aria-label={en.flowEditor.close} data-autofocus>
             <Icon name="cross" />
           </button>
         </div>
@@ -289,14 +289,14 @@ function StageRowView(props: RowProps) {
       </div>
       <div className="flow-row__lead">
         {locked ? (
-          <span className="flow-row__lock" title={th.flowEditor.locked}>
+          <span className="flow-row__lock" title={en.flowEditor.locked}>
             <Icon name="lock" size={20} />
           </span>
         ) : (
           <button
             type="button"
             className="flow-row__handle"
-            aria-label={th.flowEditor.handle(stage.id)}
+            aria-label={en.flowEditor.handle(stage.id)}
             aria-pressed={picked}
             aria-describedby={reasonId}
             draggable={wide}
@@ -319,29 +319,29 @@ function StageRowView(props: RowProps) {
           <span className="flow-row__id mono">{stage.id}</span>
           {locked ? (
             <span className="tag tag--lock">
-              <Icon name="lock" size={14} /> {th.flowEditor.locked}
+              <Icon name="lock" size={14} /> {en.flowEditor.locked}
             </span>
           ) : null}
-          {overridden && !added ? <span className="tag tag--warn">● {th.flowEditor.overridden}</span> : null}
-          {added ? <span className="tag tag--warn">{th.flowEditor.added}</span> : null}
-          {!stage.enabled ? <span className="tag tag--skip">{th.flowEditor.disabled}</span> : null}
+          {overridden && !added ? <span className="tag tag--warn">● {en.flowEditor.overridden}</span> : null}
+          {added ? <span className="tag tag--warn">{en.flowEditor.added}</span> : null}
+          {!stage.enabled ? <span className="tag tag--skip">{en.flowEditor.disabled}</span> : null}
         </span>
         <span className="flow-row__meta">
-          <span>{props.reserved.includes(stage.agent) ? th.flow.gate.human : stage.agent}</span>
+          <span>{props.reserved.includes(stage.agent) ? en.flow.gate.human : stage.agent}</span>
           {stage.skill ? <span className="mono">{stage.skill}</span> : null}
           {stage.gate !== "none" ? (
             <span className="tag">
-              {stage.gate === "human" ? <Icon name="person" size={14} /> : null} {th.flow.gateLabel}: {gateText(stage.gate)}
+              {stage.gate === "human" ? <Icon name="person" size={14} /> : null} {en.flow.gateLabel}: {gateText(stage.gate)}
             </span>
           ) : null}
-          {stage.condition ? <span className="tag">{th.flowEditor.condition(stage.condition)}</span> : null}
+          {stage.condition ? <span className="tag">{en.flowEditor.condition(stage.condition)}</span> : null}
         </span>
       </button>
       <div className="flow-row__trail">
         {locked ? (
           // คอนโทรลที่ถูกตัดออกแทนด้วยกุญแจในตำแหน่งเดิม: focus ได้ อ่านเหตุผลได้ แต่เปลี่ยนไม่ได้
           <span className="flow-row__lock" role="switch" aria-checked={stage.enabled} aria-disabled="true" tabIndex={0}
-                aria-label={th.flowEditor.enable(stage.id)} aria-describedby={reasonId}>
+                aria-label={en.flowEditor.enable(stage.id)} aria-describedby={reasonId}>
             <Icon name="lock" size={20} />
           </span>
         ) : (
@@ -351,7 +351,7 @@ function StageRowView(props: RowProps) {
               role="switch"
               checked={stage.enabled}
               onChange={(e) => props.onToggle(e.target.checked)}
-              aria-label={th.flowEditor.enable(stage.id)}
+              aria-label={en.flowEditor.enable(stage.id)}
             />
             <span className="switch__track" aria-hidden="true" />
           </label>
@@ -360,22 +360,22 @@ function StageRowView(props: RowProps) {
       <div className="flow-row__notes">
         {locked && meta?.lockReason ? (
           <p id={reasonId} className="flow-row__reason flow-row__reason--lock">
-            {th.flowEditor.lockedPolicy(meta.lockReason)}
+            {en.flowEditor.lockedPolicy(meta.lockReason)}
             {props.reviewUrl ? (
               <>
                 {" "}
-                <a href={props.reviewUrl} target="_blank" rel="noopener noreferrer">{th.flowEditor.seeReview}</a>
+                <a href={props.reviewUrl} target="_blank" rel="noopener noreferrer">{en.flowEditor.seeReview}</a>
               </>
             ) : null}
           </p>
         ) : (
-          <span id={reasonId} className="sr-only">{th.flowEditor.position(index + 1, total)}</span>
+          <span id={reasonId} className="sr-only">{en.flowEditor.position(index + 1, total)}</span>
         )}
         {!stage.enabled ? (
           <p className="flow-row__reason">
-            {nextEnabled ? th.flowEditor.skipTo(nextEnabled) : null}
+            {nextEnabled ? en.flowEditor.skipTo(nextEnabled) : null}
             {props.hasFrontend === false && stage.condition === "hasFrontend" ? (
-              <span className="tag tag--ok"><Icon name="check" size={14} /> {th.flowEditor.noFrontendOk}</span>
+              <span className="tag tag--ok"><Icon name="check" size={14} /> {en.flowEditor.noFrontendOk}</span>
             ) : null}
           </p>
         ) : null}
@@ -415,9 +415,9 @@ function DefaultNote({ stage, meta, field, onRestore }: { stage: Stage; meta: Me
   if (!fieldDiffers(stage, meta, field)) return null;
   return (
     <p className="field__default">
-      <span>{th.flowEditor.defaultIs(valueText(field, defaultValue(meta, field)))}</span>
+      <span>{en.flowEditor.defaultIs(valueText(field, defaultValue(meta, field)))}</span>
       <button type="button" className="button button--ghost" onClick={onRestore}>
-        <Icon name="reset" size={16} /> {th.flowEditor.restoreDefault}
+        <Icon name="reset" size={16} /> {en.flowEditor.restoreDefault}
       </button>
     </p>
   );
@@ -425,17 +425,17 @@ function DefaultNote({ stage, meta, field, onRestore }: { stage: Stage; meta: Me
 
 function ReadOnlyInspector({ stage, meta, reviewUrl }: { stage: Stage; meta: Meta | undefined; reviewUrl: string | null }) {
   const rows: Array<[string, string]> = [
-    [th.flowEditor.fieldEnabled, valueText("enabled", stage.enabled)],
-    [th.flowEditor.fieldAgent, stage.agent],
-    [th.flowEditor.fieldSkill, valueText("skill", stage.skill)],
-    [th.flowEditor.fieldGate, valueText("gate", stage.gate)],
-    [th.flowEditor.fieldCondition, valueText("condition", stage.condition)],
-    [th.flowEditor.fieldProduces, stage.produces.join(", ") || th.flowEditor.none],
+    [en.flowEditor.fieldEnabled, valueText("enabled", stage.enabled)],
+    [en.flowEditor.fieldAgent, stage.agent],
+    [en.flowEditor.fieldSkill, valueText("skill", stage.skill)],
+    [en.flowEditor.fieldGate, valueText("gate", stage.gate)],
+    [en.flowEditor.fieldCondition, valueText("condition", stage.condition)],
+    [en.flowEditor.fieldProduces, stage.produces.join(", ") || en.flowEditor.none],
   ];
   return (
     <div className="inspector inspector--locked">
       <p className="inspector__locked-title">
-        <Icon name="lock" size={20} /> {th.flowEditor.readOnlyTitle}
+        <Icon name="lock" size={20} /> {en.flowEditor.readOnlyTitle}
       </p>
       <dl className="inspector__values">
         {rows.map(([label, value]) => (
@@ -446,12 +446,12 @@ function ReadOnlyInspector({ stage, meta, reviewUrl }: { stage: Stage; meta: Met
         ))}
       </dl>
       <details open className="inspector__why">
-        <summary>{th.flowEditor.whyLocked}</summary>
+        <summary>{en.flowEditor.whyLocked}</summary>
         {meta?.lockReason ? <p>{meta.lockReason}</p> : null}
-        <p>{th.flowEditor.noAppWrite}</p>
+        <p>{en.flowEditor.noAppWrite}</p>
         {reviewUrl ? (
           <a className="button button--secondary" href={reviewUrl} target="_blank" rel="noopener noreferrer">
-            <Icon name="external" size={18} /> {th.flowEditor.seeReview}
+            <Icon name="external" size={18} /> {en.flowEditor.seeReview}
           </a>
         ) : null}
       </details>
@@ -476,21 +476,21 @@ function StageInspector(props: InspectorProps) {
     <div className="inspector">
       {meta?.mustFollowLocked && props.lockedStageId ? (
         <p className="inspector__follow">
-          <Icon name="lock" size={16} /> {th.flowEditor.mustFollow(props.lockedStageId)}
+          <Icon name="lock" size={16} /> {en.flowEditor.mustFollow(props.lockedStageId)}
         </p>
       ) : null}
       <div className="inspector__moves">
         <div>
           <button type="button" className="button button--secondary" aria-disabled={upText !== null}
                   aria-describedby={upText ? ids.up : undefined} onClick={() => upText === null && props.onMove(-1)}>
-            <Icon name="up" size={18} /> {th.flowEditor.moveUp}
+            <Icon name="up" size={18} /> {en.flowEditor.moveUp}
           </button>
           {upText ? <p id={ids.up} className="hint">{upText}</p> : null}
         </div>
         <div>
           <button type="button" className="button button--secondary" aria-disabled={downText !== null}
                   aria-describedby={downText ? ids.down : undefined} onClick={() => downText === null && props.onMove(1)}>
-            <Icon name="down" size={18} /> {th.flowEditor.moveDown}
+            <Icon name="down" size={18} /> {en.flowEditor.moveDown}
           </button>
           {downText ? <p id={ids.down} className="hint">{downText}</p> : null}
         </div>
@@ -499,33 +499,33 @@ function StageInspector(props: InspectorProps) {
       <div className="field">
         <label className="check">
           <input type="checkbox" role="switch" checked={stage.enabled} onChange={(e) => props.onChange({ enabled: e.target.checked })} />
-          <span>{th.flowEditor.fieldEnabled}</span>
+          <span>{en.flowEditor.fieldEnabled}</span>
         </label>
         <DefaultNote stage={stage} meta={meta} field="enabled" onRestore={() => restore("enabled")} />
       </div>
 
       <div className="field">
-        <label className="field__label" htmlFor={ids.agent}>{th.flowEditor.fieldAgent}</label>
+        <label className="field__label" htmlFor={ids.agent}>{en.flowEditor.fieldAgent}</label>
         <select id={ids.agent} className="input mono" value={stage.agent} onChange={(e) => props.onChange({ agent: e.target.value })}
                 aria-invalid={!agentKnown || undefined}>
-          {!agentKnown ? <option value={stage.agent}>{th.flowEditor.notFoundOption(stage.agent)}</option> : null}
+          {!agentKnown ? <option value={stage.agent}>{en.flowEditor.notFoundOption(stage.agent)}</option> : null}
           {agents === null || props.reserved.includes(stage.agent) ? <option value={stage.agent}>{stage.agent}</option> : null}
           {(agents ?? []).map((a) => (
             <option key={a.name} value={a.name}>{a.name}</option>
           ))}
         </select>
-        {!agentKnown ? <p className="form-error"><Icon name="cross" size={16} /> {th.flowEditor.agentMissing}</p> : null}
+        {!agentKnown ? <p className="form-error"><Icon name="cross" size={16} /> {en.flowEditor.agentMissing}</p> : null}
         <DefaultNote stage={stage} meta={meta} field="agent" onRestore={() => restore("agent")} />
       </div>
 
       <div className="field">
-        <label className="field__label" htmlFor={ids.skill}>{th.flowEditor.fieldSkill}</label>
-        <input id={ids.search} className="input" type="search" placeholder={th.flowEditor.fieldSkillSearch}
-               aria-label={th.flowEditor.fieldSkillSearch} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <label className="field__label" htmlFor={ids.skill}>{en.flowEditor.fieldSkill}</label>
+        <input id={ids.search} className="input" type="search" placeholder={en.flowEditor.fieldSkillSearch}
+               aria-label={en.flowEditor.fieldSkillSearch} value={query} onChange={(e) => setQuery(e.target.value)} />
         <select id={ids.skill} className="input mono" value={stage.skill ?? ""} aria-invalid={!skillKnown || undefined}
                 onChange={(e) => props.onChange({ skill: e.target.value || null })}>
-          <option value="">{th.flowEditor.noSkill}</option>
-          {!skillKnown && stage.skill ? <option value={stage.skill}>{th.flowEditor.notFoundOption(stage.skill)}</option> : null}
+          <option value="">{en.flowEditor.noSkill}</option>
+          {!skillKnown && stage.skill ? <option value={stage.skill}>{en.flowEditor.notFoundOption(stage.skill)}</option> : null}
           {stage.skill && skillKnown && !shownSkills.some((s) => s.id === stage.skill) ? (
             <option value={stage.skill}>{stage.skill}</option>
           ) : null}
@@ -533,12 +533,12 @@ function StageInspector(props: InspectorProps) {
             <option key={s.id} value={s.id}>{s.id}</option>
           ))}
         </select>
-        {!skillKnown ? <p className="form-error"><Icon name="cross" size={16} /> {th.flowEditor.skillMissing}</p> : null}
+        {!skillKnown ? <p className="form-error"><Icon name="cross" size={16} /> {en.flowEditor.skillMissing}</p> : null}
         <DefaultNote stage={stage} meta={meta} field="skill" onRestore={() => restore("skill")} />
       </div>
 
       <div className="field" role="group" aria-labelledby={ids.gate}>
-        <span id={ids.gate} className="field__label">{th.flowEditor.fieldGate}</span>
+        <span id={ids.gate} className="field__label">{en.flowEditor.fieldGate}</span>
         <div className="segmented">
           {props.gates.map((g) => (
             <button key={g} type="button" className="segmented__item" aria-pressed={stage.gate === g}
@@ -548,18 +548,18 @@ function StageInspector(props: InspectorProps) {
           ))}
         </div>
         {baseGate === "human" && stage.gate === "none" ? (
-          <p className="banner banner--warn"><Icon name="alert" size={18} /> <span>{th.flowEditor.gateDowngrade}</span></p>
+          <p className="banner banner--warn"><Icon name="alert" size={18} /> <span>{en.flowEditor.gateDowngrade}</span></p>
         ) : null}
         <DefaultNote stage={stage} meta={meta} field="gate" onRestore={() => restore("gate")} />
       </div>
 
       <div className="field">
-        <label className="field__label" htmlFor={ids.condition}>{th.flowEditor.fieldCondition}</label>
+        <label className="field__label" htmlFor={ids.condition}>{en.flowEditor.fieldCondition}</label>
         <select id={ids.condition} className="input mono" value={stage.condition ?? ""}
                 onChange={(e) => props.onChange({ condition: e.target.value || null })}>
-          <option value="">{th.flowEditor.noCondition}</option>
+          <option value="">{en.flowEditor.noCondition}</option>
           {stage.condition && !props.conditions.includes(stage.condition) ? (
-            <option value={stage.condition}>{th.flowEditor.notFoundOption(stage.condition)}</option>
+            <option value={stage.condition}>{en.flowEditor.notFoundOption(stage.condition)}</option>
           ) : null}
           {props.conditions.map((c) => (
             <option key={c} value={c}>{c}</option>
@@ -569,9 +569,9 @@ function StageInspector(props: InspectorProps) {
       </div>
 
       <div className="field">
-        <span className="field__label">{th.flowEditor.fieldProduces}</span>
+        <span className="field__label">{en.flowEditor.fieldProduces}</span>
         <p className="inspector__chips">
-          {stage.produces.length ? stage.produces.map((p) => <span key={p} className="tag mono">{p}</span>) : th.flowEditor.none}
+          {stage.produces.length ? stage.produces.map((p) => <span key={p} className="tag mono">{p}</span>) : en.flowEditor.none}
         </p>
       </div>
     </div>
@@ -591,23 +591,23 @@ function ValidationPanel({ check, onGo, compact, open, onToggle, onRetry }: {
   const errors = result?.errors ?? [];
   const warnings = result?.warnings ?? [];
   const summary = check.kind === "failed"
-    ? th.flowEditor.validationFailed
+    ? en.flowEditor.validationFailed
     : errors.length
-    ? th.flowEditor.summaryErrors(errors.length)
+    ? en.flowEditor.summaryErrors(errors.length)
     : warnings.length
-      ? th.flowEditor.summaryWarnings(warnings.length)
-      : th.flowEditor.summaryOk;
+      ? en.flowEditor.summaryWarnings(warnings.length)
+      : en.flowEditor.summaryOk;
   const body = (
     <div className="validation" aria-live={compact ? undefined : "polite"} aria-busy={check.kind === "checking"}>
       {check.kind === "failed" ? (
         <p className="form-error">
-          {th.flowEditor.validationFailed}{" "}
-          <button type="button" className="button button--ghost" onClick={onRetry}>{th.errors.retry}</button>
+          {en.flowEditor.validationFailed}{" "}
+          <button type="button" className="button button--ghost" onClick={onRetry}>{en.errors.retry}</button>
         </p>
       ) : null}
-      {check.kind === "checking" && !result ? <p className="muted">{th.flowEditor.validationChecking}</p> : null}
+      {check.kind === "checking" && !result ? <p className="muted">{en.flowEditor.validationChecking}</p> : null}
       {result && !errors.length && !warnings.length ? (
-        <p className="validation__ok"><Icon name="check" size={18} /> {th.flowEditor.validationOk}</p>
+        <p className="validation__ok"><Icon name="check" size={18} /> {en.flowEditor.validationOk}</p>
       ) : null}
       {errors.length || warnings.length ? (
         <ul className="validation__list">
@@ -616,11 +616,11 @@ function ValidationPanel({ check, onGo, compact, open, onToggle, onRetry }: {
               <li key={`${item.sev}-${item.code}-${i}`} className={`validation__item validation__item--${item.sev}`}>
                 <Icon name={item.sev === "error" ? "cross" : "alert"} size={18} />
                 <span>
-                  <strong>{item.sev === "error" ? th.flowEditor.issueError : th.flowEditor.issueWarning}:</strong> {item.error}
+                  <strong>{item.sev === "error" ? en.flowEditor.issueError : en.flowEditor.issueWarning}:</strong> {item.error}
                 </span>
                 {item.stage && !item.project ? (
                   <button type="button" className="button button--ghost" onClick={() => onGo(item.stage as string, item.track)}>
-                    {th.flowEditor.goToStage}
+                    {en.flowEditor.goToStage}
                   </button>
                 ) : null}
               </li>
@@ -633,13 +633,13 @@ function ValidationPanel({ check, onGo, compact, open, onToggle, onRetry }: {
   if (!compact) {
     return (
       <section className="validation-panel surface-solid" aria-labelledby={titleId}>
-        <h3 id={titleId} className="section-title">{th.flowEditor.validationTitle}</h3>
+        <h3 id={titleId} className="section-title">{en.flowEditor.validationTitle}</h3>
         {body}
       </section>
     );
   }
   return (
-    <section className="validation-bar surface-solid" aria-label={th.flowEditor.validationTitle}>
+    <section className="validation-bar surface-solid" aria-label={en.flowEditor.validationTitle}>
       <button type="button" className={`validation-bar__toggle${errors.length ? " validation-bar__toggle--error" : warnings.length ? " validation-bar__toggle--warn" : ""}`}
               aria-expanded={open} onClick={onToggle}>
         <Icon name={errors.length ? "cross" : warnings.length ? "alert" : "check"} size={18} />
@@ -712,7 +712,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
     } catch (error) {
       setLoad({
         kind: "error",
-        message: error instanceof ApiError ? error.message : th.flowEditor.loadFailed,
+        message: error instanceof ApiError ? error.message : en.flowEditor.loadFailed,
         notFound: error instanceof ApiError && error.status === 404,
       });
     } finally {
@@ -739,7 +739,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
     if (!dirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      event.returnValue = th.flowEditor.unsaved;
+      event.returnValue = en.flowEditor.unsaved;
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -795,21 +795,21 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
     return (
       <section className="panel glass" aria-busy="true" aria-live="polite">
         <h2 className="flow-head__name mono">{source.title}</h2>
-        {load.slow ? <p className="muted">{th.flowEditor.loading}</p> : null}
+        {load.slow ? <p className="muted">{en.flowEditor.loading}</p> : null}
       </section>
     );
   }
   if (load.kind === "error" || !view || !draft || !loaded) {
-    const message = load.kind === "error" ? load.message : th.flowEditor.loadFailed;
+    const message = load.kind === "error" ? load.message : en.flowEditor.loadFailed;
     const notFound = load.kind === "error" && load.notFound;
     return (
       <section className="panel surface-solid error-panel" role="alert">
         <Link className="flow-head__back" to={source.backTo.href}>← {source.backTo.label}</Link>
-        <p className="error-panel__title"><Icon name="alert" /> <span>{notFound ? th.flowEditor.notFound : th.flowEditor.loadFailed}</span></p>
+        <p className="error-panel__title"><Icon name="alert" /> <span>{notFound ? en.flowEditor.notFound : en.flowEditor.loadFailed}</span></p>
         {!notFound ? (
           <>
             <p>{message}</p>
-            <button type="button" className="button button--secondary" onClick={() => void reload()}>{th.errors.retry}</button>
+            <button type="button" className="button button--secondary" onClick={() => void reload()}>{en.errors.retry}</button>
           </>
         ) : null}
       </section>
@@ -821,7 +821,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
   if (!current) {
     return (
       <section className="panel surface-solid error-panel" role="alert">
-        <p className="error-panel__title"><Icon name="alert" /> <span>{th.flowEditor.loadFailed}</span></p>
+        <p className="error-panel__title"><Icon name="alert" /> <span>{en.flowEditor.loadFailed}</span></p>
       </section>
     );
   }
@@ -837,17 +837,17 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
   const selectedStage = stages.find((s) => s.id === selected) ?? null;
 
   const blockReason = !editable
-    ? th.flowEditor.blockedNotEditable
+    ? en.flowEditor.blockedNotEditable
     : loadedLockIssues.length && lockErrors.length
-      ? th.flowEditor.blockedLocked
+      ? en.flowEditor.blockedLocked
       : check.kind === "failed"
-        ? th.flowEditor.validationFailed
+        ? en.flowEditor.validationFailed
         : check.kind !== "done"
-        ? th.flowEditor.blockedChecking
+        ? en.flowEditor.blockedChecking
         : errors.length
-          ? th.flowEditor.blockedErrors
+          ? en.flowEditor.blockedErrors
           : stillAsLoaded && !view.loadError
-            ? th.flowEditor.blockedClean
+            ? en.flowEditor.blockedClean
             : null;
 
   const setStages = (next: Stage[] | null) => {
@@ -863,7 +863,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
     const next = moveStage(stages, id, dir);
     if (!next) return false;
     setStages(next);
-    if (announceIt) setAnnounce(th.flowEditor.moved(next.findIndex((s) => s.id === id) + 1, total));
+    if (announceIt) setAnnounce(en.flowEditor.moved(next.findIndex((s) => s.id === id) + 1, total));
     return true;
   };
 
@@ -872,10 +872,10 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       event.preventDefault();
       if (picked?.id === id) {
         setPicked(null);
-        setAnnounce(th.flowEditor.dropped(id, stages.findIndex((s) => s.id === id) + 1, total));
+        setAnnounce(en.flowEditor.dropped(id, stages.findIndex((s) => s.id === id) + 1, total));
       } else {
         setPicked({ id, snapshot: current.stages });
-        setAnnounce(th.flowEditor.picked(id));
+        setAnnounce(en.flowEditor.picked(id));
       }
       return;
     }
@@ -892,7 +892,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       const snap = new Map(picked.snapshot.map((x) => [x.id, x.after]));
       setStages(current.stages.map((x) => (snap.has(x.id) ? { ...x, after: snap.get(x.id) as string[] } : x)));
       setPicked(null);
-      setAnnounce(th.flowEditor.cancelled(id));
+      setAnnounce(en.flowEditor.cancelled(id));
     }
   };
 
@@ -922,7 +922,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       list = next;
     }
     setStages(list);
-    setAnnounce(th.flowEditor.moved(list.findIndex((s) => s.id === id) + 1, total));
+    setAnnounce(en.flowEditor.moved(list.findIndex((s) => s.id === id) + 1, total));
   };
 
   const goTo = (id: string, t?: string | null) => {
@@ -948,7 +948,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       await startChange(source.request(draft, send, view.base_sha256 ?? null, view.target), source.returnTo, JSON.stringify(draft, null, 2));
       navigate("/changes/review?step=review");
     } catch (error) {
-      setSubmitError(error instanceof ApiError ? error.message : th.flowEditor.previewFailed);
+      setSubmitError(error instanceof ApiError ? error.message : en.flowEditor.previewFailed);
     } finally {
       setSubmitting(false);
     }
@@ -972,7 +972,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       onMove={(dir) => doMove(selectedStage.id, dir)}
     />
   ) : (
-    <p className="muted">{th.flowEditor.inspectorEmpty}</p>
+    <p className="muted">{en.flowEditor.inspectorEmpty}</p>
   );
 
   const overrides = result?.overrides ?? view.overrides;
@@ -985,7 +985,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
         <h2 id="flow-editor-title" className="flow-head__name">{source.title}</h2>
         {source.notice ? source.notice(view) : null}
         <div className="flow-editor__bar">
-          <div className="segmented" role="group" aria-label={th.flowEditor.trackLabel}>
+          <div className="segmented" role="group" aria-label={en.flowEditor.trackLabel}>
             {tracks.map((t) => (
               <button key={t} type="button" className="segmented__item" aria-pressed={trackKey === t}
                       onClick={() => { setTrack(t); setSelected(null); setPicked(null); }}>
@@ -993,18 +993,18 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
               </button>
             ))}
           </div>
-          <p className="flow-editor__source">{source.sourceLabel ? source.sourceLabel(overrides, view) : th.flowEditor.source(overrides)}</p>
+          <p className="flow-editor__source">{source.sourceLabel ? source.sourceLabel(overrides, view) : en.flowEditor.source(overrides)}</p>
           <button type="button" className="button button--secondary" onClick={() => {
             setPicked(null);
             edit(draftFromFlow(view.defaultFlow));
-            setNotice(th.flowEditor.resetDone);
+            setNotice(en.flowEditor.resetDone);
           }}>
-            <Icon name="reset" size={18} /> {th.flowEditor.reset}
+            <Icon name="reset" size={18} /> {en.flowEditor.reset}
           </button>
           <div className="flow-editor__primary">
             <button type="button" className="button button--primary" aria-disabled={Boolean(blockReason) || submitting}
                     aria-describedby={blockReason ? blockedId : undefined} onClick={() => void submit()}>
-              {submitting ? th.flowEditor.reviewing : th.flowEditor.review}
+              {submitting ? en.flowEditor.reviewing : en.flowEditor.review}
             </button>
             {blockReason ? <p id={blockedId} className="hint">{blockReason}</p> : null}
           </div>
@@ -1012,13 +1012,13 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
         {notice ? <p className="banner banner--ok" role="status"><Icon name="check" size={18} /> <span>{notice}</span></p> : null}
         {submitError ? <p className="banner banner--danger" role="alert"><Icon name="alert" size={18} /> <span>{submitError}</span></p> : null}
         {!editable ? (
-          <p className="banner banner--danger" role="alert"><Icon name="alert" size={18} /> <span>{view.notEditableReason ?? th.flowEditor.notEditable}</span></p>
+          <p className="banner banner--danger" role="alert"><Icon name="alert" size={18} /> <span>{view.notEditableReason ?? en.flowEditor.notEditable}</span></p>
         ) : null}
         {(loadedLockIssues.length || view.loadError) && editable && (stillAsLoaded || lockErrors.length) ? (
           <div className="banner banner--danger flow-editor__invalid" role="alert">
             <Icon name="alert" size={18} />
             <div>
-              <p className="banner__title">{view.loadError ? th.flowEditor.loadedBrokenTitle : th.flowEditor.loadedInvalidTitle}</p>
+              <p className="banner__title">{view.loadError ? en.flowEditor.loadedBrokenTitle : en.flowEditor.loadedInvalidTitle}</p>
               <ul>
                 {(view.issues ?? []).slice(0, 8).map((i, n) => (
                   <li key={n}>{i.stage ? <span className="mono">{i.stage}: </span> : null}{i.error}</li>
@@ -1027,9 +1027,9 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
               {view.policyFix ? (
                 <button type="button" className="button button--primary" onClick={() => {
                   edit(draftFromFlow(view.policyFix!));
-                  setNotice(th.flowEditor.fixApplied);
+                  setNotice(en.flowEditor.fixApplied);
                 }}>
-                  {th.flowEditor.fixPolicy}
+                  {en.flowEditor.fixPolicy}
                 </button>
               ) : null}
             </div>
@@ -1039,10 +1039,10 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
           <div className="banner banner--warn flow-editor__existing" role="note">
             <Icon name="alert" size={18} />
             <div>
-              <p className="banner__title">{th.flowEditor.existingWarnings}</p>
+              <p className="banner__title">{en.flowEditor.existingWarnings}</p>
               <ul>
                 {(view.warnings ?? []).slice(0, 8).map((w, n) => <li key={n}>{w.error}</li>)}
-                {(view.warnings ?? []).length > 8 ? <li>{th.flowEditor.moreItems((view.warnings ?? []).length - 8)}</li> : null}
+                {(view.warnings ?? []).length > 8 ? <li>{en.flowEditor.moreItems((view.warnings ?? []).length - 8)}</li> : null}
               </ul>
             </div>
           </div>
@@ -1050,14 +1050,14 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
         {lockedFields.map((f) => (
           <p key={f.field} className="banner flow-editor__entry">
             <Icon name="lock" size={18} />
-            <span>{th.flowEditor.entryLocked} <span className="mono">{f.field}</span>: {f.reason}</span>
+            <span>{en.flowEditor.entryLocked} <span className="mono">{f.field}</span>: {f.reason}</span>
           </p>
         ))}
       </div>
 
       <div className="flow-editor__cols">
         <div className="flow-editor__list surface-solid">
-          <ol className="flow-steps" aria-label={th.flowEditor.stagesLabel(trackKey)}>
+          <ol className="flow-steps" aria-label={en.flowEditor.stagesLabel(trackKey)}>
             {stages.map((stage, index) => (
               <StageRowView
                 key={stage.id}
@@ -1085,8 +1085,8 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
         </div>
         {wide ? (
           <aside className="flow-editor__side">
-            <section className="surface-solid flow-editor__inspector" aria-label={selectedStage ? th.flowEditor.inspectorTitle(selectedStage.id) : th.flowEditor.inspectorEmpty}>
-              {selectedStage ? <h3 className="section-title mono">{th.flowEditor.inspectorTitle(selectedStage.id)}</h3> : null}
+            <section className="surface-solid flow-editor__inspector" aria-label={selectedStage ? en.flowEditor.inspectorTitle(selectedStage.id) : en.flowEditor.inspectorEmpty}>
+              {selectedStage ? <h3 className="section-title mono">{en.flowEditor.inspectorTitle(selectedStage.id)}</h3> : null}
               {inspector}
             </section>
             <ValidationPanel check={check} onGo={goTo} compact={false} open onToggle={() => undefined} onRetry={() => setRetry((n) => n + 1)} />
@@ -1098,7 +1098,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
                          onRetry={() => setRetry((n) => n + 1)} />
       ) : null}
       {!wide && selectedStage ? (
-        <Sheet title={th.flowEditor.inspectorTitle(selectedStage.id)} onClose={() => setSelected(null)}>
+        <Sheet title={en.flowEditor.inspectorTitle(selectedStage.id)} onClose={() => setSelected(null)}>
           {inspector}
         </Sheet>
       ) : null}

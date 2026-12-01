@@ -46,7 +46,7 @@ class Stage(_Strict):
 
 
 class EntryCondition(_Strict):
-    """เงื่อนไขเข้า track (เช่น quick) — ค่าที่ยอมรับถูกล็อกใน :mod:`.policy`."""
+    """Entry condition of a track (for example quick). The accepted values are locked in :mod:`.policy`."""
 
     requirementsReady: bool
     status: Annotated[list[Slug], Field(max_length=16)]
@@ -63,7 +63,7 @@ class Flow(_Strict):
 
 
 class StagePatch(_Strict):
-    """field ที่ต่างจาก default ของขั้นเดิม (ไม่มี ``id`` — id คือ key)."""
+    """Fields that differ from the default of an existing stage (no ``id``: the id is the key)."""
 
     agent: Slug | None = None
     skill: Slug | None = None
@@ -98,7 +98,7 @@ def json_schema() -> dict[str, Any]:
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://github.com/thedubpalace/bmad-studio/docs/flow-schema.json",
         "title": "bmad-studio flow.yaml",
-        "description": "flow เต็ม (.veda/flow.default.yaml) หรือ overlay ต่อโปรเจกต์ (.veda/projects/<name>/flow.yaml, extends: default)",
+        "description": "A full flow (.veda/flow.default.yaml) or a per-project overlay (.veda/projects/<name>/flow.yaml, extends: default)",
         "oneOf": [{"$ref": "#/$defs/Flow"}, {"$ref": "#/$defs/Overlay"}],
         "$defs": dict(sorted(defs.items())),
     }

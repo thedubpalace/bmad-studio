@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { useSession } from "../auth/SessionContext";
-import { th } from "../i18n/th";
+import { en } from "../i18n/en";
 import { Icon } from "./Icon";
 import { LoginForm } from "./LoginForm";
 
@@ -46,9 +46,9 @@ export function SessionExpiredModal() {
     <div className="overlay">
       <div ref={dialogRef} className="dialog surface-solid" role="dialog" aria-modal="true" aria-labelledby="expired-title">
         <h2 id="expired-title" className="dialog__title">
-          {th.session.expiredTitle}
+          {en.session.expiredTitle}
         </h2>
-        <p className="dialog__body">{th.session.expiredBody}</p>
+        <p className="dialog__body">{en.session.expiredBody}</p>
         <LoginForm />
       </div>
     </div>
@@ -62,9 +62,9 @@ export function CsrfBanner() {
   return (
     <div className="banner banner--warn" role="alert">
       <Icon name="alert" />
-      <span>{th.session.csrfMismatch}</span>
+      <span>{en.session.csrfMismatch}</span>
       <button type="button" className="button button--secondary" onClick={() => window.location.reload()}>
-        {th.session.reload}
+        {en.session.reload}
       </button>
     </div>
   );

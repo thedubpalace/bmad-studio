@@ -11,7 +11,7 @@ from bmad_studio.api.app import create_app
 from bmad_studio.cli.openapi_ts import render_ts
 from bmad_studio.core.settings import REPO_ROOT, Settings
 
-INDEX = '<!doctype html><html lang="th"><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>'
+INDEX = '<!doctype html><html lang="en"><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>'
 
 
 @pytest.fixture
@@ -65,10 +65,12 @@ def test_health_still_answers_json(client: TestClient) -> None:
     assert client.get("/health").json() == {"ok": True}
 
 
-def test_shell_without_build_explains_in_thai(settings: Settings, tmp_path: Path) -> None:
+def test_shell_without_build_explains_in_english(settings: Settings, tmp_path: Path) -> None:
+    # REQ-052 AC (d): the fallback page the server sends without a build is English
     app_client = TestClient(create_app(settings.model_copy(update={"web_dist": tmp_path / "nothing"})))
     response = app_client.get("/")
-    assert response.status_code == 503 and "build" in response.text and 'lang="th"' in response.text
+    assert response.status_code == 503 and "build" in response.text
+    assert '<html lang="en">' in response.text and 'lang="th"' not in response.text
 
 
 def test_session_exposes_review_url(settings: Settings, client: TestClient) -> None:

@@ -21,7 +21,7 @@ function st(id: string, after: string[], over: Partial<EditorStage> = {}): Edito
 }
 
 function makeView(exists: boolean): EditorView {
-  const full = [st("requirements", []), st("requirements-review", ["requirements"], { agent: "human", gate: "human", locked: true, lockReason: "ล็อก" }),
+  const full = [st("requirements", []), st("requirements-review", ["requirements"], { agent: "human", gate: "human", locked: true, lockReason: "Locked" }),
                 st("develop", ["requirements-review"], { agent: "developer", mustFollowLocked: true })];
   const plain = full.map(({ id, agent, skill, enabled, optional, after, gate, produces, condition }) =>
     ({ id, agent, skill, enabled, optional, after, gate, produces, condition }));
@@ -59,7 +59,7 @@ describe("DefaultFlowEditorPage (story 4-3)", () => {
         const draft = JSON.parse(String(init?.body)).flow;
         const devOff = !draft.tracks.full.stages.find((s: { id: string }) => s.id === "develop").enabled;
         return json(200, { ok: true, data: {
-          errors: devOff ? [{ code: "project_flow_broken", error: "โปรเจกต์ uses-qa: overlay แก้ขั้น qa ที่ไม่มีใน default", project: "uses-qa",
+          errors: devOff ? [{ code: "project_flow_broken", error: "Project uses-qa: overlay edits stage qa, which is not in the default", project: "uses-qa",
                               stage: "qa", reason: "unknown_stage" }] : [],
           warnings: [], ackRequired: [], overrides: devOff ? 1 : 0, resetsToDefault: !devOff, overlay: {}, tracks: view.tracks } });
       }
@@ -114,7 +114,7 @@ describe("DefaultFlowEditorPage (story 4-3)", () => {
     await act(async () => (container.querySelector('[data-stage="develop"] input[type=checkbox]') as HTMLElement).click());
     await settle();
     const panel = container.querySelector(".validation-panel") as HTMLElement;
-    expect(panel.textContent).toContain("โปรเจกต์ uses-qa");
+    expect(panel.textContent).toContain("Project uses-qa");
     expect(Array.from(panel.querySelectorAll("button")).some((b) => b.textContent === "Go to stage")).toBe(false);
     const primary = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Validate & review changes")) as HTMLElement;
     expect(primary.getAttribute("aria-disabled")).toBe("true");

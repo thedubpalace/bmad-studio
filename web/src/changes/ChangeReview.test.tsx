@@ -140,8 +140,8 @@ describe("ChangeReview", () => {
   it("keys outside the surface (any kind, e.g. revert) are acknowledged here and the preview is reopened", async () => {
     const blocked = preview({
       path: "_bmad/custom/bmad-build.toml", kind: "revert", confirm_phrase: "bmad-build.toml",
-      warnings: [{ code: "override_outside_surface", error: "นอก surface", keys: ["workflow.extra"] }],
-      errors: [{ code: "override_outside_surface_unconfirmed", error: "ยืนยันก่อน" }],
+      warnings: [{ code: "override_outside_surface", error: "Outside surface", keys: ["workflow.extra"] }],
+      errors: [{ code: "override_outside_surface_unconfirmed", error: "Confirm first" }],
     });
     pend(blocked);
     const fresh = { ...blocked, preview_id: "b".repeat(32), errors: [] };
@@ -161,7 +161,7 @@ describe("ChangeReview", () => {
   it("config preview shows the effective-after-save panel, hidden-count note and warning keys", async () => {
     pend(preview({
       path: "_bmad/custom/config.toml", kind: "config", confirm_phrase: "config.toml",
-      warnings: [{ code: "prompt_text_change", error: "ข้อความเปลี่ยน", keys: ["core.document_output_language"] }],
+      warnings: [{ code: "prompt_text_change", error: "Text changed", keys: ["core.document_output_language"] }],
       view: { changed: [{ key: "core.document_output_language", value: "Thai" }, { key: "core.old", removed: true }],
               changedTotal: 3, beforeAvailable: true },
     }));
@@ -226,7 +226,7 @@ describe("ChangeReview", () => {
   });
 
   it("blocks the next step with a visible reason when there are errors", async () => {
-    pend(preview({ errors: [{ code: "eol_only_change", error: "การแก้นี้เปลี่ยนแค่ line ending/BOM ของทั้งไฟล์" }] }));
+    pend(preview({ errors: [{ code: "eol_only_change", error: "This edit only changes the line endings/BOM of the whole file" }] }));
     await render();
     expect(text()).toContain("This diff only changes line endings across the entire file — not intended");
     const next = button("Next: Confirm")!;
@@ -362,7 +362,7 @@ describe("ChangeReview", () => {
   it("409 shows the conflict state with reload and copy draft, never an overwrite button", async () => {
     pend(preview({ impact: "normal", confirm_phrase: null }), "my draft");
     await render("/changes/review?step=confirm");
-    fetchMock.mockResolvedValue(json(409, { ok: false, code: "conflict", error: "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน" }));
+    fetchMock.mockResolvedValue(json(409, { ok: false, code: "conflict", error: "The file was changed outside the app while you were editing. Reload first" }));
     await click(button("Write file"));
     expect(text()).toContain("File was modified externally while you were editing");
     expect(button("Write file")).toBeUndefined();
@@ -379,7 +379,7 @@ describe("ChangeReview", () => {
   it("503 says nothing was changed and allows retry", async () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
-    fetchMock.mockResolvedValueOnce(json(503, { ok: false, code: "audit_unavailable", error: "ระบบบันทึกไม่ได้ ไม่มีการเปลี่ยนแปลง" }));
+    fetchMock.mockResolvedValueOnce(json(503, { ok: false, code: "audit_unavailable", error: "The audit log is unavailable. Nothing was changed" }));
     await click(button("Write file"));
     expect(text()).toContain("Failed to write file");
     expect(text()).toContain("Nothing was changed");
@@ -390,7 +390,7 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
     fetchMock
-      .mockResolvedValueOnce(json(403, { ok: false, code: "confirm_expired", error: "หมดอายุ" }))
+      .mockResolvedValueOnce(json(403, { ok: false, code: "confirm_expired", error: "Expired" }))
       .mockResolvedValueOnce(json(200, { ok: true, data: preview({ preview_id: "f".repeat(32), impact: "normal", confirm_phrase: null }) }));
     await click(button("Write file"));
     expect(text()).toContain("Confirmation expired");
@@ -404,7 +404,7 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
     fetchMock
-      .mockResolvedValueOnce(json(409, { ok: false, code: "ux_ack_stale", error: "เปลี่ยน",
+      .mockResolvedValueOnce(json(409, { ok: false, code: "ux_ack_stale", error: "Changed",
         details: { projects: ["late-ui", "<b>x</b>", "*unchecked*"] } }))
       .mockResolvedValueOnce(json(200, { ok: true, data: preview({ preview_id: "e".repeat(32), impact: "normal", confirm_phrase: null }) }));
     await click(button("Write file"));
@@ -439,7 +439,7 @@ describe("ChangeReview", () => {
   it("a truncated (too large) diff shows a summary and blocks the next step", async () => {
     pend(preview({
       diff: { hunks: [], added: 1048566, removed: 200, truncated: true },
-      errors: [{ code: "diff_too_large", error: "การเปลี่ยนแปลงใหญ่เกินกว่าจะแสดงให้ตรวจได้ — แบ่งแก้เป็นส่วนเล็กลง" }],
+      errors: [{ code: "diff_too_large", error: "The change is too large to review — split it into smaller edits" }],
     }));
     await render();
     expect(text()).toContain("Diff is too large to display line by line");
@@ -523,7 +523,7 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
     fetchMock
-      .mockResolvedValueOnce(json(503, { ok: false, code: "write_failed", error: "เขียนไฟล์ไม่ได้ ไม่มีอะไรถูกเปลี่ยน" }))
+      .mockResolvedValueOnce(json(503, { ok: false, code: "write_failed", error: "Could not write the file. Nothing was changed" }))
       .mockResolvedValueOnce(json(200, { ok: true, data: { change_id: "d".repeat(32), path: "p", op: "modify", sha256: "e".repeat(64), backup: "bk", at: "t", replayed: false } }));
     await click(button("Write file"));
     await click(button("Write file"));
@@ -538,7 +538,7 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
     if (status === 0) fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    else fetchMock.mockResolvedValueOnce(json(status, { ok: false, code, error: "บันทึกประวัติไม่ได้และคืนไฟล์เดิมไม่สำเร็จ" }));
+    else fetchMock.mockResolvedValueOnce(json(status, { ok: false, code, error: "Could not record the history and could not restore the original file" }));
     await click(button("Write file"));
     expect(text()).toContain("Uncertain whether the file was written");
     expect(text()).not.toContain("Nothing was changed");
@@ -549,12 +549,12 @@ describe("ChangeReview", () => {
     pend(preview({ impact: "normal", confirm_phrase: null }));
     await render("/changes/review?step=confirm");
     fetchMock
-      .mockResolvedValueOnce(json(403, { ok: false, code: "confirm_invalid", error: "ไม่ถูกต้อง" }))
-      .mockResolvedValueOnce(json(409, { ok: false, code: "conflict", error: "ไฟล์ถูกแก้จากภายนอกระหว่างที่คุณแก้ โหลดใหม่ก่อน" }));
+      .mockResolvedValueOnce(json(403, { ok: false, code: "confirm_invalid", error: "Invalid" }))
+      .mockResolvedValueOnce(json(409, { ok: false, code: "conflict", error: "The file was changed outside the app while you were editing. Reload first" }));
     await click(button("Write file"));
     expect(text()).toContain("Confirmation expired");
     await click(button("Refresh preview"));
-    expect(text()).toContain("โหลดใหม่ก่อน");
+    expect(text()).toContain("Reload first");
     expect(button("Refresh preview")).toBeTruthy();
   });
 
@@ -574,10 +574,10 @@ describe("ChangeReview", () => {
   });
 
   it("shows warnings without blocking, and end-of-file newline labels", async () => {
-    pend(preview({ warnings: [{ code: "outside_surface", error: "key นี้ไม่อยู่ใน customize surface" }], diff: { ...smallDiff(), old_eof_newline: true, new_eof_newline: false } }));
+    pend(preview({ warnings: [{ code: "outside_surface", error: "This key is not in the customize surface" }], diff: { ...smallDiff(), old_eof_newline: true, new_eof_newline: false } }));
     await render();
     expect(text()).toContain("Warnings");
-    expect(text()).toContain("key นี้ไม่อยู่ใน customize surface");
+    expect(text()).toContain("This key is not in the customize surface");
     expect(button("Next: Confirm")?.getAttribute("aria-disabled")).toBe("false");
     expect(text()).toContain("Removed trailing newline");
     act(() => root.unmount());
