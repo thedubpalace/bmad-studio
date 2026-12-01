@@ -245,6 +245,8 @@ export const en = {
     track: "track",
     trackFull: "full",
     trackQuick: "quick",
+    trackUrgent: "urgent",
+    urgentNote: "Urgent track: skips the human requirements approval and code review",
     nextStep: "Next stage",
     nextNone: "None — flow is complete",
     nextBlocked: "No runnable next stage yet (flow incomplete) — see stage statuses and reasons below",

@@ -3,7 +3,7 @@
 - ``serve`` รัน server ที่ 127.0.0.1:5024 เท่านั้น
 - ``openapi`` export OpenAPI (JSON) และ/หรือ TypeScript types ให้ web
 - ``flow schema`` export JSON Schema ของ flow.yaml (``docs/flow-schema.json``)
-- ``flow resolve <project> [--track full|quick] [--json]`` ขั้นถัดไปของโปรเจกต์ (อ่านอย่างเดียว, REQ-048)
+- ``flow resolve <project> [--track full|quick|urgent] [--json]`` ขั้นถัดไปของโปรเจกต์ (อ่านอย่างเดียว, REQ-048)
 - ``flow validate [<project>] [--file PATH]`` ตรวจ flow (default/overlay) ตามกฎเดียวกับ resolver
 
 exit code ของ ``flow``: 0 = สำเร็จ, 2 = flow ผิด/หาโปรเจกต์ไม่เจอ/อ่าน state ไม่ได้ (ไม่เดา) — code:
@@ -42,7 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     schema.add_argument("--out", type=Path, help="Write JSON Schema to this path (default: stdout)")
     resolve = flow_sub.add_parser("resolve", help="Resolve next stage for a project (read-only)")
     resolve.add_argument("project")
-    resolve.add_argument("--track", choices=["full", "quick"], default="full")
+    resolve.add_argument("--track", choices=["full", "quick", "urgent"], default="full",
+                         help="urgent = urgent work: skips the human requirements gate and code review")
     resolve.add_argument("--json", action="store_true", help="Output as JSON")
     resolve.add_argument("--veda-root", type=Path, help="Override VEDA_ROOT from .env")
     validate = flow_sub.add_parser("validate", help="Validate flow against policy (default or project)")

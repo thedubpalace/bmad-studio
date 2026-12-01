@@ -123,7 +123,8 @@ def resolve_track(effective: Effective, track_name: str, state: ProjectState) ->
         ok = (not cond.requirementsReady or state.flag("requirementsReady")) and state.status in cond.status
         entry = {"ok": ok, "requirementsReady": cond.requirementsReady, "status": list(cond.status),
                  "projectStatus": state.status or None,
-                 "reason": None if ok else f"Cannot enter track {track_name}: requires requirementsReady and status in "
+                 "reason": None if ok else f"Cannot enter track {track_name}: requires "
+                                            f"{'requirementsReady and ' if cond.requirementsReady else ''}status in "
                                             f"{', '.join(cond.status)} (current: {state.status or 'none'})"}
 
     # track ที่มี entry_condition (quick) = งานย่อยอิสระต่อกัน: งาน review ที่ค้างไม่ต้องรอ develop
@@ -154,7 +155,7 @@ def resolve_track(effective: Effective, track_name: str, state: ProjectState) ->
         hints.append("This project was developed before BMAD flow: use --track quick for small changes, or send architect to build a brownfield spine for major features")
     locked = [{"stage": sid, "reason": rows[sid]["lockReason"]} for sid in order if rows[sid]["locked"]]
     if track.entry_condition is not None:
-        locked.append({"field": "entry_condition", "reason": policy.LOCK_REASON_ENTRY})
+        locked.append({"field": "entry_condition", "reason": policy.entry_lock_reason(track_name)})
     return {"track": track_name, "next": next_row, "stages": [rows[sid] for sid in order], "locked": locked,
             "entry": entry, "complete": nxt is None and not blocked and (entry is None or entry["ok"]),
             "hints": hints, "warnings": warnings}

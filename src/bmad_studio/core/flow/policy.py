@@ -12,6 +12,9 @@
 3. ไม่มีขั้นอื่นใดที่ ``produces: requirementsReady`` หรือใช้ agent สงวน ``human`` โดยไม่ใช่ gate ของคน
 4. ทุก track ที่ไม่ใช่ ``full`` (``quick`` และ track ใหม่ใด ๆ) ต้องมี ``entry_condition`` เท่ากับ
    :data:`QUICK_ENTRY_CONDITION` ทุกค่า — แก้/ลบไม่ได้; track ``quick`` ต้องมีอยู่
+5. ยกเว้น track ``urgent`` (ผู้ใช้ตัดสิน 2026-12-01, AD-8 amend): งานเร่งด่วนที่ข้าม human gate และ reviewer —
+   ``entry_condition`` ล็อกเป็น :data:`URGENT_ENTRY_CONDITION` (ไม่ต้องมี requirementsReady, ทุกสถานะโปรเจกต์ของ veda);
+   ไม่บังคับให้มี track นี้; ยังห้ามขั้นที่ produces requirementsReady และห้าม agent human (ข้อ 3)
 """
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ from bmad_studio.core.flow.schema import Flow, Stage, Track
 LOCKED = "locked_gate_violation"
 FULL = "full"
 QUICK = "quick"
+URGENT = "urgent"
 GATE_STAGE_ID = "requirements-review"
 HUMAN_AGENT = "human"
 GATE_PREDECESSOR_AGENT = "ba"
@@ -38,10 +42,14 @@ GATE_FLAG = "requirementsReady"
 #: ค่าที่ flow/resolver ใช้เป็นความหมายพิเศษ (agent human ของ gate คน, ค่าของ ``gate``, ชื่อ track, id ของขั้น gate, ชื่อ flow
 #: เริ่มต้น) — **ห้ามเป็นชื่อ agent จริง**: resolver คืน ``next: {agent: "human"}`` ที่ gate แล้ว orchestrator อาจ dispatch
 #: subagent ชื่อนั้น (review 7-2 round 2 B2). แหล่งเดียว — agent manager อ่านจากที่นี่ (core.agents.RESERVED_NAMES)
-RESERVED_AGENT_NAMES = frozenset({HUMAN_AGENT, GATE_STAGE_ID, FULL, QUICK, "none", "human", "agent-confirm", "default",
+RESERVED_AGENT_NAMES = frozenset({HUMAN_AGENT, GATE_STAGE_ID, FULL, QUICK, URGENT, "none", "human", "agent-confirm", "default",
                                   "skipped", "gate"})
 QUICK_ENTRY_STATUSES = ("developing", "developed", "running", "deployed")
 QUICK_ENTRY_CONDITION = {"requirementsReady": True, "status": list(QUICK_ENTRY_STATUSES)}
+#: urgent = งานเร่งด่วน: ไม่ต้องผ่าน human gate (requirementsReady ไม่บังคับ) — ทุกสถานะโปรเจกต์ที่ veda ใช้
+URGENT_ENTRY_STATUSES = ("registered", "bootstrapped", "requirements-ready", "design-ready", "developing", "developed",
+                         "running", "deployed")
+URGENT_ENTRY_CONDITION = {"requirementsReady": False, "status": list(URGENT_ENTRY_STATUSES)}
 
 GATE_LOCKED_FIELDS = {
     "agent": HUMAN_AGENT,
@@ -55,6 +63,17 @@ GATE_LOCKED_FIELDS = {
 
 LOCK_REASON_GATE = "Human requirements approval stage is locked — approve at app-dashboard /review only"
 LOCK_REASON_ENTRY = "Quick track entry condition is locked: requires requirementsReady and a developed status"
+LOCK_REASON_URGENT_ENTRY = ("Urgent track entry condition is locked: skips the human requirements gate and code review, "
+                            "for urgent work only")
+
+
+def entry_condition_for(track: str) -> dict:
+    """entry_condition ที่ล็อกของ track ที่ไม่ใช่ full."""
+    return URGENT_ENTRY_CONDITION if track == URGENT else QUICK_ENTRY_CONDITION
+
+
+def entry_lock_reason(track: str) -> str:
+    return LOCK_REASON_URGENT_ENTRY if track == URGENT else LOCK_REASON_ENTRY
 
 
 def issue(code: str, message_th: str, *, track: str | None = None, stage: str | None = None,
@@ -84,9 +103,10 @@ def ancestors(stages: Iterable[Stage], stage_id: str) -> set[str]:
     return seen
 
 
-def _entry_matches(track: Track) -> bool:
-    cond = track.entry_condition
-    return cond is not None and cond.requirementsReady is True and list(cond.status) == list(QUICK_ENTRY_STATUSES)
+def _entry_matches(name: str, track: Track) -> bool:
+    cond, expected = track.entry_condition, entry_condition_for(name)
+    return cond is not None and cond.requirementsReady is expected["requirementsReady"] \
+        and list(cond.status) == expected["status"]
 
 
 def check(flow: Flow) -> list[dict[str, str]]:
@@ -101,9 +121,11 @@ def check(flow: Flow) -> list[dict[str, str]]:
     for name, track in flow.tracks.items():
         if name == FULL:
             continue
-        if not _entry_matches(track):
-            issues.append(issue(LOCKED, f"Track {name}: entry_condition must require requirementsReady: true and status in "
-                                        f"{', '.join(QUICK_ENTRY_STATUSES)} (locked — cannot edit or remove)",
+        if not _entry_matches(name, track):
+            expected = entry_condition_for(name)
+            issues.append(issue(LOCKED, f"Track {name}: entry_condition must be requirementsReady: "
+                                        f"{str(expected['requirementsReady']).lower()} and status in "
+                                        f"{', '.join(expected['status'])} (locked — cannot edit or remove)",
                                 track=name, field="entry_condition"))
         issues.extend(_check_reserved(name, track, gate_id=None))
     return issues

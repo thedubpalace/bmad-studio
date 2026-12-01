@@ -20,8 +20,8 @@ orchestrator อ่านผ่าน `flow resolve <project>` (ดู [Resolver
 | field | ชนิด | ความหมาย |
 | --- | --- | --- |
 | `version` | `1` | รุ่นของ schema |
-| `tracks` | mapping ชื่อ track → track | `full` (วงจรเต็ม) และ `quick` (งานเล็ก) ต้องมีทั้งคู่; track อื่นต้องมี `entry_condition` ที่ล็อกเหมือน quick |
-| `tracks.<t>.entry_condition` | `{requirementsReady: bool, status: [str]}` | เงื่อนไขเข้า track — ของ `quick` ล็อกเป็น `requirementsReady: true`, `status: [developing, developed, running, deployed]`; `full` ห้ามมี |
+| `tracks` | mapping ชื่อ track → track | `full` (วงจรเต็ม) และ `quick` (งานเล็ก) ต้องมีทั้งคู่; `urgent` (งานเร่งด่วน) มีหรือไม่มีก็ได้; track อื่นต้องมี `entry_condition` ที่ล็อกเหมือน quick |
+| `tracks.<t>.entry_condition` | `{requirementsReady: bool, status: [str]}` | เงื่อนไขเข้า track — ของ `quick` ล็อกเป็น `requirementsReady: true`, `status: [developing, developed, running, deployed]`; ของ `urgent` ล็อกเป็น `requirementsReady: false` (ไม่บังคับ), `status: [registered, bootstrapped, requirements-ready, design-ready, developing, developed, running, deployed]`; `full` ห้ามมี |
 | `tracks.<t>.stages[]` | รายการขั้น (1–64) | ตำแหน่งในรายการไม่มีผลต่อลำดับ ใช้แค่ tie-break |
 | `stages[].id` | kebab-case ASCII ตัวเล็ก | ไม่ซ้ำใน track |
 | `stages[].agent` | kebab-case | ชื่อไฟล์ `.claude/agents/<agent>.md` ที่มีจริง; `human` = คน (ใช้ได้เฉพาะ `gate: human`) |
@@ -75,7 +75,7 @@ YAML ที่รับ: document เดียว, ไม่มี directive (`%
 ## Resolver (REQ-048)
 
 ```
-uv run --project C:/Users/thedu/code/bmad-studio python -m bmad_studio.cli flow resolve <project> [--track full|quick] [--json]
+uv run --project C:/Users/thedu/code/bmad-studio python -m bmad_studio.cli flow resolve <project> [--track full|quick|urgent] [--json]
 uv run --project C:/Users/thedu/code/bmad-studio python -m bmad_studio.cli flow validate [<project>] [--file PATH]
 ```
 
@@ -131,6 +131,8 @@ UI แสดง "ยังไม่มีขั้นที่ทำต่อไ
    (รวม ux-designer/architect/developer/reviewer ตาม AD-8); gate ต้องมาหลังขั้น `ba` ที่เปิดอยู่และไม่มี condition
 3. ไม่มีขั้นอื่นที่ produces `requirementsReady`; agent `human` ใช้ได้เฉพาะ `gate: human`
 4. `quick` ต้องมีอยู่ และทุก track ที่ไม่ใช่ `full` ต้องมี `entry_condition` เท่ากับค่าล็อก
+5. `urgent` (ผู้ใช้ตัดสิน 2026-12-01, AD-8 amend): งานเร่งด่วนที่ต้องการผลก่อน — ไม่มีขั้น `/review` และ reviewer,
+   orchestrator เลือกเองได้เมื่องานเร่ง, ไม่บังคับ review ย้อนหลัง; `entry_condition` ล็อกค่าของ urgent; ข้อ 3 ยังใช้
 
 ขั้น gate ผ่านเมื่อ `requirementsReady` ใน registry เป็น true เท่านั้น (ตั้งโดย app-dashboard หลังคนกด Approve ที่ `/review`);
 bmad-studio ไม่เขียน `registry.json` เลย
@@ -153,8 +155,10 @@ bmad-studio ไม่เขียน `registry.json` เลย
 | full | devops | devops | - | retrospective | none | - | - | true | true |
 | quick | develop | developer | bmad-build | - | none | - | - | true | false |
 | quick | review | reviewer | bmad-code-review | develop | agent-confirm | - | - | true | false |
+| urgent | develop | developer | bmad-build | - | none | - | - | true | false |
 
 ตรงกับ CLAUDE.md: project-bootstrapper → ba → human review (`/review`) → ux-designer (เฉพาะโปรเจกต์ที่มี UI)
 → architect (`bmad-architecture` → epics → sprint planning, ตั้ง `planReady`) → developer (`bmad-build`) ↔ reviewer
 (`bmad-code-review`, ตั้ง `done`) ทีละ story → reviewer ทำ retro (`bmad-retrospective`) เมื่อจบ epic → devops (optional);
-quick track: developer → reviewer เฉพาะโปรเจกต์ที่ `status` เป็น developing/developed/running/deployed
+quick track: developer → reviewer เฉพาะโปรเจกต์ที่ `status` เป็น developing/developed/running/deployed;
+urgent track: developer อย่างเดียว (ไม่รอ `/review`, ไม่มี reviewer) — ใช้เมื่องานเร่งด่วน

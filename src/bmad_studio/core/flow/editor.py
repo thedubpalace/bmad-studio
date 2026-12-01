@@ -99,7 +99,7 @@ def stage_row(track_name: str, stage: Stage, base: Stage | None) -> dict[str, An
 def track_view(name: str, track: Track, default: Flow) -> dict[str, Any]:
     base_track = default.tracks.get(name)
     base = {s.id: s for s in base_track.stages} if base_track is not None else {}
-    locked_fields = [] if name == policy.FULL else [{"field": "entry_condition", "reason": policy.LOCK_REASON_ENTRY}]
+    locked_fields = [] if name == policy.FULL else [{"field": "entry_condition", "reason": policy.entry_lock_reason(name)}]
     return {
         "entry_condition": None if track.entry_condition is None else track.entry_condition.model_dump(),
         "stages": [stage_row(name, s, base.get(s.id)) for s in ordered(track)],

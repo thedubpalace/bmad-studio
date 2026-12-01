@@ -64,7 +64,8 @@ function StageItem({ stage, reviewUrl }: { stage: StageRow; reviewUrl: string | 
 export function ProjectFlowPage() {
   const { name = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const track = params.get("track") === "quick" ? "quick" : "full";
+  const requested = params.get("track");
+  const track = requested === "quick" || requested === "urgent" ? requested : "full";
   const [state, setState] = useState<State>({ kind: "loading", slow: false });
   const requestId = useRef(0);
 
@@ -111,10 +112,10 @@ export function ProjectFlowPage() {
         <Icon name="flow" size={18} /> {en.flowEditor.editLink}
       </Link>
       <div className="segmented" role="group" aria-label={en.flow.track}>
-        {(["full", "quick"] as const).map((t) => (
+        {(["full", "quick", "urgent"] as const).map((t) => (
           <button key={t} type="button" className="segmented__item" aria-pressed={track === t}
                   onClick={() => setParams(t === "full" ? {} : { track: t })}>
-            {t === "full" ? en.flow.trackFull : en.flow.trackQuick}
+            {t === "full" ? en.flow.trackFull : t === "quick" ? en.flow.trackQuick : en.flow.trackUrgent}
           </button>
         ))}
       </div>
@@ -179,6 +180,7 @@ export function ProjectFlowPage() {
     <section className="panel glass flow-status" aria-labelledby="flow-project-name">
       {header}
       <p className="muted flow-status__source mono">{en.flow.flowSource(data.flow.default, data.flow.overlay ?? null)}</p>
+      {track === "urgent" ? <p className="callout" role="note">{en.flow.urgentNote}</p> : null}
       <div className="callout" id="flow-next" aria-live="polite">
         <strong>{en.flow.nextStep}:</strong>{" "}
         {data.entry && !data.entry.ok ? (

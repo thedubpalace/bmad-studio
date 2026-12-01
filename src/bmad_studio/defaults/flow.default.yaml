@@ -94,3 +94,17 @@ tracks:
         after: [develop]
         gate: agent-confirm
         produces: []
+  # urgent: งานเร่งด่วน — ข้าม human gate (/review) และ reviewer; orchestrator เลือกเองได้เมื่องานเร่ง (ผู้ใช้ตัดสิน 2026-12-01)
+  urgent:
+    entry_condition:
+      requirementsReady: false
+      status: [registered, bootstrapped, requirements-ready, design-ready, developing, developed, running, deployed]
+    stages:
+      - id: develop
+        agent: developer
+        skill: bmad-build
+        enabled: true
+        optional: false
+        after: []
+        gate: none
+        produces: []

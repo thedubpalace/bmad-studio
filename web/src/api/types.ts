@@ -445,7 +445,7 @@ export interface FlowStatus {
   hasSprint: boolean;
   flow: FlowSource;
   registry: Record<string, unknown>;
-  track: "full" | "quick";
+  track: "full" | "quick" | "urgent";
   next?: NextStage | null;
   stages: Array<StageRow>;
   locked: Array<LockedItem>;

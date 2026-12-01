@@ -148,7 +148,7 @@ describe("projects views", () => {
     expect(links.every((a) => a.href === "https://example.test/review" && a.rel.includes("noopener"))).toBe(true);
     const buttons = [...container.querySelectorAll("button")].map((b) => b.textContent ?? "");
     expect(buttons.some((b) => b.toLowerCase().includes("approve"))).toBe(false);
-    expect(buttons.filter((b) => !["full", "quick"].includes(b))).toEqual([]); // ไม่มีปุ่มที่เขียนอะไร
+    expect(buttons.filter((b) => !["full", "quick", "urgent"].includes(b))).toEqual([]); // ไม่มีปุ่มที่เขียนอะไร
     expect(text()).toContain("No sprint plan yet");
     expect(text()).toContain("registry has no hasFrontend");
     expect(fetchMock.mock.calls.every(([, init]) => !init || !init.method || init.method === "GET")).toBe(true);
@@ -159,6 +159,17 @@ describe("projects views", () => {
     await render("/p/gatey?track=quick");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=quick");
     expect(text()).toContain("Track entry condition not met — cannot enter track quick");
+  });
+
+  it("urgent track: requests track=urgent and warns that gates are skipped", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { ...status, track: "urgent",
+      next: { stage: "develop", agent: "developer", skill: "bmad-build", gate: "none", optional: false, status: "pending", note: null },
+      entry: { ok: true, requirementsReady: false, status: ["bootstrapped"], reason: null } } }));
+    await render("/p/gatey?track=urgent");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=urgent");
+    expect(text()).toContain("Urgent track: skips the human requirements approval and code review");
+    const pressed = [...container.querySelectorAll("button[aria-pressed='true']")].map((b) => b.textContent);
+    expect(pressed).toEqual(["urgent"]);
   });
 
   it("clicking the track toggle refetches and ignores stale responses", async () => {

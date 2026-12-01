@@ -278,7 +278,7 @@ class FlowStatus(BaseModel):
     hasSprint: bool
     flow: FlowSource
     registry: dict[str, Any]
-    track: Literal["full", "quick"]
+    track: Literal["full", "quick", "urgent"]
     next: NextStage | None = None
     stages: list[StageRow]
     locked: list[LockedItem]

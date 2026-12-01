@@ -22,7 +22,7 @@ REAL_CLAUDE_MD = Path("C:/Users/thedu/code/veda/CLAUDE.md")
 def _doc_table() -> list[dict[str, str]]:
     text = DOC.read_text(encoding="utf-8")
     section = text.split("## Default flow", 1)[1]
-    rows = [line for line in section.splitlines() if line.startswith("| full |") or line.startswith("| quick |")]
+    rows = [line for line in section.splitlines() if line.startswith(("| full |", "| quick |", "| urgent |"))]
     keys = ["track", "id", "agent", "skill", "after", "gate", "produces", "condition", "enabled", "optional"]
     return [dict(zip(keys, [cell.strip() for cell in row.strip("|").split("|")])) for row in rows]
 
@@ -46,7 +46,7 @@ def test_default_template_matches_doc_table_row_by_row() -> None:
          "optional": _cell(s.optional)}
         for name, track in flow.tracks.items() for s in track.stages
     ]
-    assert len(table) == 11
+    assert len(table) == 12
     assert actual == table
 
 

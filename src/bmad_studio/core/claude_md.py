@@ -341,8 +341,9 @@ def resolver_lines(project: str = DEFAULT_RESOLVER_PROJECT) -> list[str]:
         "- ถ้าโปรเจกต์มี `.veda/projects/<project>/flow.yaml` ให้ใช้ flow ตามนั้น (ขั้นที่ flow ปิดได้สถานะ `skipped` "
         "พร้อมเหตุผล ไม่ต้อง dispatch); ไม่มีใช้ `.veda/flow.default.yaml` หรือ default ที่มากับ bmad-studio "
         "ซึ่งเท่ากับลำดับวงจรพัฒนาด้านบน",
-        "- งาน quick track เติม `--track quick`; ผลที่ `ok: false` (flow ผิดกฎ/อ่านไม่ได้) = หยุดและแจ้งผู้ใช้ ห้ามเดาขั้นถัดไป",
-        "- human gate `requirements-review` ล็อกในโค้ดของ resolver — flow ปิด/ย้ายไม่ได้ และ `requirementsReady` "
+        "- งาน quick track เติม `--track quick`; งานเร่งด่วนที่ต้องการผลก่อน เติม `--track urgent` (orchestrator ตัดสินเองได้) "
+        "— track นี้ไม่มีขั้น /review และ reviewer; ผลที่ `ok: false` (flow ผิดกฎ/อ่านไม่ได้) = หยุดและแจ้งผู้ใช้ ห้ามเดาขั้นถัดไป",
+        "- human gate `requirements-review` ของ track full ล็อกในโค้ดของ resolver — flow ปิด/ย้ายไม่ได้ และ `requirementsReady` "
         "ยังมาจาก /review ของ app-dashboard เท่านั้น",
         "- ใช้คำสั่งรูปนี้รูปเดียว (ไม่เรียก exe ของ entry point — Windows Application Control บล็อก)",
         "",

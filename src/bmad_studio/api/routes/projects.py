@@ -33,7 +33,7 @@ async def list_projects(request: Request) -> JSONResponse:
 
 @router.get("/api/projects/{name}/flow-status", response_model=FlowStatusEnvelope, responses=PROJECT_ERRORS)
 async def flow_status(request: Request, name: str,
-                      track: Literal["full", "quick"] = Query("full")) -> JSONResponse:
+                      track: Literal["full", "quick", "urgent"] = Query("full")) -> JSONResponse:
     try:
         result = await run_in_threadpool(resolve_project, _paths(request), name, track)
     except FlowInvalid as exc:
