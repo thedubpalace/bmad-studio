@@ -62,9 +62,9 @@ def test_empty_password_fails(settings: Settings, tmp_path: Path) -> None:
 
 
 def test_problem_messages_never_contain_secret_values(settings: Settings, tmp_path: Path) -> None:
-    bad = settings.model_copy(update={"session_secret": "short", "veda_root": tmp_path / "x"})
+    bad = settings.model_copy(update={"session_secret": "Zq7-tiny-s3cret", "veda_root": tmp_path / "x"})
     text = " ".join(_problems(bad))
-    for value in ("short", PASSWORD, OTHER_SECRET_VALUE, SECRET):
+    for value in ("Zq7-tiny-s3cret", PASSWORD, OTHER_SECRET_VALUE, SECRET):
         assert value not in text
 
 
