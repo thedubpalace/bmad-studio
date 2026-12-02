@@ -82,7 +82,8 @@ p {
 .shell {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr): no child (topbar, content, tabbar) may widen the page past the phone screen */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   grid-template-areas: "topbar" "content" "tabbar";
 }
@@ -123,11 +124,16 @@ p {
 
 .topbar__title {
   font-size: var(--fs-20);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topbar__actions {
   display: flex;
   gap: var(--s-2);
+  min-width: 0;
 }
 
 .content {
@@ -158,7 +164,8 @@ p {
   bottom: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* minmax(0, 1fr): a long label must not widen its column past a 360px phone (page would scroll sideways) */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-width: 1px 0 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -182,6 +189,10 @@ p {
 
 .tab__label {
   font-size: var(--fs-12);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tab--active {
@@ -1192,6 +1203,9 @@ p {
 
 /* ชิปต่อขั้น: เลื่อนแนวนอนในแถวบนจอแคบ (scroll-snap) — ไม่ล้นหน้า */
 .stage-chips {
+  /* containing block for each chip's .sr-only label (position: absolute): without it the labels escape this
+     scroller and stretch the page to ~1000px on phones, which breaks pinch zoom-out */
+  position: relative;
   display: flex;
   gap: var(--s-1);
   overflow-x: auto;
