@@ -233,6 +233,7 @@ export const en = {
     overriddenHint: "This project overrides the default flow",
     nextLabel: "Next stage",
     complete: "Flow complete",
+    finished: "Finished — status is developed, no further work planned",
     noNext: "No runnable next stage — open details",
     flowInvalid: "Invalid flow — resolver will not guess next stage",
     stagesLabel: (name: string) => `Flow stages for ${name}`,

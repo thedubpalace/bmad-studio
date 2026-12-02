@@ -12,7 +12,15 @@ type State = { kind: "loading"; slow: boolean } | { kind: "ready"; data: Project
 type Group = "human" | "working" | "broken" | "done";
 const GROUP_ORDER: Group[] = ["human", "working", "broken", "done"];
 
+/** Registry status of a project the user has finished with: shown as completed whatever its flow says. */
+const FINISHED_STATUS = "developed";
+
+export function isFinished(item: ProjectSummary): boolean {
+  return item.status === FINISHED_STATUS;
+}
+
 export function groupOf(item: ProjectSummary): Group {
+  if (isFinished(item)) return "done";
   if (item.error) return "broken";
   if (item.complete) return "done";
   // ไม่มีขั้นถัดไปแต่ยังไม่จบ (เช่น ติด gate) = ต้องดู ไม่ใช่เสร็จ
@@ -54,7 +62,9 @@ function ProjectRow({ item }: { item: ProjectSummary }) {
         {item.status ? <span className="tag mono">{item.status}</span> : null}
       </div>
       <p className="project-row__next">
-        {item.error ? (
+        {isFinished(item) ? (
+          <span className="muted">{en.projects.finished}</span>
+        ) : item.error ? (
           <>
             <Icon name="alert" size={16} />
             <span>{en.projects.flowInvalid}</span>

@@ -99,6 +99,25 @@ describe("projects views", () => {
     expect(groupOf(projects[1])).toBe("human");
   });
 
+  it("a project whose status is developed is shown as completed and hidden with completed projects", async () => {
+    const finished: ProjectSummary = { ...projects[0], project: "finished", status: "developed", complete: false };
+    const brokenButFinished: ProjectSummary = { ...finished, project: "old-broken", error: { code: "flow_invalid", source: "x", issues: [] } };
+    const running: ProjectSummary = { ...projects[0], project: "still-working", status: "developing", complete: false };
+    expect(groupOf(finished)).toBe("done");
+    expect(groupOf(brokenButFinished)).toBe("done");
+    expect(groupOf(running)).not.toBe("done");
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: [finished, running] }));
+    await render("/");
+    const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent ?? "");
+    expect(headings).toContain("Completed (1)");
+    expect(text()).toContain("Finished — status is developed, no further work planned");
+    await act(async () => {
+      container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    });
+    expect(text()).not.toContain("finished");
+    expect(text()).toContain("still-working");
+  });
+
   it("a project with no next step that is not complete is not grouped as done", async () => {
     const stuck: ProjectSummary = { ...projects[0], project: "stuck", next: null, complete: false, overridden: false };
     expect(groupOf(stuck)).toBe("working");
