@@ -1056,7 +1056,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       </div>
 
       <div className="flow-editor__cols">
-        <div className="flow-editor__list surface-solid">
+        <div className="flow-editor__list glass">
           <ol className="flow-steps" aria-label={en.flowEditor.stagesLabel(trackKey)}>
             {stages.map((stage, index) => (
               <StageRowView

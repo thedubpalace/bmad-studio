@@ -2,17 +2,19 @@
    OKLCH เป็นค่าหลัก; hex ด้านล่างคำนวณจาก OKLCH ไว้ล่วงหน้าเป็น fallback ของเบราว์เซอร์ที่ไม่รองรับ oklch(). */
 :root {
   --bg-scrim: #060e188c;
-  --glass-fill: #15202d9e;
+  --glass-fill: #15202d75;
   --glass-hairline: #f4f9ff24;
   --surface-solid: #0f1822;
   --surface-solid-2: #17212e;
   --text: #eef2f7;
   --text-2: #b7bec7;
-  --text-3: #9099a5;
+  --text-3: #9ca5b0;
   --accent: #2e91ff;
+  /* accent for text links on glass (the fill accent is too dark for small text over the wallpaper) */
+  --accent-text: #8ec0ff;
   --ok: #40d872;
   --warn: #fea92f;
-  --danger: #ff5251;
+  --danger: #ff6a63;
   --lock: #9d99ed;
   --skip: #899098;
   --on-fill: #060c13;
@@ -47,23 +49,40 @@
   --target: 44px;
   --sidebar-w: 220px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --glass-blur: blur(22px) saturate(140%);
+  /* liquid glass: the wallpaper reads through, darkened and saturated so text keeps AA on its brightest spot */
+  --glass-blur: blur(28px) saturate(160%) brightness(0.45);
+  --glass-edge: #ffffff38;
+  --glass-edge-low: #00000033;
+  --glass-sheen: linear-gradient(180deg, #ffffff1a 0%, #ffffff05 38%, #ffffff00 70%);
+  --glass-card: #f4f9ff0a;
+  --glass-card-hover: #f4f9ff1a;
+  /* controls on glass (git badge): darker than panels so coloured status text keeps AA */
+  --glass-control: #0f1822c7;
+  --glass-drop: 0 18px 40px -20px #02060bb3, 0 2px 6px -2px #02060b66;
 }
 
 @supports (color: oklch(0 0 0)) {
   :root {
     --bg-scrim: oklch(0.16 0.025 255 / 0.55);
-    --glass-fill: oklch(0.24 0.03 255 / 0.62);
+    --glass-fill: oklch(0.24 0.03 255 / 0.46);
+    --glass-edge: oklch(1 0 0 / 0.22);
+    --glass-edge-low: oklch(0 0 0 / 0.2);
+    --glass-sheen: linear-gradient(180deg, oklch(1 0 0 / 0.1) 0%, oklch(1 0 0 / 0.02) 38%, oklch(1 0 0 / 0) 70%);
+    --glass-card: oklch(0.98 0.01 255 / 0.04);
+    --glass-card-hover: oklch(0.98 0.01 255 / 0.1);
+    --glass-control: oklch(0.2 0.025 255 / 0.78);
+    --glass-drop: 0 18px 40px -20px oklch(0.1 0.03 255 / 0.7), 0 2px 6px -2px oklch(0.1 0.03 255 / 0.4);
     --glass-hairline: oklch(0.98 0.01 255 / 0.14);
     --surface-solid: oklch(0.205 0.025 255);
     --surface-solid-2: oklch(0.245 0.028 255);
     --text: oklch(0.96 0.008 255);
     --text-2: oklch(0.8 0.015 255);
-    --text-3: oklch(0.68 0.02 255);
+    --text-3: oklch(0.72 0.02 255);
     --accent: oklch(0.66 0.19 255);
+    --accent-text: oklch(0.8 0.11 255);
     --ok: oklch(0.78 0.19 150);
     --warn: oklch(0.8 0.16 70);
-    --danger: oklch(0.68 0.21 25);
+    --danger: oklch(0.72 0.19 25);
     --lock: oklch(0.72 0.12 285);
     --skip: oklch(0.65 0.015 255);
     --on-fill: oklch(0.15 0.02 255);

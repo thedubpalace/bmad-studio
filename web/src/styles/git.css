@@ -9,7 +9,7 @@
   padding: 6px 12px;
   border-radius: 10px;
   border: 1px solid var(--glass-hairline);
-  background: var(--glass-fill);
+  background: var(--glass-control);
   color: var(--text);
   font-size: 14px;
   text-decoration: none;
@@ -88,8 +88,6 @@
 .git-repo {
   padding: 16px;
   border-radius: 12px;
-  background: var(--surface-solid);
-  border: 1px solid var(--glass-hairline);
   display: flex;
   flex-direction: column;
   gap: 12px;

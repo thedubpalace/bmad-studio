@@ -397,7 +397,7 @@
 
 .button--ghost {
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   padding: 0 var(--s-2);
 }
 
@@ -608,7 +608,7 @@
 }
 
 .flow-row__reason--lock a {
-  color: var(--accent);
+  color: var(--accent-text);
   display: inline-flex;
   align-items: center;
   min-height: var(--target);
