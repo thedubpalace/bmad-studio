@@ -87,6 +87,11 @@ describe("projects views", () => {
   it("groups projects (not a card grid) with stage chips and override badge", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: projects }));
     await render("/");
+    expect(container.querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(true);
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent ?? "")).not.toContain("Completed (1)");
+    await act(async () => {
+      container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    });
     const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent ?? "");
     expect(headings).toEqual(["Waiting for human approval (1)", "In progress (1)", "Invalid flow (1)", "Completed (1)"]);
     expect(text()).toContain(".veda/projects/broken/flow.yaml");
@@ -108,14 +113,14 @@ describe("projects views", () => {
     expect(groupOf(running)).not.toBe("done");
     fetchMock.mockResolvedValue(json(200, { ok: true, data: [finished, running] }));
     await render("/");
-    const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent ?? "");
-    expect(headings).toContain("Completed (1)");
-    expect(text()).toContain("Finished — status is developed, no further work planned");
+    expect(text()).not.toContain("finished");
+    expect(text()).toContain("still-working");
     await act(async () => {
       container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
     });
-    expect(text()).not.toContain("finished");
-    expect(text()).toContain("still-working");
+    const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent ?? "");
+    expect(headings).toContain("Completed (1)");
+    expect(text()).toContain("Finished — status is developed, no further work planned");
   });
 
   it("a project with no next step that is not complete is not grouped as done", async () => {
@@ -146,11 +151,13 @@ describe("projects views", () => {
       setter.call(input, "");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    expect(text()).not.toContain("shipped");
+    expect(container.querySelectorAll(".project-row").length).toBe(3);
     await act(async () => {
       container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
     });
-    expect(text()).not.toContain("shipped");
-    expect(container.querySelectorAll(".project-row").length).toBe(3);
+    expect(text()).toContain("shipped");
+    expect(container.querySelectorAll(".project-row").length).toBe(4);
   });
 
   it("shows next-step callout, skip reason, lock from API and an external /review link without approve button", async () => {

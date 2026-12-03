@@ -89,7 +89,7 @@ function ProjectRow({ item }: { item: ProjectSummary }) {
 export function ProjectsPage() {
   const [state, setState] = useState<State>({ kind: "loading", slow: false });
   const [query, setQuery] = useState("");
-  const [hideDone, setHideDone] = useState(false);
+  const [hideDone, setHideDone] = useState(true);
 
   const load = useCallback(async () => {
     setState({ kind: "loading", slow: false });
