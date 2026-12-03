@@ -145,7 +145,7 @@
 }
 
 .agent-issues--error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .agent-issues--warn {
@@ -214,7 +214,7 @@
 
 .button--danger {
   background: transparent;
-  color: var(--danger);
+  color: var(--danger-text);
   border: 1px solid var(--danger);
 }
 

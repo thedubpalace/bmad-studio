@@ -315,7 +315,7 @@
   list-style: none;
   margin: 0 0 var(--s-1);
   padding: 0;
-  color: var(--danger);
+  color: var(--danger-text);
   font-size: var(--fs-14);
 }
 
@@ -530,7 +530,7 @@
 }
 
 .validation__item--error .icon {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .validation__item--warning .icon {
@@ -560,7 +560,7 @@
 }
 
 .validation-bar__toggle--error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .validation-bar__toggle--warn {

@@ -61,7 +61,7 @@
 }
 
 .git-badge--error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .git-panel {

@@ -63,6 +63,7 @@ p {
 
 /* text links: plain links and back links read on glass, so they use the lighter accent */
 a:where(:not([class])),
+.agent-row__link,
 .flow-head__back,
 .agent-back {
   color: var(--accent-text);
@@ -449,7 +450,7 @@ a:where(:not([class])),
 }
 
 .status--bad .icon {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .error-panel {
@@ -467,7 +468,7 @@ a:where(:not([class])),
 }
 
 .error-panel__title .icon {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .item-list {
@@ -607,7 +608,7 @@ a:where(:not([class])),
   align-items: flex-start;
   gap: var(--s-2);
   min-height: 1.65em;
-  color: var(--danger);
+  color: var(--danger-text);
   font-size: var(--fs-14);
 }
 
@@ -825,7 +826,7 @@ a:where(:not([class])),
 }
 
 .issue-box--error .issue-box__title {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .issue-box--warn .issue-box__title {
@@ -994,7 +995,7 @@ a:where(:not([class])),
 
 .diff__row--del .diff__sign,
 .diff__half--del .diff__sign {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .diff__word {
@@ -1086,7 +1087,7 @@ a:where(:not([class])),
 }
 
 .banner--danger .icon {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .banner__title {

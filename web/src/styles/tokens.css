@@ -2,12 +2,12 @@
    OKLCH เป็นค่าหลัก; hex ด้านล่างคำนวณจาก OKLCH ไว้ล่วงหน้าเป็น fallback ของเบราว์เซอร์ที่ไม่รองรับ oklch(). */
 :root {
   --bg-scrim: #060e188c;
-  --glass-fill: #15202d75;
+  --glass-fill: #141d2940;
   --glass-hairline: #f4f9ff24;
   --surface-solid: #0f1822;
   --surface-solid-2: #17212e;
   --text: #eef2f7;
-  --text-2: #b7bec7;
+  --text-2: #bfc6cf;
   --text-3: #9ca5b0;
   --accent: #2e91ff;
   /* accent for text links on glass (the fill accent is too dark for small text over the wallpaper) */
@@ -15,6 +15,8 @@
   --ok: #40d872;
   --warn: #fea92f;
   --danger: #ff6a63;
+  /* danger as small text on glass: lighter than the fill colour */
+  --danger-text: #ff9a91;
   --lock: #9d99ed;
   --skip: #899098;
   --on-fill: #060c13;
@@ -50,7 +52,9 @@
   --sidebar-w: 220px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* liquid glass: the wallpaper reads through, darkened and saturated so text keeps AA on its brightest spot */
-  --glass-blur: blur(28px) saturate(160%) brightness(0.45);
+  /* light blur keeps the wallpaper's shapes readable through the glass (it reads as glass, not frosted plastic);
+     brightness darkens it enough for AA text */
+  --glass-blur: blur(6px) saturate(130%) brightness(0.55);
   --glass-edge: #ffffff38;
   --glass-edge-low: #00000033;
   --glass-sheen: linear-gradient(180deg, #ffffff1a 0%, #ffffff05 38%, #ffffff00 70%);
@@ -64,7 +68,7 @@
 @supports (color: oklch(0 0 0)) {
   :root {
     --bg-scrim: oklch(0.16 0.025 255 / 0.55);
-    --glass-fill: oklch(0.24 0.03 255 / 0.46);
+    --glass-fill: oklch(0.2 0.03 255 / 0.25);
     --glass-edge: oklch(1 0 0 / 0.22);
     --glass-edge-low: oklch(0 0 0 / 0.2);
     --glass-sheen: linear-gradient(180deg, oklch(1 0 0 / 0.1) 0%, oklch(1 0 0 / 0.02) 38%, oklch(1 0 0 / 0) 70%);
@@ -76,13 +80,14 @@
     --surface-solid: oklch(0.205 0.025 255);
     --surface-solid-2: oklch(0.245 0.028 255);
     --text: oklch(0.96 0.008 255);
-    --text-2: oklch(0.8 0.015 255);
+    --text-2: oklch(0.83 0.015 255);
     --text-3: oklch(0.72 0.02 255);
     --accent: oklch(0.66 0.19 255);
     --accent-text: oklch(0.8 0.11 255);
     --ok: oklch(0.78 0.19 150);
     --warn: oklch(0.8 0.16 70);
     --danger: oklch(0.72 0.19 25);
+    --danger-text: oklch(0.8 0.13 25);
     --lock: oklch(0.72 0.12 285);
     --skip: oklch(0.65 0.015 255);
     --on-fill: oklch(0.15 0.02 255);
