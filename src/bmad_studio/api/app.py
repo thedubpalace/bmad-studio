@@ -21,11 +21,13 @@ from bmad_studio.api.auth import LoginRateLimiter
 from bmad_studio.api.envelope import error_response
 from bmad_studio import __version__
 from bmad_studio.adapters.bmad import BmadScripts
+from bmad_studio.adapters.memory_vault import MemoryVault
 from bmad_studio.adapters.state import RuntimeState
 from bmad_studio.api.routes import agents as agents_routes
 from bmad_studio.api.routes import bmad as bmad_routes
 from bmad_studio.api.routes import changes as changes_routes
 from bmad_studio.api.routes import claude_md as claude_md_routes
+from bmad_studio.api.routes import defects as defects_routes
 from bmad_studio.api.routes import flows as flows_routes
 from bmad_studio.api.routes import git as git_routes
 from bmad_studio.api.routes import projects as projects_routes
@@ -130,6 +132,8 @@ def create_app(settings: Settings | None = None, *, check: bool = True) -> FastA
     app.state.rate_limiter = LoginRateLimiter(settings.login_rate_attempts, settings.login_rate_window_seconds)
     app.state.audit = AuditLog(settings.runtime_dir)
     app.state.bmad = BmadScripts(VedaPaths(Path(settings.veda_root or ".")), settings.bmad_script_timeout_seconds)
+    # vault ของ agent-memory (AD-15): อ่านอย่างเดียว, ไม่ตั้ง = defect "not_configured" (ไม่ใช่ startup error)
+    app.state.memory_vault = MemoryVault(settings.memory_vault_path())
     app.state.writes = _build_pipeline(settings, app.state.bmad) if check else None
     if check:
         root = Path(settings.veda_root or ".")
@@ -156,6 +160,7 @@ def create_app(settings: Settings | None = None, *, check: bool = True) -> FastA
     app.include_router(flows_routes.router)  # /api/agents/names ก่อน /api/agents/{name}
     app.include_router(agents_routes.router)
     app.include_router(claude_md_routes.router)
+    app.include_router(defects_routes.router)
     app.include_router(git_routes.router)
     web_routes.mount_assets(app, settings.web_dist)
     web_routes.install_shell(app)  # ต้องอยู่ท้ายสุด: catch-all ของ SPA shell

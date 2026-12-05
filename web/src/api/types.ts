@@ -285,6 +285,96 @@ export interface ConfigViewEnvelope {
   data: ConfigView;
 }
 
+export interface Defect {
+  id: string;
+  notePath: string;
+  title: string;
+  project?: string | null;
+  projectKnown: boolean;
+  agent?: string | null;
+  tags: Array<string>;
+  created?: string | null;
+  lastSeen?: string | null;
+  seen: number;
+  what?: string | null;
+  cause?: string | null;
+  rule?: string | null;
+  verification?: string | null;
+  status: "open" | "fixed" | "prevented";
+  recurring: boolean;
+  promoted: boolean;
+  needsPromote: boolean;
+  fixRefs: Array<FixRef>;
+  evidence: Array<DefectEvidence>;
+  memoryUrl?: string | null;
+}
+
+export interface DefectAvailability {
+  state: "ok" | "partial" | "unavailable";
+  reason?: "not_configured" | "vault_not_found" | "vault_unreadable" | null;
+  unreadable: number;
+  vaultPath?: string | null;
+}
+
+export interface DefectCounts {
+  total: number;
+  open: number;
+  fixed: number;
+  prevented: number;
+  recurring: number;
+  needsPromote: number;
+  lastSeen?: string | null;
+}
+
+export interface DefectEvidence {
+  kind: "review" | "retro";
+  path: string;
+  exists: boolean;
+}
+
+export interface DefectProjectRow {
+  total: number;
+  open: number;
+  fixed: number;
+  prevented: number;
+  recurring: number;
+  needsPromote: number;
+  lastSeen?: string | null;
+  project?: string | null;
+  known: boolean;
+}
+
+export interface DefectSummary {
+  totals: DefectCounts;
+  projects: Array<DefectProjectRow>;
+  topRecurring: Array<DefectTopItem>;
+  needsPromoteCount: number;
+}
+
+export interface DefectTopItem {
+  id: string;
+  title: string;
+  project?: string | null;
+  projectKnown: boolean;
+  seen: number;
+  status: "open" | "fixed" | "prevented";
+  promoted: boolean;
+  needsPromote: boolean;
+  lastSeen?: string | null;
+}
+
+export interface DefectsOverview {
+  availability: DefectAvailability;
+  summary?: DefectSummary | null;
+  recordCommand?: string | null;
+  memoryUrl?: string | null;
+}
+
+export interface DefectsOverviewEnvelope {
+  ok: true;
+  data: DefectsOverview;
+}
+
 export interface Diff {
   hunks: Array<DiffHunk>;
   added: number;
@@ -358,6 +448,11 @@ export interface FieldOptions {
   gates: Array<"none" | "human" | "agent-confirm">;
   conditions: Array<string>;
   reservedAgents?: Array<string>;
+}
+
+export interface FixRef {
+  sha: string;
+  url?: string | null;
 }
 
 export interface FlowDraftBody {
@@ -627,6 +722,20 @@ export interface OverrideFieldHas {
 export interface OverrideOutside {
   team: Array<string>;
   user: Array<string>;
+}
+
+export interface ProjectDefects {
+  project: string;
+  availability: DefectAvailability;
+  defects?: Array<Defect> | null;
+  summary?: DefectProjectRow | null;
+  recordCommand?: string | null;
+  memoryUrl?: string | null;
+}
+
+export interface ProjectDefectsEnvelope {
+  ok: true;
+  data: ProjectDefects;
 }
 
 export interface ProjectFlowError {

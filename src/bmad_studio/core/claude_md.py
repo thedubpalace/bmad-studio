@@ -400,9 +400,12 @@ def memory_cli(memory_root: str | None) -> str:
     return f'node "{root}/cli.js"'
 
 
-def record_command(memory_root: str | None) -> str:
-    """รูปคำสั่งบันทึก defect (คำสั่ง ``add lesson`` เดิม + tag ``defect``) — ค่าใน ``<…>`` ให้ผู้บันทึกแทนเอง."""
-    return (f'{memory_cli(memory_root)} add lesson --agent <agent> --project <project> --title "<short>" '
+def record_command(memory_root: str | None, project: str = "<project>") -> str:
+    """รูปคำสั่งบันทึก defect (คำสั่ง ``add lesson`` เดิม + tag ``defect``) — ค่าใน ``<…>`` ให้ผู้บันทึกแทนเอง.
+
+    ``project`` ต้องเป็นชื่อที่ผ่าน ``valid_project_name`` แล้ว (มาจากทะเบียนโปรเจกต์) — ผู้เรียกเป็นคนตรวจ.
+    """
+    return (f'{memory_cli(memory_root)} add lesson --agent <agent> --project {project} --title "<short>" '
             '--what "<what happened>" --cause "<root cause>" --rule "<rule next time>" --tags defect,<kind>')
 
 
@@ -420,7 +423,7 @@ def defect_lines(memory_root: str | None = None, project: str = DEFAULT_RESOLVER
         "- exit code 3 = มี lesson คล้ายอยู่แล้ว: ถ้าเป็นเรื่องเดียวกันให้รันคำสั่งเดิมซ้ำพร้อม `--bump <path>` (ห้ามสร้างซ้ำ); "
         "ต่างกันจริงจึงใช้ `--new`",
         "- สถานะ: มี `## Verification` หรือ promote แล้ว = prevented; มี commit SHA ใน `## Fix` หรือ tag `fixed` = fixed; "
-        "ไม่งั้น = open — ถ้าแก้แล้วตอนบันทึกให้เติม tag `fixed`",
+        "ไม่งั้น = open — ถ้าแก้แล้วตอนบันทึกให้เติม tag `fixed` และอ้าง commit SHA ใน `--what` (แอปทำลิงก์ fix ให้)",
         "- ห้ามแก้ note เดิมนอกจาก `--bump`: fix/verification ที่เกิดทีหลัง ให้เจ้าของ vault เติมใน agent-memory UI",
         f"- รายละเอียด: `{doc}`",
         *([f"- (ยังไม่ตั้ง `BMAD_STUDIO_AGENT_MEMORY_ROOT` ใน .env ของ bmad-studio — แทน `{MEMORY_ROOT_PLACEHOLDER}` "

@@ -783,3 +783,110 @@ class GitCommitResult(BaseModel):
 class GitCommitEnvelope(BaseModel):
     ok: Literal[True]
     data: GitCommitResult
+
+
+# -- defects (story 9-2, REQ-073, AD-15..17) — สถานะคำนวณใน core.defects เท่านั้น ---------------------------
+
+DefectStatus = Literal["open", "fixed", "prevented"]
+
+
+class DefectAvailability(BaseModel):
+    state: Literal["ok", "partial", "unavailable"]
+    reason: Literal["not_configured", "vault_not_found", "vault_unreadable"] | None = None
+    unreadable: int
+    vaultPath: str | None = None
+
+
+class FixRef(BaseModel):
+    sha: str
+    url: str | None = None
+
+
+class DefectEvidence(BaseModel):
+    kind: Literal["review", "retro"]
+    path: str
+    exists: bool
+
+
+class Defect(BaseModel):
+    id: str
+    notePath: str
+    title: str
+    project: str | None = None
+    projectKnown: bool
+    agent: str | None = None
+    tags: list[str]
+    created: str | None = None
+    lastSeen: str | None = None
+    seen: int
+    what: str | None = None
+    cause: str | None = None
+    rule: str | None = None
+    verification: str | None = None
+    status: DefectStatus
+    recurring: bool
+    promoted: bool
+    needsPromote: bool
+    fixRefs: list[FixRef]
+    evidence: list[DefectEvidence]
+    memoryUrl: str | None = None
+
+
+class DefectCounts(BaseModel):
+    total: int
+    open: int
+    fixed: int
+    prevented: int
+    recurring: int
+    needsPromote: int
+    lastSeen: str | None = None
+
+
+class DefectProjectRow(DefectCounts):
+    project: str | None = None
+    known: bool
+
+
+class DefectTopItem(BaseModel):
+    id: str
+    title: str
+    project: str | None = None
+    projectKnown: bool
+    seen: int
+    status: DefectStatus
+    promoted: bool
+    needsPromote: bool
+    lastSeen: str | None = None
+
+
+class DefectSummary(BaseModel):
+    totals: DefectCounts
+    projects: list[DefectProjectRow]
+    topRecurring: list[DefectTopItem]
+    needsPromoteCount: int
+
+
+class DefectsOverview(BaseModel):
+    availability: DefectAvailability
+    summary: DefectSummary | None = None  # None เมื่อ unavailable — ไม่ใช่ 0
+    recordCommand: str | None = None
+    memoryUrl: str | None = None
+
+
+class DefectsOverviewEnvelope(BaseModel):
+    ok: Literal[True]
+    data: DefectsOverview
+
+
+class ProjectDefects(BaseModel):
+    project: str
+    availability: DefectAvailability
+    defects: list[Defect] | None = None  # None เมื่อ unavailable
+    summary: DefectProjectRow | None = None
+    recordCommand: str | None = None
+    memoryUrl: str | None = None
+
+
+class ProjectDefectsEnvelope(BaseModel):
+    ok: Literal[True]
+    data: ProjectDefects

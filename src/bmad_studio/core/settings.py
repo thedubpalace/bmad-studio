@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ipaddress
 from functools import lru_cache
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from bmad_studio.core.claude_md import DEFAULT_RESOLVER_PROJECT, check_memory_root, check_resolver_project
@@ -76,6 +77,15 @@ class Settings(BaseSettings):
                 or any(not ch.isascii() or not ch.isprintable() or ch.isspace() for ch in value)
                 or any(ch in value for ch in "\"<>`")):
             raise ValueError("agent_memory_url must be an http(s) URL without spaces, quotes or control characters")
+        # review 9-1 N3: ใช้ทำลิงก์ memoryUrl (story 9-2) — ต้องมี host (``http://`` / ``http:///x`` ไม่ผ่าน)
+        # และห้าม userinfo (``http://x@evil``) ที่ทำให้ลิงก์ดูเหมือนไปอีกที่
+        try:
+            parts = urlsplit(value)
+            host, userinfo = parts.hostname, "@" in parts.netloc
+        except ValueError:
+            host, userinfo = None, False
+        if not host or userinfo:
+            raise ValueError("agent_memory_url must include a host and no user info")
         return value.rstrip("/")
     runtime_dir: Path = REPO_ROOT / ".runtime"
     web_dist: Path = REPO_ROOT / "web" / "dist"

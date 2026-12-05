@@ -42,10 +42,12 @@ node "<AGENT_MEMORY_ROOT>/cli.js" add lesson --agent <agent> --project <project>
 
 - `## Fix` — ข้อความอิสระที่มี commit SHA ของการแก้ (hex ตัวพิมพ์เล็ก 7–40 ตัว)
 - `## Verification` — คำสั่ง/test ที่ยืนยันว่าไม่เกิดซ้ำ
-- tag `fixed` — แก้แล้วแต่ไม่มี SHA ให้อ้าง
+- tag `fixed` — บอกว่าแก้แล้ว (มีหรือไม่มี SHA ก็ได้); เมื่อมี tag นี้ SHA ที่อยู่ใน `## What happened` ก็ถูกนับเป็น
+  fix commit ด้วย (amendment N1 ของ AD-16) — token ที่เป็นตัวเลขล้วน (วันที่/จำนวน) ไม่นับ
 
-ใส่ตอนบันทึก: ถ้าแก้แล้วตอนบันทึก ให้เติม tag `fixed` ใน `--tags` และอ้าง SHA ไว้ใน `--what`
-(`add lesson` ของ CLI ไม่มี option สร้างหัวข้อ `## Fix`/`## Verification`)
+ใส่ตอนบันทึก: ถ้าแก้แล้วตอนบันทึก ให้เติม tag `fixed` ใน `--tags` และถ้ามี commit ให้อ้าง SHA ไว้ใน `--what`
+— bmad-studio จะแสดง SHA นั้นเป็นลิงก์ fix (`add lesson` ของ CLI ไม่มี option สร้างหัวข้อ `## Fix`/`## Verification`);
+lesson ที่ไม่มี tag `fixed` จะไม่เก็บ SHA จาก `## What happened` (กันข้อความที่บังเอิญเป็น hex)
 fix/verification ที่เกิด **หลัง** บันทึก ให้เจ้าของ vault เติมหัวข้อ `## Fix`/`## Verification` หรือ tag `fixed`
 ใน agent-memory UI — **agent ห้ามแก้ note เดิมนอกจาก `--bump`** (กติกาของ agent-memory)
 
@@ -54,7 +56,7 @@ fix/verification ที่เกิด **หลัง** บันทึก ใ�
 คำนวณที่ฟังก์ชันเดียวใน bmad-studio ตามลำดับความสำคัญ:
 
 1. **prevented** — lesson ถูก promote แล้ว (`promoted_to` ไม่ว่าง; เจ้าของ vault ตั้ง) หรือมี `## Verification` ที่ไม่ว่าง
-2. **fixed** — มี commit SHA ใน `## Fix` หรือมี tag `fixed`
+2. **fixed** — มี commit SHA ใน `## Fix` หรือมี tag `fixed` (ลิงก์ fix = SHA ใน `## Fix` + SHA ใน `## What happened` เมื่อมี tag `fixed`)
 3. **open** — นอกจากนั้น
 
 และ: `seen` จาก frontmatter (ไม่มี/ผิดรูป = 1); `recurring` เมื่อ `seen >= 2`; recurring ที่ยังไม่ promote =

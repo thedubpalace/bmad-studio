@@ -88,6 +88,8 @@ RULES: list[Rule] = [
     # git awareness และ confirmed commit โดยไม่ push (REQ-044, AD-11, epic 8)
     *_rules(STUDIO_READ, "GET", "/api/git/status"),
     *_rules(STUDIO_WRITE, "POST", "/api/git/{repo}/preview", "/api/git/{repo}/commit"),
+    # defects จาก vault ของ agent-memory (REQ-073/074, AD-15..17) — อ่านอย่างเดียว ไม่มี mutation route ใน v1
+    *_rules(STUDIO_READ, "GET", "/api/defects", "/api/projects/{name}/defects"),
     # SPA deep link (/p/..., /agents/...) ได้ shell เดียวกัน — ไม่รวม /api/* (ซึ่งต้องมี rule ของตัวเอง)
     Rule("GET", "/{path:path}", PUBLIC, exclude_prefixes=("/api/",)),
 ]
