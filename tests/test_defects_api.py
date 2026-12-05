@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from bmad_studio.api import access_policy
 from bmad_studio.api.app import create_app
+from bmad_studio.core import defects
 from bmad_studio.api.schemas import DefectsOverviewEnvelope, ProjectDefectsEnvelope
 from bmad_studio.core.settings import Settings
 
@@ -87,6 +88,36 @@ def test_partial_counts_unreadable(studio: Studio, vault: Path) -> None:
     data = studio.client.get("/api/defects").json()["data"]
     assert data["availability"]["state"] == "partial" and data["availability"]["unreadable"] == 1
     assert data["summary"]["totals"]["total"] == 3
+
+
+@pytest.mark.parametrize("value", ["0001-01-01T00:00:00+05:00", "9999-12-31T23:59:59-05:00"])
+def test_datetime_edges_do_not_break_routes(studio: Studio, vault: Path, value: str) -> None:
+    write_note(vault, "lessons/edge.md", lesson("Edge", project="alpha", created=value,
+                                                extra=f"last_seen: {value}"))
+    for path in ("/api/defects", "/api/projects/alpha/defects"):
+        response = studio.client.get(path)
+        assert response.status_code == 200, path
+        assert response.json()["data"]["availability"]["state"] == "ok"
+    items = studio.client.get("/api/projects/alpha/defects").json()["data"]["defects"]
+    assert any(d["title"] == "Edge" for d in items)
+
+
+def test_failing_note_is_skipped_and_counted_partial(studio: Studio, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = defects.classify
+
+    def boom(note, ctx):
+        if note.path == "lessons/a.md":
+            raise OverflowError("date value out of range")
+        return real(note, ctx)
+
+    monkeypatch.setattr(defects, "classify", boom)
+    for path in ("/api/defects", "/api/projects/alpha/defects"):
+        response = studio.client.get(path)
+        assert response.status_code == 200, path
+        availability = response.json()["data"]["availability"]
+        assert availability["state"] == "partial" and availability["unreadable"] == 1
+    data = studio.client.get("/api/defects").json()["data"]
+    assert data["summary"]["totals"]["total"] == 2  # a.md ถูกข้าม เหลือ b, c
 
 
 @pytest.mark.parametrize("case, reason", [("unset", "not_configured"), ("missing", "vault_not_found")])

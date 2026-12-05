@@ -23,9 +23,11 @@ router = APIRouter()
 PROJECT_ERRORS = {**ERRORS, 404: ERRORS[403]}
 
 
-def _availability(snapshot: VaultSnapshot) -> dict[str, Any]:
-    return {"state": snapshot.state, "reason": snapshot.reason, "unreadable": snapshot.unreadable,
-            "vaultPath": snapshot.vault_path}
+def _availability(snapshot: VaultSnapshot, failed: int = 0) -> dict[str, Any]:
+    """``failed`` = note ที่ parse ได้แต่ classify ไม่ได้ (review 9-2 B1) — นับรวมใน ``unreadable`` → ``partial``."""
+    unreadable = snapshot.unreadable + failed
+    state = "partial" if snapshot.available and unreadable else snapshot.state
+    return {"state": state, "reason": snapshot.reason, "unreadable": unreadable, "vaultPath": snapshot.vault_path}
 
 
 def _context(request: Request, entries: list[dict[str, Any]]) -> defects.ProjectContext:
@@ -42,7 +44,8 @@ def _overview(request: Request) -> dict[str, Any]:
                             "recordCommand": defects.record_command(settings.agent_memory_root),
                             "memoryUrl": settings.agent_memory_url}
     if snapshot.available:
-        items = defects.defects_from(snapshot.notes, _context(request, entries))
+        items, failed = defects.collect(snapshot.notes, _context(request, entries))
+        data["availability"] = _availability(snapshot, failed)
         data["summary"] = defects.summarize(items, [e["name"] for e in entries])
     return data
 
@@ -58,7 +61,8 @@ def _project(request: Request, name: str) -> dict[str, Any]:
                             "recordCommand": defects.record_command(settings.agent_memory_root, entry["name"]),
                             "memoryUrl": settings.agent_memory_url}
     if snapshot.available:
-        items = defects.defects_from(snapshot.notes, _context(request, entries), entry["name"])
+        items, failed = defects.collect(snapshot.notes, _context(request, entries), entry["name"])
+        data["availability"] = _availability(snapshot, failed)
         data["defects"] = items
         data["summary"] = defects.summarize(items, [entry["name"]])["projects"][0]
     return data

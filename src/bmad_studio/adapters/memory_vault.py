@@ -101,8 +101,10 @@ class MemoryVault:
     def _scan(self) -> VaultSnapshot:
         try:
             root = os.path.realpath(self.vault)
-            if not os.path.isdir(root):
+            if not os.path.exists(root):
                 return self._unavailable(VAULT_NOT_FOUND)
+            if not os.path.isdir(root):  # มีอยู่แต่ไม่ใช่โฟลเดอร์ (review 9-2 N3)
+                return self._unavailable(VAULT_UNREADABLE)
             top = list(os.scandir(root))
         except OSError:
             return self._unavailable(VAULT_UNREADABLE)
@@ -113,9 +115,9 @@ class MemoryVault:
         while stack:
             entries, rel = stack.pop()
             for entry in sorted(entries, key=lambda e: e.name):
-                if entry.name.startswith(".") or _is_link(entry):
-                    continue
-                try:
+                try:  # _is_link อยู่ใน try ด้วย (review 9-2 N4) — scan ต้องไม่ raise
+                    if entry.name.startswith(".") or _is_link(entry):
+                        continue
                     if entry.is_dir(follow_symlinks=False):
                         stack.append((list(os.scandir(entry.path)), (*rel, entry.name)))
                         continue

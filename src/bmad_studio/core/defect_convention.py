@@ -24,8 +24,9 @@ SECTIONS: dict[str, str] = {
     "Fix": "fix",
     "Verification": "verification",
 }
-#: commit SHA ใน ``## Fix`` (AD-16): hex ตัวพิมพ์เล็ก 7–40 ตัว
-SHA_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
+#: commit SHA (AD-16, amendment ratified 2026-12-06): hex ตัวพิมพ์เล็ก 7–40 ตัว word-bounded และต้องมีตัวเลข
+#: อย่างน้อยหนึ่งตัว — คำอังกฤษที่เป็น hex ล้วน (``effaced``, ``defaced``) ไม่นับ
+SHA_RE = re.compile(r"\b(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b")
 
 _FRONTMATTER = re.compile(r"\A﻿?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 _HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)

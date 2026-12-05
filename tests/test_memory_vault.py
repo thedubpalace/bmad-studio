@@ -58,7 +58,7 @@ def test_ok_state_when_everything_parses(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("setup, reason", [
-    ("unset", "not_configured"), ("missing", "vault_not_found"), ("file", "vault_not_found")])
+    ("unset", "not_configured"), ("missing", "vault_not_found"), ("file", "vault_unreadable")])
 def test_unavailable_reasons(tmp_path: Path, setup: str, reason: str) -> None:
     target = None if setup == "unset" else tmp_path / "nope"
     if setup == "file":

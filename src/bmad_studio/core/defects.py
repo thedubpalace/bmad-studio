@@ -90,10 +90,20 @@ def _text(value: object) -> str | None:
 
 
 def iso(value: object) -> str | None:
-    """เวลาเป็น ISO-8601: datetime → UTC ``Z`` (naive ถือเป็น UTC); date → ``YYYY-MM-DD``; สตริงคงไว้ (ตัดยาว)."""
+    """เวลาเป็น ISO-8601: datetime → UTC ``Z`` (naive ถือเป็น UTC); date → ``YYYY-MM-DD``; สตริงคงไว้ (ตัดยาว).
+
+    ปลายช่วง (``0001-01-01T00:00:00+05:00``, ``9999-12-31T23:59:59-05:00``) แปลงเป็น UTC ไม่ได้ (OverflowError)
+    → คืนรูป ISO เดิมพร้อม offset แทน (review 9-2 B1) — ไม่ raise.
+    """
     if isinstance(value, datetime):
-        moment = value.astimezone(timezone.utc) if value.tzinfo else value
-        return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            moment = value.astimezone(timezone.utc) if value.tzinfo else value
+            return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+        except (OverflowError, ValueError):
+            try:
+                return value.isoformat()[:_MAX_TEXT]
+            except (OverflowError, ValueError):
+                return None
     if isinstance(value, date):
         return value.isoformat()
     text = _text(value)
@@ -111,7 +121,8 @@ def is_promoted(record: LessonRecord) -> bool:
 
 
 def fix_shas(record: LessonRecord) -> list[str]:
-    """SHA จาก ``## Fix``; ถ้ามี tag ``fixed`` เพิ่ม SHA จาก ``## What happened`` (N1) — ไม่นับ token ตัวเลขล้วน."""
+    """SHA จาก ``## Fix`` (ต้องมีตัวเลข); ถ้ามี tag ``fixed`` เพิ่ม SHA จาก ``## What happened`` ที่ต้องมีทั้งตัวเลข
+    และตัวอักษร a–f (ตัดวันที่/จำนวนที่เป็นตัวเลขล้วน) — AD-16 amendment ratified 2026-12-06."""
     shas = record.fix_shas
     if record.is_fixed_tagged:
         shas += [s for s in SHA_RE.findall(record.sections.get("what", "")) if not s.isdigit()]
@@ -183,12 +194,28 @@ def _sorted(defects: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return items
 
 
+def collect(notes: Iterable[VaultNote], ctx: DefectContext,
+            project: str | None = None) -> tuple[list[dict[str, Any]], int]:
+    """(defect ที่เรียงแล้ว, จำนวน note ที่ classify ไม่ได้) — note เดียวพังต้องไม่ทำให้ทั้ง route ล้ม (review 9-2 B1):
+    ข้ามและให้ผู้เรียกนับรวมใน ``unreadable``. เรียง seen มาก→น้อย แล้ว last seen ล่าสุดก่อน."""
+    items: list[dict[str, Any]] = []
+    failed = 0
+    for n in notes:
+        try:
+            if not n.record.is_defect:
+                continue
+            item = classify(n, ctx)
+        except Exception:  # noqa: BLE001 — ค่าที่แปลกใน frontmatter ของ note หนึ่งไฟล์
+            failed += 1
+            continue
+        if project is None or item["project"] == project:
+            items.append(item)
+    return _sorted(items), failed
+
+
 def defects_from(notes: Iterable[VaultNote], ctx: DefectContext, project: str | None = None) -> list[dict[str, Any]]:
-    """defect ทั้งหมด (หรือเฉพาะ ``project`` ตรงตัว) เรียง seen มาก→น้อย แล้ว last seen ล่าสุดก่อน."""
-    items = [classify(n, ctx) for n in notes if n.record.is_defect]
-    if project is not None:
-        items = [d for d in items if d["project"] == project]
-    return _sorted(items)
+    """defect ทั้งหมด (หรือเฉพาะ ``project`` ตรงตัว) — note ที่ classify ไม่ได้ถูกข้าม (ดู :func:`collect`)."""
+    return collect(notes, ctx, project)[0]
 
 
 def _empty_counts() -> dict[str, Any]:
@@ -238,4 +265,4 @@ def record_command(memory_root: str | None, project: str | None = None) -> str |
 
 
 __all__ = ["RECURRING_MIN_SEEN", "TOP_RECURRING", "DefectContext", "ProjectContext", "classify", "defects_from",
-           "evidence_refs", "fix_shas", "github_repo", "iso", "record_command", "seen_count", "summarize"]
+           "collect", "evidence_refs", "fix_shas", "github_repo", "iso", "record_command", "seen_count", "summarize"]

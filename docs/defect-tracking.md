@@ -40,10 +40,12 @@ node "<AGENT_MEMORY_ROOT>/cli.js" add lesson --agent <agent> --project <project>
 
 ไม่มีฟิลด์ใหม่ — ใช้หัวข้อใน body และ tag:
 
-- `## Fix` — ข้อความอิสระที่มี commit SHA ของการแก้ (hex ตัวพิมพ์เล็ก 7–40 ตัว)
+- `## Fix` — ข้อความอิสระที่มี commit SHA ของการแก้ (hex ตัวพิมพ์เล็ก 7–40 ตัว และต้องมีตัวเลขอย่างน้อยหนึ่งตัว —
+  คำอังกฤษอย่าง `effaced`/`defaced` จึงไม่ถูกนับ)
 - `## Verification` — คำสั่ง/test ที่ยืนยันว่าไม่เกิดซ้ำ
 - tag `fixed` — บอกว่าแก้แล้ว (มีหรือไม่มี SHA ก็ได้); เมื่อมี tag นี้ SHA ที่อยู่ใน `## What happened` ก็ถูกนับเป็น
-  fix commit ด้วย (amendment N1 ของ AD-16) — token ที่เป็นตัวเลขล้วน (วันที่/จำนวน) ไม่นับ
+  fix commit ด้วย (amendment ของ AD-16) — token ในหัวข้อนี้ต้องมีทั้งตัวเลขและตัวอักษร a–f
+  (ตัวเลขล้วนอย่างวันที่/จำนวนไม่นับ)
 
 ใส่ตอนบันทึก: ถ้าแก้แล้วตอนบันทึก ให้เติม tag `fixed` ใน `--tags` และถ้ามี commit ให้อ้าง SHA ไว้ใน `--what`
 — bmad-studio จะแสดง SHA นั้นเป็นลิงก์ fix (`add lesson` ของ CLI ไม่มี option สร้างหัวข้อ `## Fix`/`## Verification`);

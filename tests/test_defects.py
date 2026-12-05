@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -97,6 +98,55 @@ def test_fix_refs_from_what_happened_when_tagged_fixed() -> None:
     assert [r["sha"] for r in d["fixRefs"]] == [SHORT, SHA] and d["status"] == "fixed"
 
 
+@pytest.mark.parametrize("fix, expected", [
+    ("effaced and defaced, deadbeef", []),          # ไม่มีตัวเลข = ไม่ใช่ SHA (AD-16 ratified 2026-12-06)
+    ("commit 1234567", ["1234567"]),                # ## Fix: ตัวเลขล้วนนับ (ต้องมีตัวเลขอย่างเดียว)
+    ("a1b2c3d and effaced", ["a1b2c3d"]),
+])
+def test_fix_section_digit_rule(fix: str, expected: list[str]) -> None:
+    d = run(lesson(sections=f"## Fix\n\n{fix}"))
+    assert [r["sha"] for r in d["fixRefs"]] == expected
+    assert d["status"] == ("fixed" if expected else "open")
+
+
+def test_what_happened_needs_digit_and_letter() -> None:
+    d = run(lesson(tags="[defect, fixed]", what="1234567 effaced a1b2c3d"))
+    assert [r["sha"] for r in d["fixRefs"]] == ["a1b2c3d"]
+
+
+@pytest.mark.parametrize("field", ["created", "last_seen"])
+@pytest.mark.parametrize("value", ["0001-01-01T00:00:00+05:00", "9999-12-31T23:59:59-05:00"])
+def test_datetime_range_edges_do_not_raise(field: str, value: str) -> None:
+    text = lesson(extra=f"last_seen: {value}") if field == "last_seen" else lesson(created=value)
+    d = run(text)
+    assert d["lastSeen"] and d["lastSeen"].startswith(value[:4])
+    assert defects.iso(datetime.fromisoformat(value)) is not None
+
+
+WEIRD_VALUES = ["", "~", "[]", "{}", "[1, 2]", "{a: 1}", "0", "-1", "true", "1.5", "!!binary aGk=",
+                "0001-01-01T00:00:00+05:00", "9999-12-31T23:59:59-05:00", "0001-01-01", "9999-12-31",
+                "'x' ", "[[nested]]", ".nan", ".inf"]
+
+
+@pytest.mark.parametrize("key", ["title", "project", "agent", "created", "last_seen", "seen", "promoted_to", "status"])
+def test_classify_never_raises_on_odd_frontmatter(key: str) -> None:
+    for value in WEIRD_VALUES:
+        text = f"---\ntype: lesson\ntags: [defect]\n{key}: {value}\n---\n\n## What happened\n\nx reviews/a.md\n"
+        try:
+            record = parse_lesson(text)
+        except Exception:  # noqa: BLE001 — reader นับเป็น unreadable อยู่แล้ว
+            continue
+        defects.classify(VaultNote("lessons/x.md", record), Ctx())
+
+
+def test_collect_skips_and_counts_failing_note(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = defects.classify
+    monkeypatch.setattr(defects, "classify",
+                        lambda n, c: (_ for _ in ()).throw(OverflowError("x")) if n.path == "lessons/bad.md" else real(n, c))
+    items, failed = defects.collect([note(lesson("ok")), note(lesson("bad"), "lessons/bad.md")], Ctx())
+    assert [d["title"] for d in items] == ["ok"] and failed == 1
+
+
 def test_fix_refs_both_sources_dedup() -> None:
     d = run(lesson(tags="[defect, fixed]", what=f"fixed in {SHORT}", sections=f"## Fix\n\n{SHA}\n{SHORT}"))
     assert [r["sha"] for r in d["fixRefs"]] == [SHA, SHORT]
@@ -113,6 +163,7 @@ def test_no_fix_refs_from_what_happened_without_fixed_tag(what: str) -> None:
 
 @pytest.mark.parametrize("what", [
     "Ran on 20261205 with 1867 passed and 1234567 items",  # ตัวเลขล้วน
+    "the cache was effaced then defaced, see facade and deadbeef",  # คำ hex ล้วนไม่มีตัวเลข
     "Bundle index-BMZq4M_t.js and ABCDEF12 uppercase",     # ไม่ใช่ lowercase hex / ติดตัวอักษรอื่น
     f"sha256 {'a' * 64}",                                  # ยาวเกิน 40
     "xdeadbeefx and deadbee_1",                            # ไม่ word-bounded
