@@ -1,0 +1,667 @@
+/* Defects (REQ-074, design.md Addendum — Defect tracking). ใช้ token เดิมเท่านั้น; ทุกคอนเทนเนอร์ min-width:0 กัน overflow */
+
+/* ---------- Project tabs: Status | Flow | Defects (ข้อความ + เส้นใต้ 2px) ---------- */
+.project-tabs {
+  display: flex;
+  flex: 1 1 100%;
+  min-width: 0;
+  gap: var(--s-4);
+  border-bottom: 1px solid var(--glass-hairline);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.project-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--s-1);
+  color: var(--text-2);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+
+.project-tabs__item:hover {
+  color: var(--text);
+}
+
+.project-tabs__item--active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* ---------- Page ---------- */
+.defects-page,
+.defects-page * {
+  min-width: 0;
+}
+
+.defects-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.defects-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  overflow-wrap: anywhere;
+}
+
+.breadcrumb li + li::before {
+  content: "/";
+  color: var(--text-3);
+}
+
+.breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--accent-text);
+  text-underline-offset: 0.2em;
+}
+
+.defects-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+}
+
+.defects-head__title {
+  font-size: var(--fs-25);
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+
+.defects-head__count {
+  font-size: var(--fs-16);
+  font-weight: 500;
+}
+
+.defects-head__memory {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  max-width: 36ch;
+}
+
+.defects-head__memory-link,
+.defect-detail__memory {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--target);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+}
+
+.defects-head__memory .hint {
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+
+/* ---------- Banners ---------- */
+.defects-banner {
+  align-items: flex-start;
+}
+
+.defects-banner > .icon {
+  margin-top: 3px;
+}
+
+.defects-banner--unavailable {
+  border-color: color-mix(in oklab, var(--warn) 45%, transparent);
+}
+
+.banner--danger.defects-banner {
+  border-color: color-mix(in oklab, var(--danger) 45%, transparent);
+}
+
+.defects-banner__body {
+  flex: 1 1 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+/* .banner p has flex-basis 16rem (row banners); inside this column it would become a 16rem height */
+.defects-banner__body p {
+  flex: none;
+}
+
+.defects-banner__detail {
+  display: block;
+  color: var(--text-2);
+}
+
+.defects-banner__path .mono {
+  overflow-wrap: anywhere;
+}
+
+.defects-banner--partial .icon {
+  color: var(--warn);
+}
+
+.defects-empty__command {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.empty-state:has(.defects-empty__command) {
+  max-width: 100%;
+}
+
+/* ---------- FilterBar ---------- */
+.defect-filters {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-hairline);
+  background: var(--surface-solid);
+}
+
+.defect-filters__chips {
+  display: flex;
+  gap: var(--s-2);
+  flex: 1 1 auto;
+  max-width: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex: none;
+  scroll-snap-align: start;
+  min-height: var(--target);
+  padding: 0 var(--s-4);
+  border-radius: 999px;
+  border: 1px solid var(--glass-hairline);
+  background: var(--surface-solid-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-chip[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 22%, var(--surface-solid-2));
+}
+
+.defect-filters__more {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--s-3);
+  flex: 1 1 100%;
+}
+
+.defect-filters__field select {
+  font-size: var(--fs-14);
+}
+
+.defect-filters__open {
+  display: none;
+}
+
+.defect-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.defect-sheet__actions {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.defect-sheet__actions .button {
+  flex: 1 1 0;
+}
+
+.defects-nomatch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+}
+
+/* ---------- DefectList ---------- */
+.defect-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--glass-hairline);
+}
+
+.defect-row {
+  background: var(--glass-card);
+}
+
+.defect-row + .defect-row {
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.defect-row--recurring {
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
+}
+
+.defect-row__button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "status status seen"
+    "title title title"
+    "meta meta meta"
+    "last last chevron"
+    "flag flag flag";
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.defect-row__button:hover {
+  background: var(--glass-card-hover);
+}
+
+.defect-row__status { grid-area: status; }
+.defect-row__title { grid-area: title; }
+.defect-row__seen { grid-area: seen; justify-self: end; }
+.defect-row__meta { grid-area: meta; }
+.defect-row__last { grid-area: last; font-size: var(--fs-14); }
+.defect-row__flag { grid-area: flag; }
+.defect-row__chevron { grid-area: chevron; justify-self: end; color: var(--text-2); }
+
+.defect-row__chevron .icon {
+  transition: transform 200ms var(--ease-out);
+}
+
+.defect-row__button[aria-expanded="true"] .defect-row__chevron .icon {
+  transform: rotate(90deg);
+}
+
+.defect-row__title {
+  font-size: var(--fs-16);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.defect-row--prevented .defect-row__title,
+.defect-row--prevented .defect-row__meta {
+  color: var(--text-2);
+}
+
+.defect-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.defect-row__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.defect-tag {
+  font-size: var(--fs-12);
+  overflow-wrap: anywhere;
+}
+
+.defect-row__agent {
+  overflow-wrap: anywhere;
+}
+
+.defect-row--skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-4);
+}
+
+.skeleton-bar {
+  display: block;
+  height: 14px;
+  width: 80%;
+  border-radius: 7px;
+  background: var(--glass-card-hover);
+  animation: defect-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-bar--short {
+  width: 30%;
+}
+
+@keyframes defect-pulse {
+  50% { opacity: 0.45; }
+}
+
+/* ---------- Badges ---------- */
+.defect-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  height: 24px;
+  padding: 0 var(--s-2);
+  border-radius: 999px;
+  border: 1px solid var(--glass-hairline);
+  background: var(--glass-control);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.defect-status--open { color: var(--danger-text); }
+.defect-status--fixed { color: var(--warn); }
+.defect-status--prevented { color: var(--ok); }
+
+.seen-badge {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.seen-badge--many {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.recurring-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 2px var(--s-2);
+  border-radius: 999px;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 16%, transparent);
+}
+
+.recurring-flag--promoted {
+  color: var(--text-2);
+  background: var(--glass-card-hover);
+}
+
+/* ---------- DefectDetail ---------- */
+.defect-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  background: var(--surface-solid-2);
+  border-top: 1px solid var(--glass-hairline);
+  animation: defect-open 200ms var(--ease-out) both;
+}
+
+@keyframes defect-open {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.defect-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  max-width: 68ch;
+}
+
+.defect-field__label {
+  font-size: var(--fs-12);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.defect-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.defect-prose--rule {
+  font-size: var(--fs-16);
+  font-weight: 600;
+}
+
+.defect-prose--clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.link-button {
+  align-self: flex-start;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.fix-list,
+.evidence-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.fix-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.sha-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--target);
+  padding: 0 var(--s-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-hairline);
+  background: var(--surface-solid);
+  color: var(--text);
+}
+
+.sha-chip--link {
+  color: var(--accent-text);
+}
+
+.evidence-list__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 var(--s-2);
+}
+
+.evidence-list__item .icon {
+  margin-top: 3px;
+}
+
+.evidence-list__note {
+  grid-column: 2;
+}
+
+.evidence-list__item .icon {
+  color: var(--ok);
+}
+
+.evidence-list__item--missing .icon {
+  color: var(--text-2);
+}
+
+.evidence-list__note {
+  font-size: var(--fs-14);
+  overflow-wrap: anywhere;
+}
+
+.mono-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.mono-block__text {
+  flex: 1 1 20rem;
+  margin: 0;
+  padding: var(--s-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-hairline);
+  background: var(--surface-solid);
+  font-size: var(--fs-14);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.copy-button__button {
+  min-height: var(--target);
+}
+
+.defect-detail__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  font-size: var(--fs-14);
+}
+
+/* ---------- Breakpoints ---------- */
+@media (max-width: 639px) {
+  .defect-filters__more {
+    display: none;
+  }
+
+  .defect-filters__open {
+    display: inline-flex;
+  }
+
+  .defect-filters {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: var(--s-2);
+  }
+
+  .defect-filters__chips {
+    flex: 1 1 0;
+  }
+
+  .filter-chip {
+    padding: 0 var(--s-3);
+  }
+
+  .defect-filters__open {
+    padding: 0 var(--s-3);
+    flex: none;
+  }
+
+  .mono-block__text {
+    flex-basis: 100%;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 959px) {
+  .defect-filters__more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .defect-row__button {
+    grid-template-columns: 112px minmax(0, 1fr) 64px 120px 24px;
+    grid-template-areas:
+      "status title seen last chevron"
+      "status meta seen last chevron"
+      "status flag seen last chevron";
+    align-items: start;
+  }
+
+  .defect-row__seen {
+    justify-self: center;
+  }
+
+  .defect-row__flag:empty {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .defect-detail,
+  .skeleton-bar {
+    animation: none;
+  }
+
+  .defect-row__chevron .icon {
+    transition: none;
+  }
+}

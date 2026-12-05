@@ -11,6 +11,7 @@ import "./styles/flow-editor.css";
 import "./styles/bmad.css";
 import "./styles/agents.css";
 import "./styles/git.css";
+import "./styles/defects.css";
 
 const root = document.getElementById("root");
 if (root) {

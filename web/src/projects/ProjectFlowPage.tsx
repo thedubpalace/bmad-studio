@@ -5,6 +5,7 @@ import { api, ApiError } from "../api/client";
 import type { FlowStatus, StageRow } from "../api/types";
 import { Icon } from "../components/Icon";
 import { en } from "../i18n/en";
+import { ProjectTabs } from "./ProjectTabs";
 import { gateText, nextText, StatusBadge } from "./stageView";
 
 type FlowIssue = { code: string; error: string; stage?: string | null };
@@ -119,6 +120,7 @@ export function ProjectFlowPage() {
           </button>
         ))}
       </div>
+      <ProjectTabs name={name} />
     </div>
   );
 

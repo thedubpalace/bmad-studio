@@ -10,6 +10,7 @@ import { EmptyState } from "./components/EmptyState";
 import { SessionExpiredModal } from "./components/SessionDialogs";
 import { en } from "./i18n/en";
 import { ConfigEditor } from "./bmad/ConfigEditor";
+import { ProjectDefectsPage } from "./defects/ProjectDefectsPage";
 import { SkillCatalog } from "./bmad/SkillCatalog";
 import { SkillDetail } from "./bmad/SkillDetail";
 import { BmadOverview } from "./pages/BmadOverview";
@@ -86,6 +87,14 @@ export function App() {
           element={
             <AppShell title={en.nav.projects}>
               <ProjectFlowEditorPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/p/:name/defects"
+          element={
+            <AppShell title={en.nav.projects}>
+              <ProjectDefectsPage />
             </AppShell>
           }
         />
