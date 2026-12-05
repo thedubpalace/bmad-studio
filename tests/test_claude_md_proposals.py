@@ -65,7 +65,7 @@ def test_requires_login(settings: Settings) -> None:
 def test_block_states_missing_applied_stale(studio: Studio) -> None:
     data = get(studio)
     assert data["exists"] and data["path"] == "CLAUDE.md" and data["issues"] == []
-    assert states(data) == {cm.RESOLVER_BLOCK: "missing", cm.DISPATCH_BLOCK: "missing"}
+    assert states(data) == {cm.RESOLVER_BLOCK: "missing", cm.DISPATCH_BLOCK: "missing", cm.DEFECT_BLOCK: "missing"}
     assert data["command"] == cm.RESOLVE_COMMAND
     for block in cm.BLOCKS:
         current = (studio.settings.veda_root / "CLAUDE.md").read_bytes()
@@ -73,11 +73,11 @@ def test_block_states_missing_applied_stale(studio: Studio) -> None:
                                                        "payload": {"block": block}, "base_sha256": sha(current)})
         assert studio.commit(preview.json()["data"], typed="CLAUDE.md").status_code == 200
     data = get(studio)
-    assert states(data) == {cm.RESOLVER_BLOCK: "applied", cm.DISPATCH_BLOCK: "applied"}
+    assert states(data) == {cm.RESOLVER_BLOCK: "applied", cm.DISPATCH_BLOCK: "applied", cm.DEFECT_BLOCK: "applied"}
     assert data["base_sha256"] == sha((studio.settings.veda_root / "CLAUDE.md").read_bytes())
     # ทะเบียน agent เปลี่ยน → dispatch-table ล้าสมัย; resolver ยังใช้แล้ว
     (agents_dir(studio) / "newbie.md").write_text("---\nname: newbie\ndescription: ใหม่\n---\n", encoding="utf-8")
-    assert states(get(studio)) == {cm.RESOLVER_BLOCK: "applied", cm.DISPATCH_BLOCK: "stale"}
+    assert states(get(studio)) == {cm.RESOLVER_BLOCK: "applied", cm.DISPATCH_BLOCK: "stale", cm.DEFECT_BLOCK: "applied"}
 
 
 def test_invalid_markers_and_missing_file(studio: Studio) -> None:

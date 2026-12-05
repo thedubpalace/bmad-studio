@@ -497,7 +497,7 @@ class SkillNameListEnvelope(BaseModel):
 # -- ข้อเสนอผูก flow กับ CLAUDE.md (REQ-049, story 5-2) — คำนวณใน core.claude_md ------------------------
 
 class ClaudeMdBlock(BaseModel):
-    block: Literal["flow-resolver-rule", "dispatch-table"]
+    block: Literal["flow-resolver-rule", "dispatch-table", "defect-tracking"]
     #: missing = ยังไม่ใช้, applied = ใช้แล้ว, stale = ล้าสมัย, invalid = marker ผิดรูป, unavailable = ไม่มีไฟล์
     state: Literal["missing", "applied", "stale", "invalid", "unavailable"]
 
@@ -532,6 +532,8 @@ class ClaudeMdProposals(BaseModel):
     command: str
     #: repo ใน resolver_project มี pyproject.toml (false = คำสั่งใน block จะรันไม่ได้บนเครื่องนี้)
     resolverProjectFound: bool = True
+    #: ตั้ง BMAD_STUDIO_AGENT_MEMORY_ROOT แล้ว (false = block defect-tracking ใช้ placeholder แทน path)
+    memoryRootConfigured: bool = False
 
 
 class ClaudeMdProposalsEnvelope(BaseModel):

@@ -156,6 +156,27 @@ describe("ClaudeMdProposals (/changes)", () => {
     expect(buttons("View diff")[0].getAttribute("aria-disabled")).toBe("false");
   });
 
+  it("defect-tracking block (story 9-1) is listed and opens a claude-md preview with only the block name", async () => {
+    proposals = { ...data, memoryRootConfigured: false,
+      blocks: [...data.blocks, { block: "defect-tracking", state: "missing" }] };
+    await render();
+    expect(text()).toContain("Defect tracking");
+    expect(text()).toContain("bmad-studio:defect-tracking");
+    expect(text()).toContain("BMAD_STUDIO_AGENT_MEMORY_ROOT is not set");
+    await click(buttons("View diff")[2]);
+    const posted = calls.filter((c) => c.init?.method === "POST");
+    expect(posted).toHaveLength(1);
+    expect(JSON.parse(String(posted[0].init?.body))).toEqual({
+      kind: "claude-md", target: "CLAUDE.md", payload: { block: "defect-tracking" }, base_sha256: "c".repeat(64),
+    });
+  });
+
+  it("no memory-root hint when it is configured", async () => {
+    proposals = { ...data, memoryRootConfigured: true };
+    await render();
+    expect(text()).not.toContain("BMAD_STUDIO_AGENT_MEMORY_ROOT");
+  });
+
   it("a guard mixed with another gate shows the manual-split state and no diff", async () => {
     proposals = { ...data, agentGuards: [{ agent: "mixed", path: ".claude/agents/mixed.md", sha256: null, state: "manual", diff: null,
       guards: [{ line: 4, flag: "designReady", stage: "ux-design", text: "- `planReady != true` และ designReady != true", applied: false,

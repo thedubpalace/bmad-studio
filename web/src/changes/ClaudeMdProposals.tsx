@@ -183,6 +183,7 @@ export function ClaudeMdProposals() {
               {t.projectMissing(data.command)}
             </p>
           ) : null}
+          {data.memoryRootConfigured === false ? <p className="hint">{t.memoryRootMissing}</p> : null}
           <ul className="item-list">
             {data.blocks.map((item) => (
               <BlockRow key={item.block} item={item} base={data.base_sha256 ?? null} />

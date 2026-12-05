@@ -35,7 +35,9 @@ from bmad_studio.core.paths import VedaPaths
 
 RESOLVER_BLOCK = "flow-resolver-rule"
 DISPATCH_BLOCK = "dispatch-table"
-BLOCKS: tuple[str, ...] = (RESOLVER_BLOCK, DISPATCH_BLOCK)
+#: convention การบันทึก defect เป็น lesson ของ agent-memory (REQ-071, AD-9 amend 2026-12-05, story 9-1)
+DEFECT_BLOCK = "defect-tracking"
+BLOCKS: tuple[str, ...] = (RESOLVER_BLOCK, DISPATCH_BLOCK, DEFECT_BLOCK)
 RULE = "claude-md"
 TARGET = "CLAUDE.md"
 
@@ -61,21 +63,31 @@ def _project_char_ok(ch: str) -> bool:
     return unicodedata.category(ch)[0] in _PROJECT_UNICODE_CATEGORIES
 
 
-def check_resolver_project(project: str) -> str:
-    """ค่าของ ``resolver_project`` ที่จะเขียนลง CLAUDE.md/agent (เป็นส่วนหนึ่งของคำสั่งที่ agent รัน).
+def check_command_path(value: str, field_name: str) -> str:
+    """path ที่จะถูกแทรกลงในคำสั่งที่ agent รัน (เขียนลง CLAUDE.md/agent) — allowlist เดียวกันทุกค่า.
 
     allowlist ทีละอักขระบนค่าดิบ (ก่อนตัดช่องว่างหัวท้าย — ``str.strip()`` ตัด tab/U+2028 ทิ้งเงียบ ๆ): ตัวอักษร ตัวเลข
-    space ธรรมดา และ ``/ \\ : . _ -``; ห้ามว่าง ห้ามขึ้นต้นด้วย ``-`` (กลายเป็น option ของ uv) และยาวไม่เกิน
+    space ธรรมดา และ ``/ \\ : . _ -``; ห้ามว่าง ห้ามขึ้นต้นด้วย ``-`` (กลายเป็น option ของคำสั่ง) และยาวไม่เกิน
     :data:`MAX_RESOLVER_PROJECT`.
     """
-    if not isinstance(project, str) or len(project) > MAX_RESOLVER_PROJECT:
-        raise ValueError(f"resolver_project must be a string up to {MAX_RESOLVER_PROJECT} characters")
-    bad = next((ch for ch in project if not _project_char_ok(ch)), None)
-    value = project.strip(" ").replace("\\", "/")
-    if bad is not None or not value or value.startswith("-"):
-        raise ValueError("resolver_project must be a non-empty path not starting with '-' containing only letters, digits, spaces, "
-                         "and / \\ : . _ -")
-    return value
+    if not isinstance(value, str) or len(value) > MAX_RESOLVER_PROJECT:
+        raise ValueError(f"{field_name} must be a string up to {MAX_RESOLVER_PROJECT} characters")
+    bad = next((ch for ch in value if not _project_char_ok(ch)), None)
+    cleaned = value.strip(" ").replace("\\", "/")
+    if bad is not None or not cleaned or cleaned.startswith("-"):
+        raise ValueError(f"{field_name} must be a non-empty path not starting with '-' containing only letters, digits, "
+                         "spaces, and / \\ : . _ -")
+    return cleaned
+
+
+def check_resolver_project(project: str) -> str:
+    """ค่าของ ``resolver_project`` ที่จะเขียนลง CLAUDE.md/agent (เป็นส่วนหนึ่งของคำสั่งที่ agent รัน)."""
+    return check_command_path(project, "resolver_project")
+
+
+def check_memory_root(root: str) -> str:
+    """ค่าของ ``agent_memory_root`` (AD-15) — อยู่ในคำสั่ง ``node "<root>/cli.js" …`` ของ block ``defect-tracking``."""
+    return check_command_path(root, "agent_memory_root")
 
 
 def resolve_prefix(project: str = DEFAULT_RESOLVER_PROJECT) -> str:
@@ -96,6 +108,7 @@ RESOLVE_COMMAND = resolve_command()
 ANCHORS: Mapping[str, str] = {
     RESOLVER_BLOCK: "## กติกาการ dispatch",
     DISPATCH_BLOCK: "## Subagent ที่มี",
+    DEFECT_BLOCK: "## กติกาการ dispatch",
 }
 
 _BOM = b"\xef\xbb\xbf"
@@ -375,11 +388,55 @@ def dispatch_lines(paths: VedaPaths) -> list[str]:
     ]
 
 
-def generate(paths: VedaPaths, block: str, project: str = DEFAULT_RESOLVER_PROJECT) -> list[str]:
+#: ใช้แทน path ของ repo agent-memory เมื่อยังไม่ตั้ง ``BMAD_STUDIO_AGENT_MEMORY_ROOT`` (AD-15) — ไม่เดา path
+MEMORY_ROOT_PLACEHOLDER = "<AGENT_MEMORY_ROOT>"
+#: เอกสาร convention ฉบับเต็ม (สัมพัทธ์กับ repo bmad-studio = resolver_project)
+DEFECT_DOC = "docs/defect-tracking.md"
+
+
+def memory_cli(memory_root: str | None) -> str:
+    """``node "<root>/cli.js"`` ของ agent-memory — path ผ่าน allowlist :func:`check_memory_root`; ไม่ตั้ง = placeholder."""
+    root = MEMORY_ROOT_PLACEHOLDER if memory_root is None else check_memory_root(memory_root)
+    return f'node "{root}/cli.js"'
+
+
+def record_command(memory_root: str | None) -> str:
+    """รูปคำสั่งบันทึก defect (คำสั่ง ``add lesson`` เดิม + tag ``defect``) — ค่าใน ``<…>`` ให้ผู้บันทึกแทนเอง."""
+    return (f'{memory_cli(memory_root)} add lesson --agent <agent> --project <project> --title "<short>" '
+            '--what "<what happened>" --cause "<root cause>" --rule "<rule next time>" --tags defect,<kind>')
+
+
+def defect_lines(memory_root: str | None = None, project: str = DEFAULT_RESOLVER_PROJECT) -> list[str]:
+    """เนื้อหา block ``defect-tracking`` (REQ-071, AD-9/15/16) — สร้างจากโค้ดเท่านั้น ไม่มีข้อความจาก UI/vault ปน."""
+    doc = f"{check_resolver_project(project)}/{DEFECT_DOC}"
+    return [
+        "",
+        "### บันทึก defect (ส่วนนี้สร้างโดย bmad-studio — แก้ผ่านแอปที่ /changes)",
+        "- defect = lesson ใน agent-memory ที่มี tag `defect` + tag บอกชนิด (เช่น `deploy`, `frontend`, `verification`) "
+        "— ไม่มี storage/schema ใหม่",
+        "- ใครบันทึก: ผู้พบ defect บันทึกก่อนปิดงาน; reviewer บันทึกเมื่อส่ง story กลับเพราะ defect; "
+        "orchestrator บันทึกเมื่อผู้ใช้รายงาน defect",
+        f"- บันทึกด้วยคำสั่งเดิม: `{record_command(memory_root)}`",
+        "- exit code 3 = มี lesson คล้ายอยู่แล้ว: ถ้าเป็นเรื่องเดียวกันให้รันคำสั่งเดิมซ้ำพร้อม `--bump <path>` (ห้ามสร้างซ้ำ); "
+        "ต่างกันจริงจึงใช้ `--new`",
+        "- สถานะ: มี `## Verification` หรือ promote แล้ว = prevented; มี commit SHA ใน `## Fix` หรือ tag `fixed` = fixed; "
+        "ไม่งั้น = open — ถ้าแก้แล้วตอนบันทึกให้เติม tag `fixed`",
+        "- ห้ามแก้ note เดิมนอกจาก `--bump`: fix/verification ที่เกิดทีหลัง ให้เจ้าของ vault เติมใน agent-memory UI",
+        f"- รายละเอียด: `{doc}`",
+        *([f"- (ยังไม่ตั้ง `BMAD_STUDIO_AGENT_MEMORY_ROOT` ใน .env ของ bmad-studio — แทน `{MEMORY_ROOT_PLACEHOLDER}` "
+           "ด้วย path ของ repo agent-memory)"] if memory_root is None else []),
+        "",
+    ]
+
+
+def generate(paths: VedaPaths, block: str, project: str = DEFAULT_RESOLVER_PROJECT,
+             memory_root: str | None = None) -> list[str]:
     if block == RESOLVER_BLOCK:
         return resolver_lines(project)
     if block == DISPATCH_BLOCK:
         return dispatch_lines(paths)
+    if block == DEFECT_BLOCK:
+        return defect_lines(memory_root, project)
     raise StudioError("invalid_request", "Unknown block", 422)
 
 
@@ -452,16 +509,18 @@ class ClaudeMdKind:
     rules = frozenset({RULE})
     check_whitespace = True
 
-    def __init__(self, paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> None:
+    def __init__(self, paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT,
+                 memory_root: str | None = None) -> None:
         self.paths = paths
         self.project = project
+        self.memory_root = memory_root
 
     def propose(self, target: Any, current: fs.TextDoc, payload: Mapping[str, Any]) -> Any:
         from bmad_studio.core.writes import Proposal
 
         block = payload.get("block")
         if not isinstance(block, str) or block not in BLOCKS:
-            raise StudioError("invalid_request", "payload.block must be flow-resolver-rule or dispatch-table", 422)
+            raise StudioError("invalid_request", f"payload.block must be one of: {', '.join(BLOCKS)}", 422)
         if set(payload) - {"block"}:
             raise StudioError("invalid_request", "claude-md kind only accepts payload.block (content is server-generated)", 422)
         if getattr(target, "rel", TARGET) != TARGET:
@@ -471,7 +530,7 @@ class ClaudeMdKind:
         parsed = parse(current.raw)
         if parsed.issues:
             return Proposal(current.raw, [], validate_change(current.raw, current.raw), {"block": block})
-        return Proposal(apply_block(current.raw, block, generate(self.paths, block, self.project)), [], [], {"block": block})
+        return Proposal(apply_block(current.raw, block, generate(self.paths, block, self.project, self.memory_root)), [], [], {"block": block})
 
 
 def file_validators(paths: VedaPaths) -> dict[str, Any]:
@@ -711,7 +770,8 @@ def suggest(lines: list[str], project: str = DEFAULT_RESOLVER_PROJECT
     return matches, new_lines, inserts
 
 
-def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> dict[str, Any]:
+def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT,
+              memory_root: str | None = None) -> dict[str, Any]:
     """สถานะของข้อเสนอแก้ CLAUDE.md ต่อ block + ข้อเสนอแก้ guard ของ agent (อ่านอย่างเดียว)."""
     read_issue: dict[str, Any] | None = None
     try:
@@ -731,17 +791,20 @@ def proposals(paths: VedaPaths, project: str = DEFAULT_RESOLVER_PROJECT) -> dict
         elif issues:
             state = "invalid"
         else:
-            state = block_state(raw, block, generate(paths, block, project))
+            state = block_state(raw, block, generate(paths, block, project, memory_root))
         blocks.append({"block": block, "state": state})
     return {
         "path": TARGET, "exists": raw is not None or read_issue is not None,
         "base_sha256": None if raw is None else fs.sha256_hex(raw), "issues": issues, "blocks": blocks,
         "agentGuards": agent_guards(paths, project), "command": resolve_command(project),
         "resolverProjectFound": Path(project, "pyproject.toml").is_file(),
+        "memoryRootConfigured": memory_root is not None,
     }
 
 
-__all__ = ["BLOCKS", "DEFAULT_RESOLVER_PROJECT", "DISPATCH_BLOCK", "DISPATCH_HEADER", "GUARD_PATTERNS",
+__all__ = ["BLOCKS", "DEFAULT_RESOLVER_PROJECT", "DEFECT_BLOCK", "DEFECT_DOC", "DISPATCH_BLOCK",
+           "MEMORY_ROOT_PLACEHOLDER", "check_command_path", "check_memory_root", "defect_lines", "memory_cli",
+           "record_command", "DISPATCH_HEADER", "GUARD_PATTERNS",
            "MAX_AGENT_BYTES", "check_resolver_project", "RESOLVER_BLOCK", "RESOLVE_COMMAND", "RESOLVE_PREFIX", "ClaudeMdKind", "agent_guards", "guard_entry",
            "apply_block", "block_state", "delete_issues", "file_validators", "generate", "guard_note", "md_cell",
            "outside", "parse", "proposals", "resolve_command", "resolve_prefix", "split_outside", "validate_change"]

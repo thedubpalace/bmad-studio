@@ -40,6 +40,7 @@ PY_ALLOWED: dict[tuple[str, str], str] = {
     ("core/claude_md.py", "_SCOPED_NOTE"): "text written into veda CLAUDE.md",
     ("core/claude_md.py", "resolver_lines"): "text written into veda CLAUDE.md",
     ("core/claude_md.py", "dispatch_lines"): "text written into veda CLAUDE.md",
+    ("core/claude_md.py", "defect_lines"): "text written into veda CLAUDE.md (defect-tracking block, story 9-1)",
     ("core/claude_md.py", "guard_note"): "text written into agent/CLAUDE.md guards (must match exactly, AD-14)",
 }
 

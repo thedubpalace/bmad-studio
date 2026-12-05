@@ -101,7 +101,7 @@ def _build_pipeline(settings: Settings, scripts: BmadScripts) -> WritePipeline:
     root = Path(settings.veda_root or ".")
     paths = VedaPaths(root)
     kinds: dict = {"revert": RevertKind(state), "flow": FlowKind(paths), "flow-default": FlowDefaultKind(paths),
-                   "claude-md": claude_md.ClaudeMdKind(paths, settings.resolver_project),
+                   "claude-md": claude_md.ClaudeMdKind(paths, settings.resolver_project, settings.agent_memory_root),
                    "config": config_model.ConfigKind(scripts), "override": override_model.OverrideKind(scripts),
                    "agent": agents.AgentKind(paths, settings.resolver_project), "agent-delete": agents.AgentDeleteKind(paths)}
     if settings.enable_text_kind:

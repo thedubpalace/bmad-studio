@@ -209,7 +209,7 @@ export interface ChangeRequestBody {
 }
 
 export interface ClaudeMdBlock {
-  block: "flow-resolver-rule" | "dispatch-table";
+  block: "flow-resolver-rule" | "dispatch-table" | "defect-tracking";
   state: "missing" | "applied" | "stale" | "invalid" | "unavailable";
 }
 
@@ -222,6 +222,7 @@ export interface ClaudeMdProposals {
   agentGuards: Array<AgentGuardSuggestion>;
   command: string;
   resolverProjectFound?: boolean;
+  memoryRootConfigured?: boolean;
 }
 
 export interface ClaudeMdProposalsEnvelope {

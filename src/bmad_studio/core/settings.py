@@ -10,7 +10,7 @@ import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from bmad_studio.core.claude_md import DEFAULT_RESOLVER_PROJECT, check_resolver_project
+from bmad_studio.core.claude_md import DEFAULT_RESOLVER_PROJECT, check_memory_root, check_resolver_project
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,6 +21,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_FILE = REPO_ROOT / ".env"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5024
+DEFAULT_AGENT_MEMORY_URL = "http://127.0.0.1:5022"
+_URL_SCHEMES = ("http://", "https://")
 
 
 class Settings(BaseSettings):
@@ -44,10 +46,37 @@ class Settings(BaseSettings):
     #: repo ของ bmad-studio ในคำสั่ง resolver ที่เขียนลง CLAUDE.md/agent (review 5-1 N4) — ที่เดียว ไม่เดาจาก __file__
     resolver_project: str = DEFAULT_RESOLVER_PROJECT
 
+    #: agent-memory (AD-15) — ไม่ตั้ง root = feature defect ยังไม่พร้อม (ไม่ใช่ startup error; check_startup ไม่ตรวจ)
+    #: repo agent-memory: ใช้สร้างคำสั่ง ``node "<root>/cli.js" …`` ใน CLAUDE.md block ``defect-tracking``
+    agent_memory_root: str | None = None
+    #: vault ที่อ่าน (ไม่ตั้ง = ``<root>/vault``) — ไม่อ่าน ``agent-memory.config.json``/``VAULT_DIR`` ของ agent-memory
+    agent_memory_vault: Path | None = None
+    #: UI ของ agent-memory ใช้ทำลิงก์เท่านั้น
+    agent_memory_url: str = DEFAULT_AGENT_MEMORY_URL
+
     @field_validator("resolver_project")
     @classmethod
     def _resolver_project_safe(cls, value: str) -> str:
         return check_resolver_project(value)
+
+    @field_validator("agent_memory_root", "agent_memory_vault", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if isinstance(value, str) and value == "" else value
+
+    @field_validator("agent_memory_root")
+    @classmethod
+    def _memory_root_safe(cls, value: str | None) -> str | None:
+        return None if value is None else check_memory_root(value)
+
+    @field_validator("agent_memory_url")
+    @classmethod
+    def _memory_url_safe(cls, value: str) -> str:
+        if (not isinstance(value, str) or not value.startswith(_URL_SCHEMES) or len(value) > 2048
+                or any(not ch.isascii() or not ch.isprintable() or ch.isspace() for ch in value)
+                or any(ch in value for ch in "\"<>`")):
+            raise ValueError("agent_memory_url must be an http(s) URL without spaces, quotes or control characters")
+        return value.rstrip("/")
     runtime_dir: Path = REPO_ROOT / ".runtime"
     web_dist: Path = REPO_ROOT / "web" / "dist"
     bmad_script_timeout_seconds: float = 20.0
@@ -65,6 +94,12 @@ class Settings(BaseSettings):
 
     def trusted_proxy_hosts(self) -> set[str]:
         return {item.strip() for item in self.trusted_proxies.split(",") if item.strip()}
+
+    def memory_vault_path(self) -> Path | None:
+        """vault ของ agent-memory ที่ตั้งไว้ (AD-15): ค่าที่ระบุ หรือ ``<root>/vault``; ไม่ตั้ง root และ vault = None."""
+        if self.agent_memory_vault is not None:
+            return Path(self.agent_memory_vault)
+        return None if self.agent_memory_root is None else Path(self.agent_memory_root) / "vault"
 
 
 def is_loopback(host: str) -> bool:

@@ -178,7 +178,13 @@ export const en = {
         title: "Agent dispatch table",
         body: "Reference table generated from .claude/agents (names + frontmatter descriptions)",
       },
+      "defect-tracking": {
+        title: "Defect tracking",
+        body: "How agents record defects as agent-memory lessons tagged defect (who, when, the record command, bump on repeat)",
+      },
     },
+    memoryRootMissing:
+      "BMAD_STUDIO_AGENT_MEMORY_ROOT is not set — the defect-tracking block shows <AGENT_MEMORY_ROOT> instead of the agent-memory path",
     projectMissing: (command: string) =>
       `bmad-studio repo not found at command path (${command}) — check BMAD_STUDIO_RESOLVER_PROJECT before applying`,
     guardsTitle: "Agent Guard Suggestions",
