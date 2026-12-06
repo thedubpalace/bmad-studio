@@ -84,6 +84,15 @@ fix/verification ที่เกิด **หลัง** บันทึก ใ�
 - ตรวจซ้ำได้ด้วย `tests/test_defect_briefing.py` (สร้าง vault ชั่วคราว บันทึกด้วยคำสั่งข้างบน แล้วเช็ค briefing
   ของ developer/reviewer ทั้งก่อนและหลัง promote — ไม่แตะ vault จริง)
 
+## Defect check ตอนปิด story/epic (REQ-075)
+
+- **ปิด story:** reviewer หรือ orchestrator ตรวจว่า defect ที่พบระหว่างงานถูกบันทึกแล้ว (lesson tag `defect`) และมี
+  fix ref (commit SHA + tag `fixed`) ก่อนตั้ง story `done` — ตัวที่ยังไม่มี fix ref ให้ระบุใน review ว่าค้าง
+- **ปิด epic:** retro (`bmad-retrospective`) รวมรายการ defect ของ epic — ดูได้ที่หน้า `/p/<name>/defects`
+- หน้าสถานะ `/p/<name>` มีแถว "Defects · N open · M recurring" ใต้ "Next step" (โหลดแยก ไม่ block หน้า)
+- เป็นขั้นตรวจ ไม่ใช่ gate: defect ไม่เปลี่ยนสถานะของขั้นใดใน flow (AD-13) และ bmad-studio ไม่ตั้ง flag ใด ๆ
+  (`requirementsReady`/`designReady`/`planReady`) — ข้อความนี้เข้า CLAUDE.md ผ่าน proposal ของ block เท่านั้น
+
 ## ตัวอย่าง
 
 lesson จริง "bmad-studio frontend change not visible: web/dist not rebuilt" (2026-12-05) เป็น defect ได้โดยเพิ่มแค่

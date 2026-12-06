@@ -161,7 +161,9 @@ describe("projects views", () => {
   });
 
   it("shows next-step callout, skip reason, lock from API and an external /review link without approve button", async () => {
-    fetchMock.mockResolvedValue(json(200, { ok: true, data: status }));
+    fetchMock.mockImplementation((url: string) => Promise.resolve(url.endsWith("/defects")
+      ? json(200, { ok: true, data: { project: "gatey", availability: { state: "unavailable", reason: "not_configured", unreadable: 0 } } })
+      : json(200, { ok: true, data: status })));
     await render("/p/gatey");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/projects/gatey/flow-status?track=full");
     expect(container.querySelector(".callout")?.textContent).toContain("Next stage:");

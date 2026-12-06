@@ -699,6 +699,16 @@ export const en = {
     hiddenByFilters: "The linked defect is hidden by the current filters.",
     showIt: "Show it",
   },
+  defectSummary: {
+    label: "Defects",
+    open: (n: number) => `${n} open`,
+    recurring: (n: number) => `${n} recurring`,
+    notPromoted: (n: number) => `${plural(n, "recurring defect")} ${n === 1 ? "isn't" : "aren't"} promoted yet`,
+    none: "none recorded",
+    unavailable: "unavailable",
+    unavailableHint: "Defect data is unavailable — open the Defects page for details",
+    error: "couldn't load",
+  },
   defectsOverview: {
     title: "Defects",
     subtitle: "Across all projects",

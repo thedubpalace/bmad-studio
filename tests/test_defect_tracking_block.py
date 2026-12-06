@@ -247,3 +247,27 @@ def test_block_and_doc_tell_orchestrator_to_dispatch_with_defect_tracking_topic(
         assert "build web แล้วเช็ค bundle hash ที่ served ก่อนรายงาน done" in text
         assert "`promote`" in text or " promote " in text
         assert "--tags defect,defect-tracking,<kind>" in text or "--tags defect,defect-tracking," in text
+
+
+# -- story 9-6: ขั้น defect check ใน block (REQ-075 b, c) -------------------------------------------------------
+
+@pytest.mark.parametrize("root", [MEMORY, None])
+def test_block_and_doc_include_defect_check_step(root: str | None) -> None:
+    lines = cm.defect_lines(root)
+    assert 5 <= len(bullets(lines)) <= 8
+    check = [line for line in bullets(lines) if line.startswith("- defect check")]
+    assert len(check) == 1
+    for text in (check[0], DOC.read_text(encoding="utf-8")):
+        for needle in ("reviewer", "orchestrator", "tag `defect`", "fix ref", "`bmad-retrospective`", "epic",
+                       "`done`", "ไม่ใช่ gate"):
+            assert needle in text, needle
+
+
+def test_defect_check_makes_installed_block_stale_until_confirmed() -> None:
+    raw = VARIANTS["lf"]
+    old = [line for line in cm.defect_lines(MEMORY) if not line.startswith("- defect check")]
+    installed = cm.apply_block(raw, B, old)
+    assert cm.block_state(installed, B, cm.defect_lines(MEMORY)) == "stale"  # ต้องผ่าน proposal รอบใหม่
+    updated = cm.apply_block(installed, B, cm.defect_lines(MEMORY))
+    assert cm.outside(cm.parse(updated)) == raw and cm.validate_change(installed, updated) == []
+    assert cm.block_state(updated, B, cm.defect_lines(MEMORY)) == "applied"

@@ -1018,3 +1018,74 @@ th[aria-sort="descending"] .sort-header .icon {
     font-size: var(--fs-31);
   }
 }
+
+/* ---------- ProjectDefectSummary (REQ-075) — แถวเดียวใต้ callout "Next step" ของ /p/<name> ---------- */
+.defect-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-width: 0;
+  min-height: 48px; /* skeleton และทุก state สูงเท่ากัน กัน layout shift */
+  padding: 0 var(--s-4);
+  margin-bottom: var(--s-4);
+  border-radius: var(--radius-sm);
+  background: var(--glass-card);
+  border: 1px solid var(--glass-hairline);
+  overflow-wrap: anywhere;
+}
+
+.defect-summary__link,
+.defect-summary__text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text);
+}
+
+.defect-summary__link {
+  text-decoration: underline;
+  text-decoration-color: var(--glass-hairline);
+  text-underline-offset: 3px;
+}
+
+.defect-summary__link:hover {
+  text-decoration-color: currentColor;
+}
+
+.defect-summary--none .defect-summary__link,
+.defect-summary--error .defect-summary__text {
+  color: var(--text-2);
+}
+
+.defect-summary--unavailable .defect-summary__link {
+  color: var(--text-2);
+}
+
+.defect-summary--unavailable .icon,
+.defect-summary--error .icon {
+  color: var(--warn);
+  flex: none;
+}
+
+.defect-summary__warn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  min-width: 0;
+  padding-bottom: var(--s-1);
+  font-size: var(--fs-14);
+  color: var(--warn);
+}
+
+.defect-summary__retry {
+  margin-left: auto;
+}
+
+.defect-summary__skeleton {
+  width: 220px;
+  max-width: 100%;
+}

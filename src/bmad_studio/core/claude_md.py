@@ -422,7 +422,9 @@ def defect_lines(memory_root: str | None = None, project: str = DEFAULT_RESOLVER
         "— ไม่มี storage/schema ใหม่",
         "- ใครบันทึก: ผู้พบ defect บันทึกก่อนปิดงาน; reviewer บันทึกเมื่อส่ง story กลับเพราะ defect; "
         "orchestrator บันทึกเมื่อผู้ใช้รายงาน defect",
-        f"- บันทึกด้วยคำสั่งเดิม: `{record_command(memory_root)}`",
+        f"- บันทึกด้วยคำสั่งเดิม: `{record_command(memory_root)}`"
+        + (f" (ยังไม่ตั้ง `BMAD_STUDIO_AGENT_MEMORY_ROOT` ใน .env ของ bmad-studio — แทน `{MEMORY_ROOT_PLACEHOLDER}` "
+           "ด้วย path ของ repo agent-memory)" if memory_root is None else ""),
         "- exit code 3 = มี lesson คล้ายอยู่แล้ว: ถ้าเป็นเรื่องเดียวกันให้รันคำสั่งเดิมซ้ำพร้อม `--bump <path>` (ห้ามสร้างซ้ำ); "
         "ต่างกันจริงจึงใช้ `--new` — ห้ามแก้ note เดิมนอกจาก `--bump`: fix/verification ที่เกิดทีหลัง ให้เจ้าของ vault "
         "เติมใน agent-memory UI",
@@ -432,9 +434,11 @@ def defect_lines(memory_root: str | None = None, project: str = DEFAULT_RESOLVER
         "`--topic defect-tracking` มี rule ของ defect ของโปรเจกต์นั้น); rule ต้องเป็นขั้นตรวจที่ทำซ้ำได้ เช่น "
         "\"build web แล้วเช็ค bundle hash ที่ served ก่อนรายงาน done\"; defect ที่ซ้ำ (seen ≥ 2) และยังไม่ promote "
         "ให้คนหรือ orchestrator รัน `promote` ของ agent-memory (คำสั่งสำเร็จรูปอยู่ในหน้า Defects) — bmad-studio ไม่ promote เอง",
+        "- defect check (ตอนปิด story/epic, REQ-075): reviewer หรือ orchestrator ตรวจว่า defect ที่พบระหว่างงานถูกบันทึกแล้ว "
+        "(lesson tag `defect`) และมี fix ref (commit SHA + tag `fixed`) ก่อนตั้ง story `done` — ตัวที่ยังไม่มี fix ref "
+        "ให้ระบุใน review ว่าค้าง; retro (`bmad-retrospective`) รวมรายการ defect ของ epic (หน้า `/p/<name>/defects`) "
+        "— เป็นขั้นตรวจ ไม่ใช่ gate: bmad-studio ไม่ตั้ง flag ใด ๆ",
         f"- รายละเอียด: `{doc}`",
-        *([f"- (ยังไม่ตั้ง `BMAD_STUDIO_AGENT_MEMORY_ROOT` ใน .env ของ bmad-studio — แทน `{MEMORY_ROOT_PLACEHOLDER}` "
-           "ด้วย path ของ repo agent-memory)"] if memory_root is None else []),
         "",
     ]
 

@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { FlowStatus, StageRow } from "../api/types";
 import { Icon } from "../components/Icon";
+import { ProjectDefectSummary } from "../defects/ProjectDefectSummary";
 import { en } from "../i18n/en";
 import { ProjectTabs } from "./ProjectTabs";
 import { gateText, nextText, StatusBadge } from "./stageView";
@@ -198,6 +199,7 @@ export function ProjectFlowPage() {
         )}
         {data.next?.gate === "human" && reviewUrl ? <ReviewLink href={reviewUrl} /> : null}
       </div>
+      <ProjectDefectSummary name={name} />
       {data.locked
         .filter((item) => !item.stage)
         .map((item) => (
