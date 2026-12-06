@@ -24,6 +24,7 @@ class Ctx:
     repos: dict[str, str] = field(default_factory=lambda: {"alpha": "https://github.com/o/alpha"})
     files: set[tuple[str, str]] = field(default_factory=set)
     memory_url: str | None = "http://127.0.0.1:5022"
+    memory_root: str | None = "C:/tools/agent-memory"
 
     def project_known(self, project: str) -> bool:
         return project in self.known
@@ -287,7 +288,58 @@ def test_record_command() -> None:
     assert defects.record_command(None) is None
     cmd = defects.record_command("C:/tools/agent-memory", "alpha")
     assert cmd.startswith('node "C:/tools/agent-memory/cli.js" add lesson') and "--project alpha " in cmd
-    assert "--tags defect,<kind>" in cmd
+    assert "--tags defect,defect-tracking,<kind>" in cmd
     assert "--project <project> " in defects.record_command("C:/tools/agent-memory")
     for bad in ("a b", "x;rm", "..", "-x", 'a"b'):
         assert defects.record_command("C:/tools/agent-memory", bad) is None
+
+
+# -- promote command (story 9-5, REQ-072 b/c, AD-17) -----------------------------------------------------------
+
+ROOT = "C:/tools/agent-memory"
+PROMOTE = f'node "{ROOT}/cli.js" promote lessons/2026-12-01-x.md --topic defect-tracking --project alpha'
+
+
+def test_promote_command_shape() -> None:
+    assert defects.promote_command(ROOT, "lessons/2026-12-01-x.md", "alpha") == PROMOTE
+    assert defects.promote_command(ROOT, "lessons/sub/a_b.c-d.md", "alpha").endswith(
+        " promote lessons/sub/a_b.c-d.md --topic defect-tracking --project alpha")
+
+
+@pytest.mark.parametrize("note_path", [
+    "lessons/bad name.md", "lessons/x;rm -rf.md", "lessons/a&b.md", 'lessons/a"b.md', "lessons/a'b.md",
+    "lessons/../secrets.md", "../lessons/x.md", "lessons/./x.md", "lessons/a|b.md", "lessons/a$(id).md",
+    "lessons/a`id`.md", "lessons/a>b.md", "lessons/ä.md", "lessons\\x.md", "/abs/x.md", "lessons//x.md",
+    "lessons/-x.md", "lessons/x.txt", "lessons/x", "", "lessons/x.md\n--global", "lessons/x.md ", 5, None,
+])
+def test_promote_command_unsafe_note_path_is_none(note_path: object) -> None:
+    assert defects.promote_command(ROOT, note_path, "alpha") is None
+
+
+@pytest.mark.parametrize("project", ["a b", "x;rm", "..", "-x", 'a"b', "a&b", "CON", "veda.", "", None, 3])
+def test_promote_command_unsafe_project_is_none(project: object) -> None:
+    assert defects.promote_command(ROOT, "lessons/x.md", project) is None
+
+
+@pytest.mark.parametrize("root", [None, 'C:/a"b', "C:/a;b", "C:/a&b", "-x", ""])
+def test_promote_command_unset_or_unsafe_root_is_none(root: object) -> None:
+    assert defects.promote_command(root, "lessons/x.md", "alpha") is None
+
+
+@pytest.mark.parametrize("kwargs, expected", [
+    ({"seen": 2}, PROMOTE),                                                     # ready to promote
+    ({"seen": 1}, None),                                                        # not recurring
+    ({"seen": 3, "extra": "promoted_to: ['[[strategies/s]]']"}, None),          # recurring · promoted
+    ({"seen": 2, "project": "ghost"}, None),                                    # not in the registry
+    ({"seen": 2, "project": None}, None),                                       # no project
+])
+def test_classify_promote_command(kwargs: dict, expected: str | None) -> None:
+    d = defects.classify(note(lesson(**kwargs), "lessons/2026-12-01-x.md"), Ctx())
+    assert d["promoteCommand"] == expected
+    assert (d["promoteCommand"] is not None) == (d["needsPromote"] and d["projectKnown"])
+
+
+def test_classify_promote_command_unsafe_path_or_no_root() -> None:
+    assert defects.classify(note(lesson(seen=2), "lessons/a b.md"), Ctx())["promoteCommand"] is None
+    d = defects.classify(note(lesson(seen=2), "lessons/x.md"), Ctx(memory_root=None))
+    assert d["needsPromote"] is True and d["promoteCommand"] is None

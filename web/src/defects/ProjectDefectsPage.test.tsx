@@ -13,16 +13,18 @@ function defect(over: Partial<Defect>): Defect {
     id: "lessons/x", notePath: "lessons/x.md", title: "x", project: "alpha", projectKnown: true, agent: "developer",
     tags: ["defect"], created: "2026-12-01T00:00:00Z", lastSeen: "2026-12-01T00:00:00Z", seen: 1, what: null, cause: null,
     rule: null, verification: null, status: "open", recurring: false, promoted: false, needsPromote: false, fixRefs: [],
-    evidence: [], memoryUrl: "http://127.0.0.1:5022", ...over,
+    evidence: [], memoryUrl: "http://127.0.0.1:5022", promoteCommand: null, ...over,
   };
 }
 
+const PROMOTE = 'node "C:/am/cli.js" promote lessons/2026-12-01-a.md --topic defect-tracking --project alpha';
 const HOSTILE = '<img src=x onerror="window.__pwned=1"> **bold**';
 
 const defects: Defect[] = [
   defect({
     id: "lessons/2026-12-01-a", notePath: "lessons/2026-12-01-a.md", title: `Recurring open ${HOSTILE}`, seen: 3,
-    recurring: true, needsPromote: true, tags: ["defect", "git", "ui", "docker", "ci"], rule: "Always run the suite",
+    recurring: true, needsPromote: true, promoteCommand: PROMOTE, tags: ["defect", "git", "ui", "docker", "ci"],
+    rule: "Always run the suite",
     cause: "Skipped tests", what: "line\n".repeat(10), status: "open",
     evidence: [{ kind: "review", path: "reviews/9-1-x.md", exists: true }, { kind: "retro", path: "retros/epic-9.md", exists: false }],
   }),
@@ -185,6 +187,45 @@ describe("ProjectDefectsPage", () => {
     await click(rows()[1].querySelector(".fix-list button"));
     expect(writeText).toHaveBeenCalledWith("abc1234def5678");
     expect(rows()[1].querySelector("[role='status']")?.textContent).toBe("Copied");
+  });
+
+  it("shows Ready to promote with the backend command, copies it and never sends a write (story 9-5)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: payload() }));
+    await render("/p/alpha/defects");
+    await click(rows()[0].querySelector("button.defect-row__button"));
+    const hint = rows()[0].querySelector(".defect-promote");
+    expect(hint?.querySelector(".defect-promote__title")?.textContent).toBe("Ready to promote — run in a terminal:");
+    expect(hint?.querySelector(".mono-block__text")?.textContent).toBe(PROMOTE);
+    const copy = hint?.querySelector<HTMLButtonElement>(".copy-button__button");
+    expect(copy?.getAttribute("aria-label")).toBe("Copy promote command");
+    await click(copy);
+    expect(writeText).toHaveBeenCalledWith(PROMOTE);
+    expect(hint?.querySelector("[role='status']")?.textContent).toBe("Copied");
+    expect(copy?.textContent).toBe("Copied");
+    // อ่านอย่างเดียว: มีแค่ GET ของรายการ ไม่มี request อื่น
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it("shows no promote block when the command is null, the defect is promoted or not recurring", async () => {
+    const list = [
+      defect({ id: "lessons/u", notePath: "lessons/u v.md", title: "Unsafe path", seen: 2, recurring: true,
+        needsPromote: true, promoteCommand: null }),
+      defect({ id: "lessons/p", notePath: "lessons/p.md", title: "Promoted", seen: 4, recurring: true, promoted: true,
+        status: "prevented", promoteCommand: PROMOTE }),
+      defect({ id: "lessons/o", notePath: "lessons/o.md", title: "Once", promoteCommand: PROMOTE }),
+    ];
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: payload({ defects: list }) }));
+    await render("/p/alpha/defects");
+    for (const row of rows()) await click(row.querySelector("button.defect-row__button"));
+    expect(container.querySelectorAll(".defect-detail")).toHaveLength(3);
+    expect(container.querySelector(".defect-promote")).toBeNull();
+    expect(text()).not.toContain("Ready to promote");
+    const promoted = rows().find((r) => r.textContent?.includes("Promoted"));
+    expect(promoted?.querySelector(".recurring-flag--promoted")?.textContent).toBe("Recurring · promoted");
+    expect(rows().find((r) => r.textContent?.includes("Unsafe path"))?.textContent).toContain("Recurring · not promoted");
   });
 
   it("applies filters from the query string and writes changes back", async () => {

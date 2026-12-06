@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Defect } from "../api/types";
 import { agentOptions, applyFilters, DEFAULT_FILTERS, isDefault, parseFilters, relativeTime, safeExternalUrl,
-  sheetFilterCount, tagOptions, writeFilters } from "./filters";
+  sheetFilterCount, tagOptions, writeFilters, displayTags } from "./filters";
 
 function defect(over: Partial<Defect>): Defect {
   return {
@@ -53,6 +53,12 @@ describe("defect filters", () => {
   it("builds options from the data and hides the defect tag", () => {
     expect(tagOptions(list)).toEqual(["git", "ui"]);
     expect(agentOptions(list)).toEqual(["developer", "reviewer"]);
+  });
+
+  it("hides the convention tags defect and defect-tracking from chips and options (story 9-5)", () => {
+    const d = { ...list[0], tags: ["Defect", "defect-tracking", "verification"] };
+    expect(displayTags(d)).toEqual(["verification"]);
+    expect(tagOptions([d])).toEqual(["verification"]);
   });
 
   it("accepts only http(s) URLs with a host", () => {

@@ -3,20 +3,23 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { DefectsOverview } from "../api/types";
 
-interface Snapshot {
+export interface OverviewSnapshot {
   data: DefectsOverview | null;
   failed: boolean;
+  /** ข้อความ error จาก API (เฉพาะ failed) */
+  message?: string | null;
 }
+type Snapshot = OverviewSnapshot;
 
 /** ไม่ยิงซ้ำทุกการเปลี่ยนหน้า: badge เปลี่ยนเมื่อ vault เปลี่ยน ซึ่งไม่บ่อย */
 export const BADGE_MAX_AGE_MS = 60_000;
 
 let snapshot: Snapshot = { data: null, failed: false };
 let fetchedAt = 0;
-let inflight: Promise<void> | null = null;
+let inflight: Promise<Snapshot> | null = null;
 const listeners = new Set<() => void>();
 
 function emit(next: Snapshot): void {
@@ -33,24 +36,30 @@ function getSnapshot(): Snapshot {
   return snapshot;
 }
 
-/** หน้า /defects ส่งผลที่โหลดเองเข้ามา ให้ badge ตรงกับตัวเลขบนหน้าเสมอ */
-export function publishOverview(data: DefectsOverview | null, failed = false): void {
+function publish(next: Snapshot): Snapshot {
   fetchedAt = Date.now();
-  emit({ data, failed });
+  emit(next);
+  return next;
 }
 
-export function refreshOverview(force = false): void {
-  if (inflight) return;
-  if (!force && fetchedAt && Date.now() - fetchedAt < BADGE_MAX_AGE_MS) return;
-  inflight = api
+/**
+ * โหลด GET /api/defects ผ่าน store ที่เดียว — badge ใน nav และหน้า /defects ได้ผลเดียวกันเสมอ (review 9-4 N1):
+ * มี request ค้างอยู่ = คืน promise เดิม (ไม่ยิงซ้ำ); ยังสดและไม่ force = คืนค่าเดิม; หน้า /defects ใช้ force (resync ทุกครั้งที่เปิด)
+ */
+export function refreshOverview(force = false): Promise<Snapshot> {
+  if (inflight) return inflight;
+  if (!force && fetchedAt && Date.now() - fetchedAt < BADGE_MAX_AGE_MS) return Promise.resolve(snapshot);
+  const request: Promise<Snapshot> = api
     .get<DefectsOverview>("/api/defects")
     .then(
-      (data) => publishOverview(data),
-      () => publishOverview(null, true),
+      (data) => publish({ data, failed: false }),
+      (error: unknown) => publish({ data: null, failed: true, message: error instanceof ApiError ? error.message : null }),
     )
     .finally(() => {
-      inflight = null;
+      if (inflight === request) inflight = null;
     });
+  inflight = request;
+  return request;
 }
 
 export function resetOverviewStore(): void {
@@ -70,7 +79,7 @@ export function useDefectsBadge(): number | null {
   const location = useLocation();
   const { data, failed } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   useEffect(() => {
-    refreshOverview();
+    void refreshOverview();
   }, [location.pathname]);
   return failed ? null : badgeCount(data);
 }

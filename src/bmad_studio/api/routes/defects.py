@@ -32,7 +32,8 @@ def _availability(snapshot: VaultSnapshot, failed: int = 0) -> dict[str, Any]:
 
 def _context(request: Request, entries: list[dict[str, Any]]) -> defects.ProjectContext:
     paths: VedaPaths = request.app.state.bmad.paths
-    return defects.ProjectContext(paths, entries, request.app.state.settings.agent_memory_url)
+    settings = request.app.state.settings
+    return defects.ProjectContext(paths, entries, settings.agent_memory_url, settings.agent_memory_root)
 
 
 def _overview(request: Request) -> dict[str, Any]:

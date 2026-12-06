@@ -403,10 +403,13 @@ def memory_cli(memory_root: str | None) -> str:
 def record_command(memory_root: str | None, project: str = "<project>") -> str:
     """รูปคำสั่งบันทึก defect (คำสั่ง ``add lesson`` เดิม + tag ``defect``) — ค่าใน ``<…>`` ให้ผู้บันทึกแทนเอง.
 
+    tag ``defect-tracking`` (story 9-5) ทำให้ lesson ตรง topic ``defect-tracking`` ของ briefing ทุก agent — ไม่งั้น
+    lesson ที่ developer บันทึกจะไม่อยู่ใน briefing ของ reviewer (agent ไม่ตรง; ``tests/test_defect_briefing.py``).
+
     ``project`` ต้องเป็นชื่อที่ผ่าน ``valid_project_name`` แล้ว (มาจากทะเบียนโปรเจกต์) — ผู้เรียกเป็นคนตรวจ.
     """
     return (f'{memory_cli(memory_root)} add lesson --agent <agent> --project {project} --title "<short>" '
-            '--what "<what happened>" --cause "<root cause>" --rule "<rule next time>" --tags defect,<kind>')
+            '--what "<what happened>" --cause "<root cause>" --rule "<rule next time>" --tags defect,defect-tracking,<kind>')
 
 
 def defect_lines(memory_root: str | None = None, project: str = DEFAULT_RESOLVER_PROJECT) -> list[str]:
@@ -421,10 +424,14 @@ def defect_lines(memory_root: str | None = None, project: str = DEFAULT_RESOLVER
         "orchestrator บันทึกเมื่อผู้ใช้รายงาน defect",
         f"- บันทึกด้วยคำสั่งเดิม: `{record_command(memory_root)}`",
         "- exit code 3 = มี lesson คล้ายอยู่แล้ว: ถ้าเป็นเรื่องเดียวกันให้รันคำสั่งเดิมซ้ำพร้อม `--bump <path>` (ห้ามสร้างซ้ำ); "
-        "ต่างกันจริงจึงใช้ `--new`",
+        "ต่างกันจริงจึงใช้ `--new` — ห้ามแก้ note เดิมนอกจาก `--bump`: fix/verification ที่เกิดทีหลัง ให้เจ้าของ vault "
+        "เติมใน agent-memory UI",
         "- สถานะ: มี `## Verification` หรือ promote แล้ว = prevented; มี commit SHA ใน `## Fix` หรือ tag `fixed` = fixed; "
         "ไม่งั้น = open — ถ้าแก้แล้วตอนบันทึกให้เติม tag `fixed` และอ้าง commit SHA ใน `--what` (แอปทำลิงก์ fix ให้)",
-        "- ห้ามแก้ note เดิมนอกจาก `--bump`: fix/verification ที่เกิดทีหลัง ให้เจ้าของ vault เติมใน agent-memory UI",
+        "- กันซ้ำ: ตอน dispatch developer/reviewer ให้ orchestrator ระบุ topic `defect-tracking` ใน prompt (briefing "
+        "`--topic defect-tracking` มี rule ของ defect ของโปรเจกต์นั้น); rule ต้องเป็นขั้นตรวจที่ทำซ้ำได้ เช่น "
+        "\"build web แล้วเช็ค bundle hash ที่ served ก่อนรายงาน done\"; defect ที่ซ้ำ (seen ≥ 2) และยังไม่ promote "
+        "ให้คนหรือ orchestrator รัน `promote` ของ agent-memory (คำสั่งสำเร็จรูปอยู่ในหน้า Defects) — bmad-studio ไม่ promote เอง",
         f"- รายละเอียด: `{doc}`",
         *([f"- (ยังไม่ตั้ง `BMAD_STUDIO_AGENT_MEMORY_ROOT` ใน .env ของ bmad-studio — แทน `{MEMORY_ROOT_PLACEHOLDER}` "
            "ด้วย path ของ repo agent-memory)"] if memory_root is None else []),

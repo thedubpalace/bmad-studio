@@ -7,7 +7,8 @@
 - amendment N1 (review 9-1, 2026-12-05): เมื่อมี tag ``fixed`` ให้เก็บ SHA จาก ``## What happened`` เป็น ``fixRefs``
   ด้วย (เพราะ ``add lesson`` ของ CLI สร้างหัวข้อ ``## Fix`` ไม่ได้) — token ที่เป็นตัวเลขล้วน (วันที่/จำนวน) ไม่นับ;
   ลำดับสถานะไม่เปลี่ยน
-- :func:`record_command` สร้างคำสั่ง copy จาก config ที่เดียว (AD-17) — แอปไม่ execute
+- :func:`record_command` / :func:`promote_command` สร้างคำสั่ง copy จาก config ที่เดียว (AD-17) — แอปไม่ execute;
+  ส่วนใดไม่ปลอดภัย (root ไม่ตั้ง, segment ของ note path นอก allowlist, ชื่อโปรเจกต์ไม่อยู่ในทะเบียน) = ``None``
 """
 from __future__ import annotations
 
@@ -33,10 +34,15 @@ _GITHUB_REPO = re.compile(r"https://github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}
 _EVIDENCE = re.compile(r"(?<![A-Za-z0-9_.-])(reviews|retros)/([A-Za-z0-9._-]+)\.md(?!\.?[A-Za-z0-9_-])", re.ASCII)
 _EVIDENCE_NAME = re.compile(r"[A-Za-z0-9._-]+", re.ASCII)
 _EVIDENCE_KIND = {"reviews": "review", "retros": "retro"}
+#: segment ของ path note (สัมพัทธ์กับ vault) ที่ใส่ในคำสั่ง promote ได้ (AD-17)
+_NOTE_SEGMENT = re.compile(r"[A-Za-z0-9._-]+", re.ASCII)
+#: topic ค่าตั้งต้นของคำสั่ง promote (AD-17 [ASSUMPTION] — คนแก้ก่อนรันได้)
+PROMOTE_TOPIC = "defect-tracking"
 
 
 class DefectContext(Protocol):
     memory_url: str | None
+    memory_root: str | None
 
     def evidence_exists(self, project: str, relpath: str) -> bool: ...
 
@@ -52,6 +58,7 @@ class ProjectContext:
     paths: VedaPaths
     entries: list[dict[str, Any]]
     memory_url: str | None = None
+    memory_root: str | None = None
     _by_name: dict[str, dict[str, Any]] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -158,6 +165,7 @@ def classify(note: VaultNote, ctx: DefectContext) -> dict[str, Any]:
     seen = seen_count(fm.get("seen"))
     recurring = seen >= RECURRING_MIN_SEEN
     repo = ctx.repo_url(project) if known and project else None
+    needs_promote = recurring and not promoted
     created = iso(fm.get("created"))
     return {
         "id": note.path[:-3] if note.path.lower().endswith(".md") else note.path,
@@ -177,12 +185,14 @@ def classify(note: VaultNote, ctx: DefectContext) -> dict[str, Any]:
         "status": status,
         "recurring": recurring,
         "promoted": promoted,
-        "needsPromote": recurring and not promoted,
+        "needsPromote": needs_promote,
         "fixRefs": [{"sha": sha, "url": f"{repo}/commit/{sha}" if repo else None} for sha in shas],
         "evidence": [{"kind": kind, "path": path,
                       "exists": bool(known and project and ctx.evidence_exists(project, path))}
                      for kind, path in evidence_refs(record)],
         "memoryUrl": ctx.memory_url,
+        # คำสั่งมีเฉพาะ defect ที่ "Ready to promote" และโปรเจกต์อยู่ในทะเบียน (ชื่อจากทะเบียน, AD-17)
+        "promoteCommand": promote_command(ctx.memory_root, note.path, project) if needs_promote and known else None,
     }
 
 
@@ -264,5 +274,29 @@ def record_command(memory_root: str | None, project: str | None = None) -> str |
         return None
 
 
-__all__ = ["RECURRING_MIN_SEEN", "TOP_RECURRING", "DefectContext", "ProjectContext", "classify", "defects_from",
+def safe_note_path(note_path: object) -> str | None:
+    """path ของ note สัมพัทธ์กับ vault ที่ใส่ในคำสั่งได้ หรือ ``None``: ทุก segment ตรง ``^[A-Za-z0-9._-]+$``, ไม่มี
+    ``.``/``..``/segment ว่าง (path absolute หรือ ``//``), segment ไม่ขึ้นต้นด้วย ``-`` (กลายเป็น option) และลงท้าย ``.md``."""
+    if not isinstance(note_path, str) or not note_path.endswith(".md"):
+        return None
+    parts = note_path.split("/")
+    ok = all(_NOTE_SEGMENT.fullmatch(seg) and seg not in (".", "..") and not seg.startswith("-") for seg in parts)
+    return note_path if ok else None
+
+
+def promote_command(memory_root: str | None, note_path: object, project: object) -> str | None:
+    """คำสั่ง promote ให้ copy (REQ-072, AD-17): ``node "<root>/cli.js" promote <note> --topic defect-tracking
+    --project <name>`` — ``None`` เมื่อไม่ได้ตั้ง root, root/note path/ชื่อโปรเจกต์ไม่ปลอดภัย (ผู้เรียกส่งเฉพาะชื่อที่อยู่ใน
+    ทะเบียนโปรเจกต์). แอปไม่ execute คำสั่งนี้."""
+    path = safe_note_path(note_path)
+    if memory_root is None or path is None or not valid_project_name(project):
+        return None
+    try:
+        cli = claude_md.memory_cli(memory_root)
+    except ValueError:
+        return None
+    return f"{cli} promote {path} --topic {PROMOTE_TOPIC} --project {project}"
+
+
+__all__ = ["PROMOTE_TOPIC", "promote_command", "safe_note_path", "RECURRING_MIN_SEEN", "TOP_RECURRING", "DefectContext", "ProjectContext", "classify", "defects_from",
            "collect", "evidence_refs", "fix_shas", "github_repo", "iso", "record_command", "seen_count", "summarize"]

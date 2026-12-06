@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import { api, ApiError } from "../api/client";
 import type { DefectProjectRow, DefectsOverview, DefectTopItem } from "../api/types";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
@@ -11,7 +10,7 @@ import { en } from "../i18n/en";
 import { relativeTime } from "./filters";
 import { COLUMNS, type ColumnKey, DEFAULT_SORT, defectHref, nextSort, projectHref, type SortState, sortRows,
   visibleRows } from "./overview";
-import { publishOverview } from "./overviewStore";
+import { refreshOverview } from "./overviewStore";
 import { DefectStatusBadge, ErrorBanner, MonoBlock, PartialBanner, RecurringFlag, SeenBadge, UnavailableBanner } from "./parts";
 
 type State =
@@ -228,16 +227,11 @@ export function DefectsOverviewPage() {
     };
     set({ kind: "loading", slow: false });
     const slowTimer = window.setTimeout(() => set((s) => (s.kind === "loading" ? { kind: "loading", slow: true } : s)), 400);
-    try {
-      const data = await api.get<DefectsOverview>("/api/defects");
-      if (id === requestId.current) publishOverview(data); // badge ใน nav ใช้ผลเดียวกับหน้า
-      set({ kind: "ready", data });
-    } catch (error) {
-      if (id === requestId.current) publishOverview(null, true);
-      set({ kind: "error", message: error instanceof ApiError ? error.message : en.errors.unexpected });
-    } finally {
-      window.clearTimeout(slowTimer);
-    }
+    // ผ่าน store เดียวกับ badge (review 9-4 N1): request ที่ค้างอยู่ถูกใช้ร่วม ไม่มี fetch ซ้ำ/แข่งกัน
+    const result = await refreshOverview(true);
+    window.clearTimeout(slowTimer);
+    if (result.data) set({ kind: "ready", data: result.data });
+    else set({ kind: "error", message: result.message || en.errors.unexpected });
   }, []);
 
   useEffect(() => {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DefectProjectRow, DefectsOverview, DefectSummary } from "../api/types";
 import { DefectsOverviewPage } from "./DefectsOverviewPage";
-import { badgeCount, resetOverviewStore } from "./overviewStore";
+import { badgeCount, refreshOverview, resetOverviewStore, useDefectsBadge } from "./overviewStore";
 import { DEFAULT_SORT, nextSort, sortRows, visibleRows } from "./overview";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -116,6 +116,56 @@ describe("DefectsOverviewPage", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
   }
+
+  function BadgeProbe() {
+    const n = useDefectsBadge();
+    return <output data-testid="badge">{n ?? "none"}</output>;
+  }
+
+  async function renderWithBadge() {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/defects"]}>
+          <BadgeProbe />
+          <Routes>
+            <Route path="/defects" element={<DefectsOverviewPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+
+  it("opening /defects with a stale store makes one request shared by the page and the badge (review 9-4 N1)", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: payload() }));
+    await renderWithBadge();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("[data-testid='badge']")?.textContent).toBe("3");
+    expect(container.querySelector(".defects-stat--recurring dd")?.textContent).toBe("3");
+  });
+
+  it("opening /defects with a fresh store still resyncs once, and Retry goes through the store", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, data: payload({ summary: summary({ needsPromoteCount: 1 }) }) }));
+    await act(async () => {
+      await refreshOverview();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(json(500, { ok: false, error: { code: "internal", message: "boom" } }));
+    await renderWithBadge();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(container.querySelector("[role='alert']")).not.toBeNull();
+    expect(container.querySelector("[data-testid='badge']")?.textContent).toBe("none");
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, data: payload() }));
+    await click(Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Retry"));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(container.querySelector("[data-testid='badge']")?.textContent).toBe("3");
+    expect(container.querySelector(".defects-stat--recurring dd")?.textContent).toBe("3");
+  });
 
   const text = () => container.textContent ?? "";
   const bodyRows = () => Array.from(container.querySelectorAll(".defects-table tbody tr"))

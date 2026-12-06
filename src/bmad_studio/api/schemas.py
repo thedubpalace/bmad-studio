@@ -830,6 +830,7 @@ class Defect(BaseModel):
     fixRefs: list[FixRef]
     evidence: list[DefectEvidence]
     memoryUrl: str | None = None
+    promoteCommand: str | None = None
 
 
 class DefectCounts(BaseModel):

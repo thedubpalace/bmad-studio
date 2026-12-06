@@ -57,8 +57,11 @@ export function isDefault(filters: DefectFilters): boolean {
 }
 
 /** tag ``defect`` อยู่ในทุกรายการ (เป็นเกณฑ์ที่ทำให้เป็น defect) จึงไม่แสดงเป็น chip/ตัวเลือก */
+/** tag ของ convention (``defect`` + ``defect-tracking`` ที่คำสั่ง record เติมเพื่อให้เข้า briefing — story 9-5) ไม่ใช่ "ชนิด" */
+const CONVENTION_TAGS = new Set(["defect", "defect-tracking"]);
+
 export function displayTags(defect: Defect): string[] {
-  return defect.tags.filter((tag) => tag.toLowerCase() !== "defect");
+  return defect.tags.filter((tag) => !CONVENTION_TAGS.has(tag.toLowerCase()));
 }
 
 export function tagOptions(defects: Defect[]): string[] {

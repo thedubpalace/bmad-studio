@@ -307,6 +307,7 @@ export interface Defect {
   fixRefs: Array<FixRef>;
   evidence: Array<DefectEvidence>;
   memoryUrl?: string | null;
+  promoteCommand?: string | null;
 }
 
 export interface DefectAvailability {

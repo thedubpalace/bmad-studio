@@ -596,6 +596,32 @@
   font-size: var(--fs-14);
 }
 
+/* Promote hint (REQ-072): warn tint ทั้งกล่อง ไม่ใช้ side-stripe; คำสั่งจาก backend เท่านั้น */
+.defect-promote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  max-width: 68ch;
+  padding: var(--s-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in oklab, var(--warn) 35%, transparent);
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
+}
+
+.defect-promote__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-14);
+  font-weight: 650;
+  color: var(--warn);
+}
+
+.defect-promote__hint {
+  font-size: var(--fs-14);
+}
+
 /* ---------- Breakpoints ---------- */
 @media (max-width: 639px) {
   .defect-filters__more {

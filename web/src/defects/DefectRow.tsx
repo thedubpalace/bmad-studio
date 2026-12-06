@@ -61,6 +61,22 @@ function Prose({ text }: { text: string | null | undefined }) {
   );
 }
 
+/** "Ready to promote" (REQ-072 b/c, AD-17): คำสั่งสำเร็จรูปจาก backend เท่านั้น — null (ส่วนใดไม่ปลอดภัย) = ไม่แสดง;
+ *  แอปไม่ execute คำสั่ง แค่ให้ copy */
+function PromoteHint({ defect }: { defect: Defect }) {
+  if (!defect.needsPromote || !defect.promoteCommand) return null;
+  return (
+    <section className="defect-promote" aria-label={en.defects.promoteTitle}>
+      <h3 className="defect-promote__title">
+        <Icon name="repeat" size={16} />
+        <span>{en.defects.promoteTitle}</span>
+      </h3>
+      <MonoBlock text={defect.promoteCommand} what={en.defects.promoteWhat} />
+      <p className="defect-promote__hint muted">{en.defects.promoteHint}</p>
+    </section>
+  );
+}
+
 export function DefectDetail({ defect, id }: { defect: Defect; id: string }) {
   const memoryUrl = safeExternalUrl(defect.memoryUrl);
   const project = defect.project ?? "";
@@ -70,6 +86,7 @@ export function DefectDetail({ defect, id }: { defect: Defect; id: string }) {
         {defect.rule ? <p className="defect-prose defect-prose--rule">{defect.rule}</p>
           : <p className="defect-field__empty muted">{en.defects.notRecorded}</p>}
       </Field>
+      <PromoteHint defect={defect} />
       <Field label={en.defects.cause}>
         {defect.cause ? <p className="defect-prose">{defect.cause}</p>
           : <p className="defect-field__empty muted">{en.defects.notRecorded}</p>}

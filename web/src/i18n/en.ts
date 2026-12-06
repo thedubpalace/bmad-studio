@@ -641,6 +641,9 @@ export const en = {
     lastSeenUnknown: "Last seen: unknown",
     recurringNotPromoted: "Recurring · not promoted",
     recurringPromoted: "Recurring · promoted",
+    promoteTitle: "Ready to promote — run in a terminal:",
+    promoteHint: "Turns this recurring defect into a standing strategy in agent-memory. bmad-studio never runs it for you.",
+    promoteWhat: "promote command",
     rule: "Rule",
     cause: "Cause",
     what: "What happened",
@@ -724,7 +727,6 @@ export const en = {
     never: "—",
     chip: (label: string, n: number) => `${label} ${n}`,
     emptyTitle: "No defects recorded yet",
-    hiddenRows: (n: number) => `${n} ${n === 1 ? "project has" : "projects have"} no defects`,
   },
   empty: {
     agents: { title: "No agents yet", body: "Agents in .claude/agents will appear here" },

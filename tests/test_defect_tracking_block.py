@@ -57,7 +57,7 @@ def test_block_content_with_configured_root() -> None:
     lines = cm.defect_lines(MEMORY)
     assert 5 <= len(bullets(lines)) <= 8
     text = "\n".join(lines)
-    assert f'node "{MEMORY}/cli.js" add lesson' in text and "--tags defect,<kind>" in text
+    assert f'node "{MEMORY}/cli.js" add lesson' in text and "--tags defect,defect-tracking,<kind>" in text
     assert "--bump <path>" in text and "C:/Users/thedu/code/bmad-studio/docs/defect-tracking.md" in text
     assert cm.MEMORY_ROOT_PLACEHOLDER not in text
 
@@ -236,3 +236,14 @@ def test_fix_and_verification_sections() -> None:
 def test_unparseable_notes_raise(text: str) -> None:
     with pytest.raises(dc.LessonParseError):
         dc.parse_lesson(text)
+
+
+# -- story 9-5: dispatch topic + ตัวอย่าง verification ที่ทำซ้ำได้ (REQ-072) -----------------------------------------
+
+@pytest.mark.parametrize("root", [MEMORY, None])
+def test_block_and_doc_tell_orchestrator_to_dispatch_with_defect_tracking_topic(root: str | None) -> None:
+    for text in ("\n".join(cm.defect_lines(root)), DOC.read_text(encoding="utf-8")):
+        assert "topic `defect-tracking`" in text and "developer/reviewer" in text
+        assert "build web แล้วเช็ค bundle hash ที่ served ก่อนรายงาน done" in text
+        assert "`promote`" in text or " promote " in text
+        assert "--tags defect,defect-tracking,<kind>" in text or "--tags defect,defect-tracking," in text

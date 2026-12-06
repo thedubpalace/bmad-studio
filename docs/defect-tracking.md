@@ -26,8 +26,12 @@ bmad-studio อ่าน vault แบบอ่านอย่างเดีย�
 ```
 node "<AGENT_MEMORY_ROOT>/cli.js" add lesson --agent <agent> --project <project> \
   --title "<short>" --what "<what happened>" --cause "<root cause>" --rule "<rule next time>" \
-  --tags defect,<kind>
+  --tags defect,defect-tracking,<kind>
 ```
+
+- tag `defect-tracking` ทำให้ lesson ตรง topic `defect-tracking` ของ briefing **ทุก agent** — ถ้ามีแค่ `defect`
+  lesson ที่ developer บันทึก (`--agent developer`) จะไม่อยู่ใน briefing ของ reviewer (agent ไม่ตรง) ดูหัวข้อ
+  "Briefing และ promote" ด้านล่าง
 
 - `<AGENT_MEMORY_ROOT>` = ค่า `BMAD_STUDIO_AGENT_MEMORY_ROOT` ใน `.env` ของ bmad-studio (block `defect-tracking`
   ใน CLAUDE.md ใส่ path จริงให้เมื่อตั้งค่าแล้ว)
@@ -64,6 +68,21 @@ fix/verification ที่เกิด **หลัง** บันทึก ใ�
 และ: `seen` จาก frontmatter (ไม่มี/ผิดรูป = 1); `recurring` เมื่อ `seen >= 2`; recurring ที่ยังไม่ promote =
 "ควร promote" — การ promote ทำโดยคนหรือ orchestrator ด้วย `promote` ของ agent-memory เท่านั้น
 หลักฐาน (`reviews/<name>.md`, `retros/<name>.md`) ที่อ้างใน note ถูกจับและชี้ไปยัง `.veda/projects/<project>/`
+
+## Briefing และ promote (REQ-072)
+
+- **ตอน dispatch developer/reviewer ให้ orchestrator ใส่ topic `defect-tracking`** ใน prompt
+  (agent อ่าน `node "<AGENT_MEMORY_ROOT>/cli.js" briefing --agent <agent> --project <project> --topic defect-tracking`)
+  — rule ของ defect ของโปรเจกต์นั้นอยู่ใน briefing ของทั้ง developer และ reviewer
+- rule ของ defect ต้องชี้ไปยังขั้นตรวจที่ทำซ้ำได้ (คำสั่ง/test/checklist) ตัวอย่าง:
+  **"build web แล้วเช็ค bundle hash ที่ served ก่อนรายงาน done"** — `npm --prefix web run build` แล้วเทียบชื่อไฟล์
+  `assets/index-<hash>.js` ใน `index.html` ที่ `http://127.0.0.1:5024/` เสิร์ฟ ก่อน/หลังแก้
+- defect ที่ซ้ำ (seen ≥ 2) และยังไม่ promote แสดงในหน้า Defects ว่า "Ready to promote" พร้อมคำสั่งให้ copy:
+  `node "<AGENT_MEMORY_ROOT>/cli.js" promote lessons/<file>.md --topic defect-tracking --project <project>`
+  (backend สร้างคำสั่ง; ไม่แสดงเมื่อ path ของ note หรือชื่อโปรเจกต์มีอักขระนอก `A-Z a-z 0-9 . _ -`) — คนหรือ
+  orchestrator เป็นคนรัน bmad-studio ไม่ execute; strategy ที่ได้ใช้ scope project/agent ของ lesson เดิม
+- ตรวจซ้ำได้ด้วย `tests/test_defect_briefing.py` (สร้าง vault ชั่วคราว บันทึกด้วยคำสั่งข้างบน แล้วเช็ค briefing
+  ของ developer/reviewer ทั้งก่อนและหลัง promote — ไม่แตะ vault จริง)
 
 ## ตัวอย่าง
 

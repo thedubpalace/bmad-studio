@@ -58,7 +58,7 @@ def test_overview(studio: Studio) -> None:
     assert s["totals"]["total"] == 3 and s["totals"]["open"] == 2 and s["totals"]["fixed"] == 1
     assert [r["project"] for r in s["projects"]] == ["alpha", "beta", "ghost"]
     assert s["needsPromoteCount"] == 1 and s["topRecurring"][0]["title"] == "Alpha open"
-    assert data["recordCommand"].endswith("--tags defect,<kind>") and "--project <project>" in data["recordCommand"]
+    assert data["recordCommand"].endswith("--tags defect,defect-tracking,<kind>") and "--project <project>" in data["recordCommand"]
     assert data["memoryUrl"] == "http://127.0.0.1:5022"
 
 
@@ -72,6 +72,10 @@ def test_project_list(studio: Studio) -> None:
     assert items["Alpha open"]["evidence"] == [{"kind": "review", "path": "reviews/1-1-a.md", "exists": True}]
     assert items["Alpha fixed"]["fixRefs"] == [{"sha": SHORT, "url": f"https://github.com/o/alpha/commit/{SHORT}"}]
     assert items["Alpha open"]["needsPromote"] is True and items["Alpha open"]["memoryUrl"]
+    root = studio.settings.agent_memory_root
+    assert items["Alpha open"]["promoteCommand"] == (
+        f'node "{root}/cli.js" promote lessons/a.md --topic defect-tracking --project alpha')
+    assert items["Alpha fixed"]["promoteCommand"] is None  # seen 1
     assert "--project alpha " in data["recordCommand"]
     empty = studio.client.get("/api/projects/beta/defects").json()["data"]
     assert empty["defects"] == [] and empty["summary"]["total"] == 0
