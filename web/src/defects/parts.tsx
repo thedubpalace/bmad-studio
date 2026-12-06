@@ -1,7 +1,7 @@
 // ชิ้นส่วนเล็กของหน้า Defects — ข้อความทั้งหมดเป็น text node (AD-17: ข้อความ lesson เป็น untrusted)
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { Defect } from "../api/types";
+import type { Defect, DefectAvailability } from "../api/types";
 import { Icon, type IconName } from "../components/Icon";
 import { en } from "../i18n/en";
 
@@ -88,5 +88,57 @@ export function ExternalLink({ href, children, className, label }: {
       <Icon name="external" size={16} />
       <span className="sr-only"> {en.defects.newTab}</span>
     </a>
+  );
+}
+
+/** vault ไม่พร้อม (AD-17): warn ไม่ใช่ danger และไม่มีตัวเลข — ใช้ทั้งหน้าโปรเจกต์และ /defects */
+export function UnavailableBanner({ availability, onRetry }: { availability: DefectAvailability; onRetry: () => void }) {
+  const reason = availability.reason ? en.defects.unavailableReason[availability.reason] ?? availability.reason : null;
+  return (
+    <div className="banner banner--warn defects-banner defects-banner--unavailable" role="status">
+      <Icon name="alert" size={18} />
+      <div className="defects-banner__body">
+        <p className="banner__title">{en.defects.unavailableTitle}</p>
+        {reason ? <p>{reason}</p> : null}
+        <p className="muted">{en.defects.unavailableFix}</p>
+        {availability.vaultPath ? (
+          <p className="defects-banner__path">
+            <span className="muted">{en.defects.vaultPath}: </span>
+            <span className="mono">{availability.vaultPath}</span>
+          </p>
+        ) : null}
+      </div>
+      <div className="banner__actions">
+        <button type="button" className="button button--secondary" onClick={onRetry}>{en.errors.retry}</button>
+      </div>
+    </div>
+  );
+}
+
+/** เรียก API ไม่สำเร็จ (5xx/network) ≠ unavailable */
+export function ErrorBanner({ title, detail, onRetry }: { title: string; detail?: string | null; onRetry?: () => void }) {
+  return (
+    <div className="banner banner--danger defects-banner" role="alert">
+      <Icon name="alert" size={18} />
+      <p>
+        <span className="banner__title">{title}</span>
+        {detail ? <span className="defects-banner__detail">{detail}</span> : null}
+      </p>
+      {onRetry ? (
+        <div className="banner__actions">
+          <button type="button" className="button button--secondary" onClick={onRetry}>{en.errors.retry}</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function PartialBanner({ availability }: { availability: DefectAvailability }) {
+  if (availability.state !== "partial" || availability.unreadable <= 0) return null;
+  return (
+    <p className="banner defects-banner defects-banner--partial" role="status">
+      <Icon name="alert" size={18} />
+      <span>{en.defects.partial(availability.unreadable)}</span>
+    </p>
   );
 }

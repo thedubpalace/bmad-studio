@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { type ReactNode, useState } from "react";
+import { createPortal } from "react-dom";
+import { NavLink, useLocation } from "react-router";
 
 import { useSession } from "../auth/SessionContext";
 import { GitBadge } from "../changes/GitBadge";
+import { useDefectsBadge } from "../defects/overviewStore";
+import { Sheet } from "../flows/FlowEditor";
 import { en } from "../i18n/en";
 import { Icon, type IconName } from "./Icon";
 import { CsrfBanner } from "./SessionDialogs";
@@ -22,6 +25,49 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/bmad", label: en.nav.bmad, icon: "bmad" },
   { to: "/changes", label: en.nav.changes, icon: "changes" },
 ];
+
+// รายการที่ 6 (design.md Addendum — Defect tracking): sidebar desktop เท่านั้น; มือถืออยู่ในเมนู More (tab bar คง 5 ช่อง)
+export const DEFECTS_ITEM: NavItem = { to: "/defects", label: en.nav.defects, icon: "shield" };
+
+/** badge = needsPromoteCount จาก API เมื่อ > 0; null (unavailable/error/0) = ไม่แสดงอะไร — ไม่มี 0 ปลอม */
+function NavBadge({ count }: { count: number | null }) {
+  if (count === null) return null;
+  return (
+    <span className="nav-badge mono" aria-label={en.nav.defectsBadge(count)} role="img">
+      <span aria-hidden="true">{count}</span>
+    </span>
+  );
+}
+
+function MoreMenu({ badge }: { badge: number | null }) {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const active = pathname === DEFECTS_ITEM.to || pathname.startsWith(`${DEFECTS_ITEM.to}/`);
+  return (
+    <>
+      <button type="button" className={`icon-button more-button${active ? " more-button--active" : ""}`}
+              aria-haspopup="dialog" aria-expanded={open} aria-label={en.nav.moreLabel(badge)} onClick={() => setOpen(true)}>
+        <Icon name="more" />
+        {badge !== null ? <span className="more-button__dot" aria-hidden="true" /> : null}
+      </button>
+      {open
+        ? createPortal(
+            // portal: topbar เป็น .glass (backdrop-filter) — overlay fixed ข้างในจะไม่เต็มจอ
+            <Sheet title={en.nav.moreTitle} onClose={() => setOpen(false)} mono={false}>
+              <nav className="more-menu" aria-label={en.nav.more}>
+                <NavLink to={DEFECTS_ITEM.to} className={navClass} onClick={() => setOpen(false)}>
+                  <Icon name={DEFECTS_ITEM.icon} />
+                  <span>{DEFECTS_ITEM.label}</span>
+                  <NavBadge count={badge} />
+                </NavLink>
+              </nav>
+            </Sheet>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
 
 function navClass({ isActive }: { isActive: boolean }) {
   return isActive ? "nav-item nav-item--active" : "nav-item";
@@ -64,6 +110,7 @@ function UserBlock() {
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const { logout } = useSession();
+  const defectsBadge = useDefectsBadge();
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -78,6 +125,11 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               <span>{item.label}</span>
             </NavLink>
           ))}
+          <NavLink to={DEFECTS_ITEM.to} className={navClass}>
+            <Icon name={DEFECTS_ITEM.icon} />
+            <span>{DEFECTS_ITEM.label}</span>
+            <NavBadge count={defectsBadge} />
+          </NavLink>
         </nav>
         <div className="sidenav__footer">
           <GitBadge />
@@ -91,6 +143,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         <div className="topbar__actions">
           <GitBadge />
           <ReviewLink compact />
+          <MoreMenu badge={defectsBadge} />
           <button type="button" className="icon-button" onClick={() => void logout()} aria-label={en.nav.logout}>
             <Icon name="logout" />
           </button>

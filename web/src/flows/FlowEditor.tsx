@@ -59,6 +59,8 @@ export interface FlowEditorSource {
   backTo: { href: string; label: string };
   /** ข้อความเตือนเพิ่มเหนือ editor (เช่น "กระทบทุกโปรเจกต์ที่ไม่ override") */
   notice?: (view: EditorView) => ReactNode;
+  /** แท็บใต้ชื่อ (เช่น Status | Flow | Defects ของโปรเจกต์ — review 9-3 N2) */
+  tabs?: ReactNode;
   /** ป้ายที่มา (ค่าตั้งต้น: "สืบทอดจาก default · ปรับเอง N จุด") */
   sourceLabel?: (overrides: number, view: EditorView) => string;
 }
@@ -225,7 +227,9 @@ function ConfirmWarning({ codes, warnings, onCancel, onConfirm }: {
   );
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children, mono = true }: {
+  title: string; onClose: () => void; children: ReactNode; mono?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(ref, true, onClose);
@@ -233,7 +237,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     <div className="overlay overlay--sheet" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className="sheet surface-solid" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="sheet__head">
-          <h2 id={titleId} className="sheet__title mono">{title}</h2>
+          <h2 id={titleId} className={mono ? "sheet__title mono" : "sheet__title"}>{title}</h2>
           <button type="button" className="icon-button sheet__close" onClick={onClose} aria-label={en.flowEditor.close} data-autofocus>
             <Icon name="cross" />
           </button>
@@ -795,6 +799,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
     return (
       <section className="panel glass" aria-busy="true" aria-live="polite">
         <h2 className="flow-head__name mono">{source.title}</h2>
+        {source.tabs}
         {load.slow ? <p className="muted">{en.flowEditor.loading}</p> : null}
       </section>
     );
@@ -805,6 +810,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
     return (
       <section className="panel surface-solid error-panel" role="alert">
         <Link className="flow-head__back" to={source.backTo.href}>← {source.backTo.label}</Link>
+        {source.tabs}
         <p className="error-panel__title"><Icon name="alert" /> <span>{notFound ? en.flowEditor.notFound : en.flowEditor.loadFailed}</span></p>
         {!notFound ? (
           <>
@@ -983,6 +989,7 @@ export function FlowEditor({ source }: { source: FlowEditorSource }) {
       <div className="flow-editor__head panel glass">
         <Link className="flow-head__back" to={source.backTo.href}>← {source.backTo.label}</Link>
         <h2 id="flow-editor-title" className="flow-head__name">{source.title}</h2>
+        {source.tabs}
         {source.notice ? source.notice(view) : null}
         <div className="flow-editor__bar">
           <div className="segmented" role="group" aria-label={en.flowEditor.trackLabel}>

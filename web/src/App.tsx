@@ -10,6 +10,7 @@ import { EmptyState } from "./components/EmptyState";
 import { SessionExpiredModal } from "./components/SessionDialogs";
 import { en } from "./i18n/en";
 import { ConfigEditor } from "./bmad/ConfigEditor";
+import { DefectsOverviewPage } from "./defects/DefectsOverviewPage";
 import { ProjectDefectsPage } from "./defects/ProjectDefectsPage";
 import { SkillCatalog } from "./bmad/SkillCatalog";
 import { SkillDetail } from "./bmad/SkillDetail";
@@ -165,6 +166,14 @@ export function App() {
           }
         />
         <Route path="/bmad/*" element={<Section title={en.nav.bmad} empty={en.empty.bmad} />} />
+        <Route
+          path="/defects"
+          element={
+            <AppShell title={en.nav.defects}>
+              <DefectsOverviewPage />
+            </AppShell>
+          }
+        />
         <Route
           path="/changes/review"
           element={

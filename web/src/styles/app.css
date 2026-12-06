@@ -173,6 +173,8 @@ a:where(:not([class])),
 }
 
 .topbar__title {
+  /* basis 0: the title gives up width first, so the actions (git badge, More, sign out) keep their labels on one line */
+  flex: 1 1 0;
   font-size: var(--fs-20);
   min-width: 0;
   overflow: hidden;
@@ -1484,4 +1486,45 @@ a:where(:not([class])),
   gap: var(--s-2);
   margin: var(--s-2) 0 0;
   font-weight: 600;
+}
+
+/* ---------- Defects nav badge + mobile More menu (REQ-074, design.md Addendum — นำทาง) ---------- */
+.nav-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--s-2);
+  border-radius: 999px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 18%, transparent);
+  border: 1px solid color-mix(in oklab, var(--warn) 40%, transparent);
+}
+
+.more-button {
+  position: relative;
+}
+
+.more-button--active {
+  border-color: var(--accent);
+}
+
+.more-button__dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.more-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
 }

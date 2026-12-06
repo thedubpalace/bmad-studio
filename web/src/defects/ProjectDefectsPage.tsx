@@ -1,7 +1,7 @@
 // หน้า /p/<name>/defects (REQ-074, design.md Addendum — ProjectDefectsPage): อ่านอย่างเดียว ไม่มีปุ่มเขียน vault
 // ข้อมูล/สถานะทั้งหมดมาจาก GET /api/projects/{name}/defects (AD-16/17) — หน้านี้แค่กรอง/เรียง/แสดง
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { api, ApiError } from "../api/client";
 import type { ProjectDefects } from "../api/types";
@@ -13,7 +13,7 @@ import { DefectRow } from "./DefectRow";
 import { FilterBar } from "./FilterBar";
 import { agentOptions, applyFilters, DEFAULT_FILTERS, type DefectFilters, isDefault, parseFilters, safeExternalUrl,
   tagOptions, writeFilters } from "./filters";
-import { ExternalLink, MonoBlock } from "./parts";
+import { ErrorBanner, ExternalLink, MonoBlock, PartialBanner, UnavailableBanner } from "./parts";
 
 type State =
   | { kind: "loading"; slow: boolean }
@@ -65,7 +65,8 @@ function Header({ name, memoryUrl, count }: { name: string; memoryUrl: string | 
 
 export function ProjectDefectsPage() {
   const { name = "" } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const { hash } = useLocation();
   const [state, setState] = useState<State>({ kind: "loading", slow: false });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -102,27 +103,37 @@ export function ProjectDefectsPage() {
   const defects = state.kind === "ready" ? state.data.defects ?? null : null;
 
   // deep link #<id>: ขยายแถวนั้นแล้วเลื่อนไปหา
-  useEffect(() => {
-    if (!defects || !hash) return;
-    let target: string;
+  const target = useMemo(() => {
+    if (!hash) return null;
     try {
-      target = decodeURIComponent(hash.slice(1));
+      return decodeURIComponent(hash.slice(1));
     } catch {
-      return;
+      return null;
     }
-    if (!defects.some((d) => d.id === target)) return;
+  }, [hash]);
+  const [reveal, setReveal] = useState(0); // เพิ่มเมื่อกด "Show it" เพื่อเลื่อนไปหาแถวอีกครั้งหลังล้าง filter
+
+  useEffect(() => {
+    if (!defects || !target || !defects.some((d) => d.id === target)) return;
     setExpanded((prev) => (prev.has(target) ? prev : new Set(prev).add(target)));
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(target)?.scrollIntoView?.({ block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [defects, hash]);
+  }, [defects, target, reveal]);
 
   const shown = useMemo(() => (defects ? applyFilters(defects, filters) : []), [defects, filters]);
   const tags = useMemo(() => (defects ? tagOptions(defects) : []), [defects]);
   const agents = useMemo(() => (defects ? agentOptions(defects) : []), [defects]);
 
-  const setFilters = (next: DefectFilters) => setParams(writeFilters(next, params), { replace: true, preventScrollReset: true });
+  // 9-3 review N3: แถวที่ deep link ชี้ถูก filter ซ่อน → บอกผู้ใช้และให้ล้าง filter ที่ซ่อน (คง sort ไว้)
+  const hiddenTarget = Boolean(target && defects?.some((d) => d.id === target) && !shown.some((d) => d.id === target));
+
+  // keep #<id> when filters change (setSearchParams drops the hash, which lost the deep link — review 9-3 N3)
+  const setFilters = (next: DefectFilters) => {
+    const search = writeFilters(next, params).toString();
+    navigate({ search: search ? `?${search}` : "", hash }, { replace: true, preventScrollReset: true });
+  };
   const toggle = (id: string) => setExpanded((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id);
@@ -153,18 +164,8 @@ export function ProjectDefectsPage() {
     return (
       <section className="panel glass defects-page" aria-labelledby="defects-title">
         {header}
-        <div className="banner banner--danger defects-banner" role="alert">
-          <Icon name="alert" size={18} />
-          <p>
-            <span className="banner__title">{state.notFound ? en.defects.notFound : en.defects.errorTitle}</span>
-            {!state.notFound ? <span className="defects-banner__detail">{state.message}</span> : null}
-          </p>
-          {!state.notFound ? (
-            <div className="banner__actions">
-              <button type="button" className="button button--secondary" onClick={() => void load()}>{en.errors.retry}</button>
-            </div>
-          ) : null}
-        </div>
+        <ErrorBanner title={state.notFound ? en.defects.notFound : en.defects.errorTitle}
+                     detail={state.notFound ? null : state.message} onRetry={state.notFound ? undefined : () => void load()} />
       </section>
     );
   }
@@ -172,37 +173,15 @@ export function ProjectDefectsPage() {
   const { availability } = state.data;
   if (availability.state === "unavailable" || !defects) {
     // vault ไม่พร้อม: ไม่ใช่ error และไม่แสดงตัวเลข (AD-17) — กระทบเฉพาะส่วน Defects
-    const reason = availability.reason ? en.defects.unavailableReason[availability.reason] ?? availability.reason : null;
     return (
       <section className="panel glass defects-page" aria-labelledby="defects-title">
         {header}
-        <div className="banner banner--warn defects-banner defects-banner--unavailable" role="status">
-          <Icon name="alert" size={18} />
-          <div className="defects-banner__body">
-            <p className="banner__title">{en.defects.unavailableTitle}</p>
-            {reason ? <p>{reason}</p> : null}
-            <p className="muted">{en.defects.unavailableFix}</p>
-            {availability.vaultPath ? (
-              <p className="defects-banner__path">
-                <span className="muted">{en.defects.vaultPath}: </span>
-                <span className="mono">{availability.vaultPath}</span>
-              </p>
-            ) : null}
-          </div>
-          <div className="banner__actions">
-            <button type="button" className="button button--secondary" onClick={() => void load()}>{en.errors.retry}</button>
-          </div>
-        </div>
+        <UnavailableBanner availability={availability} onRetry={() => void load()} />
       </section>
     );
   }
 
-  const partial = availability.state === "partial" && availability.unreadable > 0 ? (
-    <p className="banner defects-banner defects-banner--partial" role="status">
-      <Icon name="alert" size={18} />
-      <span>{en.defects.partial(availability.unreadable)}</span>
-    </p>
-  ) : null;
+  const partial = <PartialBanner availability={availability} />;
 
   if (defects.length === 0) {
     return (
@@ -226,6 +205,20 @@ export function ProjectDefectsPage() {
       {partial}
       <FilterBar value={filters} onChange={setFilters} tags={tags} agents={agents} />
       <p className="sr-only" aria-live="polite">{en.defects.liveShown(shown.length)}</p>
+      {hiddenTarget ? (
+        <div className="banner defects-banner defects-hidden-target" role="status">
+          <Icon name="filter" size={18} />
+          <p>{en.defects.hiddenByFilters}</p>
+          <div className="banner__actions">
+            <button type="button" className="button button--secondary" onClick={() => {
+              setFilters({ ...DEFAULT_FILTERS, sort: filters.sort });
+              setReveal((n) => n + 1);
+            }}>
+              {en.defects.showIt}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {shown.length === 0 ? (
         <div className="defects-nomatch">
           <p>{en.defects.noMatch}</p>

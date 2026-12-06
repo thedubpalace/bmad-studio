@@ -155,6 +155,14 @@ describe("FlowEditor (story 4-2)", () => {
     });
   };
 
+  it("shows the Status | Flow | Defects project tabs with Flow active (review 9-3 N2)", async () => {
+    await render();
+    const tabs = Array.from(container.querySelectorAll(".flow-editor__head .project-tabs a"))
+      .map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(tabs).toEqual([["Status", "/p/demo"], ["Flow", "/p/demo/flow"], ["Defects", "/p/demo/defects"]]);
+    expect(container.querySelector(".project-tabs__item--active")?.textContent).toBe("Flow");
+  });
+
   it("shows tracks, source label and a locked gate rendered from the API flag", async () => {
     await render();
     expect(byText("full")).toBeTruthy();

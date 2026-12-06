@@ -31,6 +31,7 @@ const PATHS = {
   copy: "M9 9h10v11H9zM5 15V4h10",
   chevron: "M9 6l6 6-6 6",
   filter: "M4 5h16l-6 8v5l-4 2v-7L4 5Z",
+  more: "M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z",
 } as const;
 
 export type IconName = keyof typeof PATHS;

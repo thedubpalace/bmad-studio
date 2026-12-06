@@ -241,6 +241,32 @@ describe("ProjectDefectsPage", () => {
     expect(rows()[0].querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("hints when #<id> is hidden by filters and Show it clears them, keeping sort (review 9-3 N3)", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: payload() }));
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    // the overview links with an encoded id (lessons%2F…)
+    await render("/p/alpha/defects?status=open&sort=recent#lessons%2F2026-12-02-b");
+    expect(rows()).toHaveLength(1);
+    expect(text()).toContain("The linked defect is hidden by the current filters.");
+    const show = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Show it");
+    await click(show);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(lastLocation).toBe("/p/alpha/defects?sort=recent#lessons%2F2026-12-02-b");
+    expect(text()).not.toContain("hidden by the current filters");
+    const target = container.querySelector<HTMLLIElement>("[id='lessons/2026-12-02-b']");
+    expect(target?.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("shows no hint when #<id> is visible or unknown", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: payload() }));
+    await render("/p/alpha/defects?status=open#lessons/does-not-exist");
+    expect(text()).not.toContain("hidden by the current filters");
+  });
+
   it("shows the empty state with the record command from the API", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: payload({ defects: [] }) }));
     await render("/p/alpha/defects");

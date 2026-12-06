@@ -665,3 +665,330 @@
     transition: none;
   }
 }
+
+/* ---------- Deep link hidden by filters (9-3 review N3) ---------- */
+.defects-hidden-target {
+  align-items: center;
+}
+
+.defects-hidden-target .icon {
+  color: var(--accent-text);
+}
+
+/* ---------- DefectsOverview (/defects) ---------- */
+.defects-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.defects-summary__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-4) var(--s-8);
+  margin: 0;
+}
+
+.defects-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--s-1);
+}
+
+.defects-stat dt {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.defects-stat dd {
+  margin: 0;
+  font-size: var(--fs-31);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-2);
+}
+
+.defects-stat--open dd {
+  font-size: 2.6rem;
+  color: var(--text);
+}
+
+.defects-stat--open.defects-stat--hot dd {
+  color: var(--danger-text);
+}
+
+.defects-stat--recurring.defects-stat--hot dd {
+  color: var(--warn);
+}
+
+.defects-summary__source {
+  font-size: var(--fs-14);
+}
+
+.skeleton-bar--stat {
+  height: 32px;
+  width: 4rem;
+}
+
+.defects-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.defects-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+
+.defects-section__title {
+  font-size: var(--fs-20);
+}
+
+.defects-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-14);
+  cursor: pointer;
+}
+
+/* Top recurring */
+.top-recurring {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-hairline);
+  overflow: hidden;
+}
+
+.top-recurring__row {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  grid-template-areas: "seen title" "seen meta";
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: var(--glass-card);
+}
+
+.top-recurring__row + .top-recurring__row {
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.top-recurring__row--hot {
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
+}
+
+.top-recurring__seen {
+  grid-area: seen;
+  align-self: center;
+}
+
+.top-recurring__title {
+  grid-area: title;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.top-recurring__title a {
+  display: inline-block;
+  min-height: var(--target);
+  padding: var(--s-2) 0;
+  color: var(--accent-text);
+  text-underline-offset: 0.2em;
+}
+
+.top-recurring__meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-14);
+}
+
+.top-recurring__project {
+  overflow-wrap: anywhere;
+}
+
+/* By project: table ≥ 640 */
+.defects-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-14);
+}
+
+.defects-table th,
+.defects-table td {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--glass-hairline);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.defects-table thead th {
+  padding: 0 var(--s-1);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.defects-table thead th:first-child {
+  width: 34%;
+}
+
+.defects-table .num {
+  text-align: right;
+}
+
+.defects-table tbody th {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.defects-table tbody th a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--accent-text);
+  text-underline-offset: 0.2em;
+}
+
+.defects-table__row--hot {
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
+}
+
+.sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--target);
+  width: 100%;
+  padding: 0 var(--s-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.num .sort-header {
+  justify-content: flex-end;
+}
+
+.sort-header .icon {
+  flex: none;
+  opacity: 0.35;
+}
+
+th[aria-sort="ascending"] .sort-header,
+th[aria-sort="descending"] .sort-header {
+  color: var(--text);
+}
+
+th[aria-sort="ascending"] .sort-header .icon,
+th[aria-sort="descending"] .sort-header .icon {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* By project: stacked list < 640 */
+.defects-stack {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-hairline);
+  overflow: hidden;
+}
+
+.defects-stack__item {
+  background: var(--glass-card);
+}
+
+.defects-stack__item + .defects-stack__item {
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.defects-stack__item--hot {
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
+}
+
+.defects-stack__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-height: var(--target);
+  padding: var(--s-3) var(--s-4);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.defects-stack__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.defects-stack__name .icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.defects-stack__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+}
+
+.defects-chip {
+  padding: 2px var(--s-2);
+  border-radius: 999px;
+  border: 1px solid var(--glass-hairline);
+  background: var(--glass-control);
+  font-size: var(--fs-12);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .defects-table {
+    display: none;
+  }
+
+  .defects-stack {
+    display: flex;
+  }
+
+  .defects-summary__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: var(--s-3);
+  }
+
+  .defects-stat dt {
+    font-size: var(--fs-12);
+    overflow-wrap: anywhere;
+  }
+
+  .defects-stat dd {
+    font-size: var(--fs-25);
+  }
+
+  .defects-stat--open dd {
+    font-size: var(--fs-31);
+  }
+}

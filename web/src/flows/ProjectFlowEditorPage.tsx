@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import { api } from "../api/client";
 import type { FlowDraftCheck, FlowEditor as EditorView } from "../api/types";
 import { en } from "../i18n/en";
+import { ProjectTabs } from "../projects/ProjectTabs";
 import { FlowEditor, type FlowEditorSource } from "./FlowEditor";
 
 export function projectSource(name: string): FlowEditorSource {
@@ -22,6 +23,7 @@ export function projectSource(name: string): FlowEditorSource {
     returnTo: `/p/${encodeURIComponent(name)}/flow`,
     title: en.flowEditor.title(name),
     backTo: { href: `/p/${encodeURIComponent(name)}`, label: en.flowEditor.back },
+    tabs: <ProjectTabs name={name} />,
   };
 }
 
